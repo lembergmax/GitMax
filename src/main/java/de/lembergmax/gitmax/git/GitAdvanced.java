@@ -164,16 +164,22 @@ public interface GitAdvanced {
             boolean includeUntracked
     ) throws GitFailureException;
 
-    /** Wendet einen Stash an; mit {@code drop} wird er danach gelöscht (pop). */
+    /**
+     * Wendet den Stash mit der Kennung {@code stashId} an; mit {@code drop} wird er danach gelöscht (pop). Über die Kennung,
+     * nicht die Nummer: Die Nummern verschieben sich, sobald ein Stash dazukommt oder wegfällt.
+     *
+     * @throws GitFailureException {@code NOT_FOUND}, wenn es den Stash nicht mehr gibt
+     */
     void applyStash(
             @NonNull File repo,
-            int index,
+            @NonNull String stashId,
             boolean drop
     ) throws GitFailureException;
 
+    /** Löscht den Stash mit der Kennung {@code stashId}; {@code NOT_FOUND}, wenn es ihn nicht mehr gibt. */
     void dropStash(
             @NonNull File repo,
-            int index
+            @NonNull String stashId
     ) throws GitFailureException;
 
     /* Tags */

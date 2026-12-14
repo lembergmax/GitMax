@@ -246,7 +246,7 @@ public final class RepoToolsViewModel extends AndroidViewModel {
         final RepoStats before = stats();
         services.io().execute(() -> {
             setBusy(true);
-            Notice result;
+            Notice result = unexpectedFailure();
             try {
                 services.advanced().collectGarbage(repo);
                 final RepoStats after = services.advanced().stats(repo);
@@ -255,8 +255,10 @@ public final class RepoToolsViewModel extends AndroidViewModel {
                         Formatter.formatShortFileSize(getApplication(), before.totalBytes())), false);
             } catch (final GitFailureException failed) {
                 result = new Notice(describe(failed), true);
+            } finally {
+                // Auch nach einem Error (Verdichten eines großen Repos braucht viel Speicher): busy sperrte sonst jede Zeile.
+                finish(result);
             }
-            finish(result);
         });
     }
 
@@ -276,17 +278,21 @@ public final class RepoToolsViewModel extends AndroidViewModel {
     ) {
         services.io().execute(() -> {
             setBusy(true);
-            Notice result = null;
+            Notice result = unexpectedFailure();
             try {
                 task.run();
-                if (success != 0) {
-                    result = new Notice(getApplication().getString(success), false);
-                }
+                result = success == 0 ? null : new Notice(getApplication().getString(success), false);
             } catch (final GitFailureException failed) {
                 result = new Notice(describe(failed), true);
+            } finally {
+                finish(result);
             }
-            finish(result);
         });
+    }
+
+    /** Meldung, wenn eine Aufgabe mit etwas anderem als einer GitFailureException endet. */
+    private Notice unexpectedFailure() {
+        return new Notice(getApplication().getString(R.string.op_failure_unknown), true);
     }
 
     private void setBusy(

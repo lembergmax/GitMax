@@ -104,13 +104,13 @@ final class StashSource implements ListSource {
         }
         switch (actionId) {
             case APPLY:
-                services.advanced().applyStash(repo, stash.index(), false);
+                services.advanced().applyStash(repo, stash.id(), false);
                 return R.string.stash_applied;
             case POP:
-                services.advanced().applyStash(repo, stash.index(), true);
+                services.advanced().applyStash(repo, stash.id(), true);
                 return R.string.stash_applied;
             case DROP:
-                services.advanced().dropStash(repo, stash.index());
+                services.advanced().dropStash(repo, stash.id());
                 return R.string.stash_dropped;
             default:
                 return 0;

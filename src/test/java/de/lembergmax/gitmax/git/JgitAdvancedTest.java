@@ -468,7 +468,7 @@ public final class JgitAdvancedTest {
         assertEquals(1, stashes.size());
         assertTrue(stashes.get(0).message().contains("Mein Stand"));
 
-        advanced.applyStash(repo, 0, true);
+        advanced.applyStash(repo, stashes.get(0).id(), true);
 
         assertEquals("geändert\n", read("datei.txt"));
         assertTrue(advanced.stashes(repo).isEmpty());
@@ -478,12 +478,30 @@ public final class JgitAdvancedTest {
     public void applyKeepsTheStashAndDropRemovesIt() throws Exception {
         write("datei.txt", "geändert\n");
         advanced.stash(repo, "Stand", false);
+        final String id = advanced.stashes(repo).get(0).id();
 
-        advanced.applyStash(repo, 0, false);
+        advanced.applyStash(repo, id, false);
         assertEquals(1, advanced.stashes(repo).size());
 
-        advanced.dropStash(repo, 0);
+        advanced.dropStash(repo, id);
         assertTrue(advanced.stashes(repo).isEmpty());
+    }
+
+    @Test
+    public void droppingAStashWhoseNumberHasShiftedHitsTheRightOne() throws Exception {
+        write("datei.txt", "alt\n");
+        advanced.stash(repo, "Alter Stand", false);
+        final StashInfo older = advanced.stashes(repo).get(0);
+        write("datei.txt", "neu\n");
+        advanced.stash(repo, "Neuer Stand", false);
+
+        // Die Liste der Oberfläche kennt den alten Stash noch als Nummer 0; inzwischen ist er Nummer 1.
+        advanced.dropStash(repo, older.id());
+
+        final List<StashInfo> left = advanced.stashes(repo);
+        assertEquals(1, left.size());
+        assertTrue(left.get(0).message().contains("Neuer Stand"));
+        assertEquals(GitFailureKind.NOT_FOUND, kindOf(() -> advanced.dropStash(repo, older.id())));
     }
 
     @Test
@@ -493,7 +511,7 @@ public final class JgitAdvancedTest {
         advanced.stash(repo, "Mit Neuem", true);
 
         assertFalse(new File(repo, "neu.txt").exists());
-        advanced.applyStash(repo, 0, true);
+        advanced.applyStash(repo, advanced.stashes(repo).get(0).id(), true);
         assertTrue(new File(repo, "neu.txt").exists());
     }
 

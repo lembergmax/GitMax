@@ -427,6 +427,7 @@ public final class FileViewerFragment extends Fragment {
                     final Editable editable
             ) {
                 syntax.textChanged();
+                forgetMatches();
                 if (suppressDirty) {
                     return;
                 }
@@ -698,8 +699,7 @@ public final class FileViewerFragment extends Fragment {
         }
         // Ein Muster statt toLowerCase: Umwandlungen wie „İ“ ändern die Länge des Textes, die Treffer lägen dann an der
         // falschen Stelle, und „Alle ersetzen“ risse fremde Zeichen mit.
-        final Matcher matcher = Pattern.compile(Pattern.quote(needle), Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)
-                .matcher(text);
+        final Matcher matcher = searchPattern(needle).matcher(text);
         while (matches.size() < MAX_MATCHES && matcher.find()) {
             matches.add(matcher.start());
         }
@@ -713,6 +713,27 @@ public final class FileViewerFragment extends Fragment {
                 first += 1;
             }
             select(first);
+        }
+    }
+
+    private static Pattern searchPattern(
+            final String needle
+    ) {
+        return Pattern.compile(Pattern.quote(needle), Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    }
+
+    /**
+     * Getippter Text verschiebt die Treffer; mit den alten Positionen liefen Markieren und Ersetzen hinter das Textende
+     * (Absturz) oder ersetzten fremde Zeichen. Der nächste Schritt sucht neu.
+     */
+    private void forgetMatches() {
+        if (matches.isEmpty()) {
+            return;
+        }
+        matches.clear();
+        currentMatch = -1;
+        if (binding != null) {
+            binding.findCount.setText("");
         }
     }
 
@@ -799,12 +820,22 @@ public final class FileViewerFragment extends Fragment {
         }
         clearHighlights();
         final String replacement = String.valueOf(binding.replaceInput.getText());
-        // Von hinten nach vorn, damit die Positionen der übrigen Treffer stimmen bleiben.
-        runSearch(false);
-        final int length = query().length();
-        for (int index = matches.size() - 1; index >= 0; index -= 1) {
-            final int start = matches.get(index);
-            text.replace(start, start + length, replacement);
+        // Einmal neu aufbauen und in einem Schritt einsetzen: Ein replace je Treffer zählte jedes Mal alle Zeilen neu und
+        // fror bei Tausenden Treffern die App ein; so ist es auch ein einziger Rückgängig-Schritt.
+        final Matcher matcher = searchPattern(query()).matcher(text);
+        final StringBuilder replaced = new StringBuilder(text.length());
+        int copiedUpTo = 0;
+        boolean found = false;
+        while (matcher.find()) {
+            replaced.append(text, copiedUpTo, matcher.start()).append(replacement);
+            copiedUpTo = matcher.end();
+            found = true;
+        }
+        if (found) {
+            replaced.append(text, copiedUpTo, text.length());
+            final int caret = binding.code.getSelectionStart();
+            text.replace(0, text.length(), replaced);
+            binding.code.setSelection(Math.max(0, Math.min(caret, text.length())));
         }
         runSearch(false);
     }
@@ -816,13 +847,17 @@ public final class FileViewerFragment extends Fragment {
     /** Erinnert sich, ob nach dem Speichern der Commit-Dialog des Repos folgen soll. */
     private boolean commitAfterSave;
 
+    /** Der Text, der gerade gespeichert wird; was danach getippt wurde, gilt weiter als ungespeichert. */
+    private String savingText = "";
+
     private void save(
             final boolean force,
             final boolean thenCommit
     ) {
         commitAfterSave = thenCommit;
         clearHighlights();
-        viewModel.save(String.valueOf(binding.code.getText()), force);
+        savingText = String.valueOf(binding.code.getText());
+        viewModel.save(savingText, force);
     }
 
     private void onSaveOutcome(
@@ -834,11 +869,13 @@ public final class FileViewerFragment extends Fragment {
         }
         switch (outcome) {
             case SAVED:
-                dirty = false;
+                dirty = !savingText.equals(String.valueOf(binding.code.getText()));
                 refreshMenu();
                 Snackbar.make(binding.getRoot(), R.string.viewer_saved, Snackbar.LENGTH_SHORT).show();
-                if (commitAfterSave) {
-                    commitAfterSave = false;
+                // Wurde beim Speichern weitergetippt, bliebe das beim Sprung zum Commit ungespeichert zurück.
+                final boolean thenCommit = commitAfterSave && !dirty;
+                commitAfterSave = false;
+                if (thenCommit) {
                     requestCommit();
                 }
                 break;
