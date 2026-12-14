@@ -31,7 +31,8 @@ final class OperationAdapter extends ListAdapter<ActivityViewModel.Item, Recycle
 
         void onOpen(
                 @NonNull OperationEntry entry,
-                boolean retryable
+                boolean retryable,
+                boolean resumable
         );
 
         void onCancel(
@@ -144,12 +145,12 @@ final class OperationAdapter extends ListAdapter<ActivityViewModel.Item, Recycle
             binding.title.setText(entry.title());
             binding.status.setText(status);
             bindPebble(entry);
-            bindAction(context, entry, item.retryable(), listener);
+            bindAction(context, entry, item, listener);
 
             binding.getRoot().setContentDescription(context.getString(R.string.activity_row_description,
                     entry.title(), OperationTexts.kind(context, entry.kind()), status));
             if (entry.state().isFinished()) {
-                binding.getRoot().setOnClickListener(view -> listener.onOpen(entry, item.retryable()));
+                binding.getRoot().setOnClickListener(view -> listener.onOpen(entry, item.retryable(), item.resumable()));
                 binding.getRoot().setClickable(true);
             } else {
                 binding.getRoot().setOnClickListener(null);
@@ -192,13 +193,14 @@ final class OperationAdapter extends ListAdapter<ActivityViewModel.Item, Recycle
         private void bindAction(
                 final Context context,
                 final OperationEntry entry,
-                final boolean retryable,
+                final ActivityViewModel.Item item,
                 final Listener listener
         ) {
             if (!entry.state().isFinished()) {
                 showAction(R.drawable.ic_close, context.getString(R.string.activity_cancel), () -> listener.onCancel(entry));
-            } else if (retryable) {
-                showAction(R.drawable.ic_refresh, context.getString(R.string.activity_retry), () -> listener.onRetry(entry));
+            } else if (item.retryable()) {
+                final int label = item.resumable() ? R.string.activity_resume : R.string.activity_retry;
+                showAction(R.drawable.ic_refresh, context.getString(label), () -> listener.onRetry(entry));
             } else {
                 binding.action.setVisibility(View.GONE);
             }

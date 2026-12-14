@@ -156,39 +156,71 @@ public final class JgitEngine implements GitEngine {
     /* Klonen                                                                                     */
     /* ------------------------------------------------------------------------------------------ */
 
+    /**
+     * Klont in einen leeren Ordner oder setzt einen abgebrochenen Klon dort fort ({@link PartialClone}). Scheitert ein Klon in
+     * Teilschritten, nachdem schon etwas geladen war, bleibt alles Geladene liegen und das Journal führt ihn als pausiert; ein
+     * Klon, von dem nichts fortsetzbar ist, wird gelöscht.
+     */
     @Override
     public void cloneRepository(
             @NonNull final CloneRequest request,
             @NonNull final GitProgress progress
     ) throws GitFailureException {
         final File target = request.target();
-        requireEmptyTarget(target);
+        if (!PartialClone.isPartial(target)) {
+            requireEmptyTarget(target);
+        }
         requireFreeSpace(target);
-        journal.begin(target);
+        journal.begin(request);
+        final AtomicBoolean downloadFailed = new AtomicBoolean();
+        GitFailureException failure = null;
         boolean completed = false;
         try {
-            cloneWithRetries(request, progress);
+            cloneWithRetries(request, progress, downloadFailed);
             completed = true;
+        } catch (final GitFailureException failed) {
+            failure = failed;
+            throw failed;
         } finally {
-            // Auch bei einem Error (zu wenig Speicher) darf kein halber Klon liegen bleiben, sobald das Journal ihn vergisst.
-            if (!completed) {
+            // Auch bei einem Error (zu wenig Speicher) darf kein halber Klon unverzeichnet liegen bleiben.
+            if (completed) {
+                journal.end(target);
+            } else if (PartialClone.isResumable(target) && worthResuming(failure, downloadFailed.get())) {
+                journal.pause(target);
+            } else {
                 removeQuietly(target);
+                journal.end(target);
             }
-            journal.end(target);
         }
     }
 
     /**
-     * Ein Klon lässt sich nicht fortsetzen. Bricht nur die Verbindung ab (WLAN-Wechsel, VPN-Neuaufbau, Server-Neustart),
-     * beginnt er deshalb von vorn, statt den ganzen Vorgang scheitern zu lassen.
+     * Fortsetzen lohnt sich, wenn das Laden abbrach oder der Grund vorübergehend ist (Netz, Abbruch, Speicher voll). Scheitert
+     * dagegen das Auschecken an etwas, das beim nächsten Mal genauso scheitert (verbotener Dateiname), böte „Fortsetzen“ nur
+     * einen Knopf, der nie zum Ziel führt; dann wird wie früher aufgeräumt. Ohne Ausnahme (ein Error) ist der Grund unbekannt.
+     */
+    private static boolean worthResuming(
+            @Nullable final GitFailureException failure,
+            final boolean downloadFailed
+    ) {
+        if (downloadFailed || failure == null) {
+            return true;
+        }
+        final GitFailureKind kind = failure.kind();
+        return kind == GitFailureKind.NETWORK || kind == GitFailureKind.CANCELLED || kind == GitFailureKind.DISK_FULL;
+    }
+
+    /**
+     * Der normale Klon in einem Zug lässt sich nicht fortsetzen. Bricht dort nur die Verbindung ab (WLAN-Wechsel, VPN-Neuaufbau,
+     * Server-Neustart), beginnt er deshalb von vorn, statt den ganzen Vorgang scheitern zu lassen.
      */
     private void cloneWithRetries(
             final CloneRequest request,
-            final GitProgress progress
+            final GitProgress progress,
+            final AtomicBoolean stepwiseFailed
     ) throws GitFailureException {
         for (int attempt = 1; ; attempt++) {
             // Der Klon in Teilschritten wiederholt Pakete selbst; scheitert er trotzdem, würde ein Neubeginn nur Geladenes wegwerfen.
-            final AtomicBoolean stepwiseFailed = new AtomicBoolean();
             try {
                 doClone(request, progress, stepwiseFailed);
                 return;
@@ -283,6 +315,7 @@ public final class JgitEngine implements GitEngine {
             if (request.submodules()) {
                 updateSubmodules(git, provider, callback, monitor, 0);
             }
+            PartialClone.clear(request.target());
         }
     }
 
@@ -298,9 +331,10 @@ public final class JgitEngine implements GitEngine {
             final AtomicBoolean stepwiseFailed
     ) throws GitAPIException, IOException, GitFailureException {
         final String uri = transportUrl.apply(request.url());
+        final BatchedClone stepwise = new BatchedClone(uri, request.target(), request.branch(), request.shallow(),
+                provider, callback, TIMEOUT_SECONDS, monitor);
         try {
-            final Optional<Git> batched = new BatchedClone(uri, request.target(), request.branch(), request.shallow(),
-                    provider, callback, TIMEOUT_SECONDS, monitor).run();
+            final Optional<Git> batched = stepwise.run();
             if (batched.isPresent()) {
                 return batched.get();
             }
@@ -308,7 +342,7 @@ public final class JgitEngine implements GitEngine {
             throw new IOException("Invalid remote address", invalid);
         } catch (final IOException | GitAPIException | GitFailureException | RuntimeException failure) {
             stepwiseFailed.set(true);
-            throw failure;
+            throw withPosition(GitErrorMapper.map(failure, monitor.isCancelled()), stepwise);
         }
         removeQuietly(request.target());
         final CloneCommand command = Git.cloneRepository()
@@ -325,7 +359,29 @@ public final class JgitEngine implements GitEngine {
         if (request.shallow()) {
             command.setDepth(1);
         }
-        return command.call();
+        try {
+            return command.call();
+        } catch (final GitAPIException | RuntimeException failure) {
+            // Sagt beim nächsten Fehler, dass der Server den fortsetzbaren Klon in Teilschritten nicht zuließ.
+            final GitFailureException mapped = GitErrorMapper.map(failure, monitor.isCancelled());
+            if (mapped.kind() == GitFailureKind.CANCELLED) {
+                throw mapped;
+            }
+            throw new GitFailureException(mapped.kind(), "One-step clone (server refused filters or single objects): "
+                    + mapped.getMessage(), mapped.paths(), failure);
+        }
+    }
+
+    /** Hängt an die technische Meldung, wie weit der Klon in Teilschritten kam: Das zeigt beim nächsten Fehler, wo es hakt. */
+    private static GitFailureException withPosition(
+            final GitFailureException failure,
+            final BatchedClone stepwise
+    ) {
+        if (failure.kind() == GitFailureKind.CANCELLED) {
+            return failure;
+        }
+        return new GitFailureException(failure.kind(), "Stepwise clone stopped " + stepwise.position() + ": "
+                + failure.getMessage(), failure.paths(), failure.getCause());
     }
 
     private static void checkoutHead(

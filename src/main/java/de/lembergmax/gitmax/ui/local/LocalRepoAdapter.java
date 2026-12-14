@@ -77,6 +77,7 @@ final class LocalRepoAdapter extends ListAdapter<LocalViewModel.Row, LocalRepoAd
                     && oldItem.repo().equals(newItem.repo())
                     && Objects.equals(oldItem.status(), newItem.status())
                     && oldItem.unreadable() == newItem.unreadable()
+                    && oldItem.incomplete() == newItem.incomplete()
                     && Objects.equals(oldItem.active(), newItem.active());
             return onlySelectionChanged ? PAYLOAD_SELECTION : null;
         }
@@ -187,8 +188,9 @@ final class LocalRepoAdapter extends ListAdapter<LocalViewModel.Row, LocalRepoAd
                 return;
             }
             if (status == null) {
-                // Ein Repo, dessen Zustand sich nicht lesen ließ, darf nicht wie ein sauberes aussehen.
-                binding.pebble.setStatus(row.unreadable() ? PebbleView.Status.FAILED : PebbleView.Status.CLEAN);
+                // Ein unlesbares Repo oder ein halber Klon darf nicht wie ein sauberes aussehen.
+                final boolean attention = row.unreadable() || row.incomplete();
+                binding.pebble.setStatus(attention ? PebbleView.Status.FAILED : PebbleView.Status.CLEAN);
                 return;
             }
             binding.pebble.setStatus(pebbleFor(status.health()));
@@ -200,7 +202,7 @@ final class LocalRepoAdapter extends ListAdapter<LocalViewModel.Row, LocalRepoAd
         ) {
             final RepoStatus status = row.status();
             if (status == null) {
-                show(binding.branch, row.unreadable() ? context.getString(R.string.local_row_unreadable) : "");
+                show(binding.branch, nullStatusText(context, row));
                 hide(binding.ahead);
                 hide(binding.behind);
                 hide(binding.changed);
@@ -273,6 +275,17 @@ final class LocalRepoAdapter extends ListAdapter<LocalViewModel.Row, LocalRepoAd
             }
         }
 
+        /** Was eine Zeile ohne gelesenen Zustand sagt: halber Klon, unlesbar oder (noch) nichts. */
+        private static String nullStatusText(
+                final Context context,
+                final LocalViewModel.Row row
+        ) {
+            if (row.incomplete()) {
+                return context.getString(R.string.local_row_incomplete);
+            }
+            return row.unreadable() ? context.getString(R.string.local_row_unreadable) : "";
+        }
+
         /** Sprechbarer Zustand für TalkBack: Farbe und Bogen allein tragen die Information nicht. */
         private static String describe(
                 final Context context,
@@ -282,7 +295,7 @@ final class LocalRepoAdapter extends ListAdapter<LocalViewModel.Row, LocalRepoAd
             parts.add(row.repo().name());
             final RepoStatus status = row.status();
             if (status == null) {
-                parts.add(context.getString(R.string.local_row_unreadable));
+                parts.add(nullStatusText(context, row));
                 return String.join(", ", parts);
             }
             parts.add(status.branch());

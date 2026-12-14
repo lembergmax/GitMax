@@ -309,8 +309,8 @@ public final class RepoDetailViewModel extends AndroidViewModel {
     public void retry(
             @NonNull final OperationEntry entry
     ) {
-        if (services.operations().canRetry(entry.id())) {
-            services.operations().retry(entry.id());
+        if (services.operations().canRetry(entry)) {
+            services.operations().retry(entry);
             return;
         }
         switch (entry.kind()) {

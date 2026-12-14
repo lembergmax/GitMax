@@ -53,6 +53,9 @@ import java.util.Optional;
  * Verträgt der Server keine Filter oder keine Anforderung einzelner Objekte, liefert {@link #run()} {@link Optional#empty()};
  * der Aufrufer fällt dann auf den normalen Klon zurück. Ein Abruf „den Rest am Stück“ gäbe es nicht: Wer die Commits schon
  * hat, bekommt vom Server deren Dateiinhalte nicht noch einmal, auch wenn sie fehlen.
+ * <p>
+ * Ein abgebrochener Klon lässt sich fortsetzen: {@link PartialClone} markiert den Ordner, und ein neuer Lauf in denselben Ordner
+ * öffnet das vorhandene Repo, holt die Commits nach (nur Neues) und lädt nur die Dateiinhalte, die noch fehlen.
  */
 final class BatchedClone {
 
@@ -62,15 +65,22 @@ final class BatchedClone {
     private static final String NO_BLOBS = "blob:none";
 
     static final int FIRST_BATCH_OBJECTS = 200;
-    private static final int MIN_BATCH_OBJECTS = 10;
+    // Bis auf ein Objekt: Ein Paket mit mehreren großen Dateien käme sonst nie unter die Zeit, nach der Verbindungen gekappt werden.
+    private static final int MIN_BATCH_OBJECTS = 1;
     private static final int MAX_BATCH_OBJECTS = 5_000;
     // Ein Schritt soll deutlich unter der Zeit enden, nach der Verbindungen gekappt werden.
     private static final long FAST_BATCH_MS = 30_000L;
     private static final long SLOW_BATCH_MS = 120_000L;
     // Ein Schritt soll nicht mehr als etwa so viel Daten bringen: der Server meldet sich bei großen Paketen minutenlang nicht.
     private static final long TARGET_BATCH_BYTES = 200L * 1024 * 1024;
-    private static final int MAX_FAILED_ATTEMPTS = 8;
-    private static final long RETRY_PAUSE_MS = 4_000L;
+    static final long RETRY_PAUSE_MS = 4_000L;
+    private static final long MAX_RETRY_PAUSE_MS = 60_000L;
+    private static final long PAUSE_SLICE_MS = 200L;
+    // Ein Versuch, der so lange lief, hat Daten übertragen, bevor die Verbindung abriss; zu viele davon kosten nur Datenvolumen.
+    private static final long LONG_ATTEMPT_MS = 60_000L;
+    private static final int MAX_CUT_ATTEMPTS = 5;
+    // So lange wartet ein Klon auf das Netz (Funkloch, VPN-Neuaufbau, Server-Neustart), bevor er anhält und fortsetzbar liegen bleibt.
+    static final long OFFLINE_LIMIT_MS = 30L * 60L * 1000L;
 
     private final String uri;
     private final File target;
@@ -85,6 +95,8 @@ final class BatchedClone {
     private final ProgressAdapter monitor;
     private final int firstBatchObjects;
     private final long retryPauseMs;
+    private final long offlineLimitMs;
+    private String position = "while fetching commits and folders";
 
     BatchedClone(
             @NonNull final String uri,
@@ -96,7 +108,8 @@ final class BatchedClone {
             final int timeoutSeconds,
             @NonNull final ProgressAdapter monitor
     ) {
-        this(uri, target, branch, shallow, credentials, callback, timeoutSeconds, monitor, FIRST_BATCH_OBJECTS, RETRY_PAUSE_MS);
+        this(uri, target, branch, shallow, credentials, callback, timeoutSeconds, monitor, FIRST_BATCH_OBJECTS, RETRY_PAUSE_MS,
+                OFFLINE_LIMIT_MS);
     }
 
     BatchedClone(
@@ -109,7 +122,8 @@ final class BatchedClone {
             final int timeoutSeconds,
             final ProgressAdapter monitor,
             final int firstBatchObjects,
-            final long retryPauseMs
+            final long retryPauseMs,
+            final long offlineLimitMs
     ) {
         this.uri = uri;
         this.target = target;
@@ -121,19 +135,28 @@ final class BatchedClone {
         this.monitor = monitor;
         this.firstBatchObjects = firstBatchObjects;
         this.retryPauseMs = retryPauseMs;
+        this.offlineLimitMs = offlineLimitMs;
     }
 
     /**
+     * Klont neu oder setzt einen abgebrochenen Klon in denselben Ordner fort ({@link PartialClone}).
+     *
      * @return das geklonte Repo ohne ausgechecktes Arbeitsverzeichnis, oder leer, wenn der Server keine Filter oder keine
      *         einzelnen Objekte liefert (der Zielordner enthält dann Reste und muss vom Aufrufer geleert werden)
      */
     @NonNull
     Optional<Git> run() throws IOException, GitAPIException, GitFailureException, URISyntaxException {
-        final Git git = Git.init().setDirectory(target).call();
+        final boolean resuming = PartialClone.isPartial(target);
+        final Git git = resuming ? Git.open(target) : Git.init().setDirectory(target).call();
         boolean done = false;
         try {
             final Repository repo = git.getRepository();
-            configureRemote(repo);
+            if (resuming) {
+                PartialClone.removeUnfinishedPacks(repo.getDirectory());
+            } else {
+                configureRemote(repo);
+                PartialClone.mark(repo.getDirectory());
+            }
             final FetchResult tips = fetchTips(repo);
             if (tips == null) {
                 return Optional.empty();
@@ -150,6 +173,12 @@ final class BatchedClone {
                 git.close();
             }
         }
+    }
+
+    /** Wie weit der Klon kam, für die technische Fehlermeldung (Englisch, wie alle technischen Meldungen). */
+    @NonNull
+    String position() {
+        return position;
     }
 
     /* ------------------------------------------------------------------------------------------ */
@@ -171,7 +200,9 @@ final class BatchedClone {
     private FetchResult fetchTips(
             final Repository repo
     ) throws IOException, GitFailureException {
-        for (int attempt = 1; ; attempt++) {
+        final Retries retries = new Retries();
+        while (true) {
+            final long started = System.currentTimeMillis();
             try (Transport transport = open(repo)) {
                 transport.setFilterSpec(FilterSpec.fromFilterLine(NO_BLOBS));
                 transport.setTagOpt(TagOpt.AUTO_FOLLOW);
@@ -183,7 +214,7 @@ final class BatchedClone {
                 if (rejectsFilter(failure)) {
                     return null;
                 }
-                retryOrThrow(failure, attempt);
+                retries.failed(failure, System.currentTimeMillis() - started);
             }
         }
     }
@@ -264,9 +295,10 @@ final class BatchedClone {
             return true;
         }
         monitor.beginTask("Receiving objects", missing.size());
+        position = "after 0 of " + missing.size() + " file contents";
+        final Retries retries = new Retries();
         int batchSize = firstBatchObjects;
         int index = 0;
-        int failures = 0;
         double bytesPerObject = 0;
         while (index < missing.size()) {
             checkNotCancelled();
@@ -280,13 +312,13 @@ final class BatchedClone {
                 if (rejectsWants(failure)) {
                     return false;
                 }
-                failures++;
-                retryOrThrow(failure, failures);
+                retries.failed(failure, System.currentTimeMillis() - started);
                 batchSize = Math.max(MIN_BATCH_OBJECTS, batchSize / 2);
                 continue;
             }
-            failures = 0;
+            retries.succeeded();
             index = end;
+            position = "after " + index + " of " + missing.size() + " file contents";
             monitor.update(slice.size());
             final long tookMs = System.currentTimeMillis() - started;
             final double perObject = (double) (packBytes(repo) - packBytesBefore) / slice.size();
@@ -469,23 +501,60 @@ final class BatchedClone {
     }
 
     /**
-     * Wiederholt nach einer Pause, solange es nur an der Verbindung lag; sonst (oder nach zu vielen Fehlversuchen
-     * ohne Fortschritt) wird der Fehler weitergegeben.
+     * Entscheidet nach einem Fehlversuch, ob und wann es weitergeht. Nur Verbindungsprobleme werden wiederholt, mit wachsender
+     * Pause (höchstens eine Minute). Scheitern die Versuche schnell, ist das Netz weg: Dann wartet der Klon bis zu
+     * {@value #OFFLINE_LIMIT_MS} ms darauf, dass es zurückkommt. Brechen dagegen Versuche ab, die schon eine Weile Daten
+     * übertragen hatten, hilft Warten nicht; nach {@value #MAX_CUT_ATTEMPTS} solchen Abbrüchen hält der Klon an (fortsetzbar).
      */
-    private void retryOrThrow(
-            final IOException failure,
-            final int failedAttempts
-    ) throws IOException, GitFailureException {
-        checkNotCancelled();
-        final GitFailureException mapped = GitErrorMapper.map(failure, false);
-        if (mapped.kind() != GitFailureKind.NETWORK || failedAttempts >= MAX_FAILED_ATTEMPTS) {
-            throw failure;
+    private final class Retries {
+
+        private long firstFailureAt;
+        private int failures;
+        private int cutAttempts;
+
+        void succeeded() {
+            firstFailureAt = 0L;
+            failures = 0;
+            cutAttempts = 0;
+            monitor.showWorking();
         }
-        try {
-            Thread.sleep(retryPauseMs * failedAttempts);
-        } catch (final InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            throw new GitFailureException(GitFailureKind.CANCELLED, "Interrupted while waiting to retry", interrupted);
+
+        void failed(
+                final IOException failure,
+                final long attemptMs
+        ) throws IOException, GitFailureException {
+            checkNotCancelled();
+            final GitFailureException mapped = GitErrorMapper.map(failure, false);
+            if (mapped.kind() != GitFailureKind.NETWORK) {
+                throw failure;
+            }
+            final long now = System.currentTimeMillis();
+            if (firstFailureAt == 0L) {
+                firstFailureAt = now;
+            }
+            failures++;
+            if (attemptMs >= LONG_ATTEMPT_MS) {
+                cutAttempts++;
+            }
+            if (cutAttempts >= MAX_CUT_ATTEMPTS || now - firstFailureAt >= offlineLimitMs) {
+                throw failure;
+            }
+            monitor.showWaiting();
+            pause(Math.min(MAX_RETRY_PAUSE_MS, retryPauseMs * failures));
+        }
+
+        private void pause(
+                final long millis
+        ) throws GitFailureException {
+            try {
+                for (long waited = 0L; waited < millis; waited += PAUSE_SLICE_MS) {
+                    checkNotCancelled();
+                    Thread.sleep(Math.min(PAUSE_SLICE_MS, millis - waited));
+                }
+            } catch (final InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw new GitFailureException(GitFailureKind.CANCELLED, "Interrupted while waiting to retry", interrupted);
+            }
         }
     }
 

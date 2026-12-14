@@ -31,24 +31,27 @@ public final class ActivityViewModel extends AndroidViewModel {
      * @param headerTitle Text der Überschrift, 0 bei einem Vorgang
      * @param entry       der Vorgang, {@code null} bei einer Überschrift
      * @param retryable   {@code true}, wenn der Vorgang erneut eingestellt werden kann
+     * @param resumable   {@code true}, wenn er dabei fortsetzt statt neu beginnt (abgebrochener Klon)
      */
     public record Item(
             @StringRes int headerTitle,
             @Nullable OperationEntry entry,
-            boolean retryable
+            boolean retryable,
+            boolean resumable
     ) {
 
         static Item header(
                 @StringRes final int title
         ) {
-            return new Item(title, null, false);
+            return new Item(title, null, false, false);
         }
 
         static Item operation(
                 @NonNull final OperationEntry entry,
-                final boolean retryable
+                final boolean retryable,
+                final boolean resumable
         ) {
-            return new Item(0, entry, retryable);
+            return new Item(0, entry, retryable, retryable && resumable);
         }
 
         public boolean isHeader() {
@@ -101,7 +104,7 @@ public final class ActivityViewModel extends AndroidViewModel {
     public void retry(
             @NonNull final OperationEntry entry
     ) {
-        operations.retry(entry.id());
+        operations.retry(entry);
     }
 
     public void clearFinished() {
@@ -124,13 +127,13 @@ public final class ActivityViewModel extends AndroidViewModel {
         if (!active.isEmpty()) {
             result.add(Item.header(R.string.activity_section_active));
             for (final OperationEntry entry : active) {
-                result.add(Item.operation(entry, false));
+                result.add(Item.operation(entry, false, false));
             }
         }
         if (!finished.isEmpty()) {
             result.add(Item.header(R.string.activity_section_recent));
             for (final OperationEntry entry : finished) {
-                result.add(Item.operation(entry, operations.canRetry(entry.id())));
+                result.add(Item.operation(entry, operations.canRetry(entry), operations.canResume(entry)));
             }
         }
         return result;

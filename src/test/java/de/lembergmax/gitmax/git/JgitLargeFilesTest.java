@@ -66,11 +66,18 @@ public final class JgitLargeFilesTest {
         final RemoteUrl url = RemoteUrl.parse("https://example.invalid/max/alpha.git").orElseThrow();
         final JgitEngine engine = new JgitEngine(GitCredentials.NONE, file -> false, new CloneJournal() {
             @Override
-            public void begin(final File target) {
+            public void begin(final CloneRequest request) {
+                // Für diesen Test ohne Bedeutung.
             }
 
             @Override
             public void end(final File target) {
+                // Für diesen Test ohne Bedeutung.
+            }
+
+            @Override
+            public void pause(final File target) {
+                // Für diesen Test ohne Bedeutung.
             }
         }, IdentitySource.NONE, ignored -> remote.toURI().toString());
         final File work = new File(folder.getRoot(), "work");

@@ -10,6 +10,7 @@ import de.lembergmax.gitmax.git.GitAdvanced;
 import de.lembergmax.gitmax.git.GitEngine;
 import de.lembergmax.gitmax.git.JgitAdvanced;
 import de.lembergmax.gitmax.git.JgitEngine;
+import de.lembergmax.gitmax.git.PartialClone;
 import de.lembergmax.gitmax.git.RepoStatusReader;
 import de.lembergmax.gitmax.git.ssh.KnownHostsStore;
 import de.lembergmax.gitmax.git.ssh.SshKeyStore;
@@ -116,15 +117,15 @@ public final class ServiceLocator {
                 new OperationHistory(new SharedPreferencesKeyValueStore(app, STATE_FILE)),
                 new AndroidNetworkPolicy(app, settings)
         );
-        this.operations = new OperationRepository(app, queue, io);
+        this.operations = new OperationRepository(app, queue, cloneJournal, io);
     }
 
     /**
-     * Löscht Ordner halb fertiger Klone, die ein Prozess-Tod hinterlassen hat. Blockiert; gehört auf einen
-     * Hintergrund-Thread und vor den ersten neuen Vorgang.
+     * Räumt auf, was ein Prozess-Tod mitten im Klon hinterlassen hat: Fortsetzbare Klone bleiben als pausiert liegen, alle
+     * anderen halben Ordner werden gelöscht. Blockiert; gehört auf einen Hintergrund-Thread und vor den ersten neuen Vorgang.
      */
     void cleanUpInterruptedClones() {
-        cloneJournal.cleanUpInterrupted();
+        cloneJournal.cleanUpInterrupted(PartialClone::isResumable);
     }
 
     /** Der {@code ServiceLocator} der laufenden App. */

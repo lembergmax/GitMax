@@ -63,9 +63,10 @@ public final class ActivityFragment extends Fragment {
             @Override
             public void onOpen(
                     @NonNull final OperationEntry entry,
-                    final boolean retryable
+                    final boolean retryable,
+                    final boolean resumable
             ) {
-                showDetails(entry, retryable);
+                showDetails(entry, retryable, resumable);
             }
 
             @Override
@@ -127,10 +128,14 @@ public final class ActivityFragment extends Fragment {
 
     private void showDetails(
             @NonNull final OperationEntry entry,
-            final boolean retryable
+            final boolean retryable,
+            final boolean resumable
     ) {
         final Context context = requireContext();
         final StringBuilder message = new StringBuilder(OperationTexts.status(context, entry));
+        if (resumable) {
+            message.append("\n\n").append(getString(R.string.activity_resume_hint));
+        }
         final OperationEntry.Failure failure = entry.failure();
         final String technical = failure == null ? "" : technicalDetails(failure);
         if (!technical.isEmpty()) {
@@ -149,7 +154,8 @@ public final class ActivityFragment extends Fragment {
                     HostKeyDialog.show(context, ServiceLocator.from(context).knownHosts(), host, binding.getRoot(),
                             () -> viewModel.retry(entry)));
         } else if (retryable) {
-            dialog.setNegativeButton(R.string.activity_retry, (d, which) -> viewModel.retry(entry));
+            dialog.setNegativeButton(resumable ? R.string.activity_resume : R.string.activity_retry,
+                    (d, which) -> viewModel.retry(entry));
         }
         dialog.show();
     }
