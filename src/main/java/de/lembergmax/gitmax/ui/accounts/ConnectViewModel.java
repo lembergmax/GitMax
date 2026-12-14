@@ -117,6 +117,9 @@ public final class ConnectViewModel extends AndroidViewModel {
             return new Outcome(false, withTransportHint(endpoint, failure, customServer), fieldFor(failure, customServer));
         } catch (final VaultException failure) {
             return new Outcome(false, ProviderErrorTexts.describe(getApplication(), failure), Field.NONE);
+        } catch (final RuntimeException unexpected) {
+            // Sonst bliebe „Verbinden“ für immer beschäftigt: Der Fehler endete im Hintergrund-Thread, busy käme nie zurück.
+            return new Outcome(false, text(R.string.op_failure_unknown), Field.NONE);
         }
     }
 

@@ -58,6 +58,7 @@
     <string name="workspace_make_default">Make default</string>
     <string name="workspace_remove">Remove from list</string>
     <string name="workspace_row_more">More about %1$s</string>
+    <string name="permission_settings_missing">The settings screen for this permission is not available on this device. Grant GitMax “All files access” in the system settings under Apps.</string>
     <string name="workspace_permission_missing">Without the “All files access” permission GitMax cannot read these folders.</string>
     <string name="workspace_permission_action">Grant access</string>
     <string name="workspace_empty">No workspace folder yet. Add one so GitMax can find and store repos.</string>

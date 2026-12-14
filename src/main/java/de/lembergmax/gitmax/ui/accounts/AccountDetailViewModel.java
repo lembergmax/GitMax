@@ -151,6 +151,9 @@ public final class AccountDetailViewModel extends AndroidViewModel {
             return new Result(Kind.RENEW_FAILED, getApplication().getString(R.string.account_detail_mismatch, mismatch.foundLogin()));
         } catch (final IllegalArgumentException blank) {
             return new Result(Kind.RENEW_FAILED, getApplication().getString(R.string.connect_error_token_empty));
+        } catch (final RuntimeException unexpected) {
+            // Sonst bliebe die Erneuerung für immer beschäftigt: busy käme aus dem Hintergrund-Thread nie zurück.
+            return new Result(Kind.RENEW_FAILED, getApplication().getString(R.string.op_failure_unknown));
         }
     }
 }

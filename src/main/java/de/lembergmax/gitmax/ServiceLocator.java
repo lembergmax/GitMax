@@ -73,11 +73,7 @@ public final class ServiceLocator {
     ) {
         Objects.requireNonNull(context, "context");
         final Context app = context.getApplicationContext();
-        this.io = Executors.newFixedThreadPool(3, runnable -> {
-            final Thread thread = new Thread(runnable, "gitmax-io");
-            thread.setDaemon(true);
-            return thread;
-        });
+        this.io = Executors.newFixedThreadPool(3, WorkerThreads.named("gitmax-io"));
         final SecretVault vault = new SecretVault(
                 new SharedPreferencesKeyValueStore(app, SECRETS_FILE),
                 new KeystoreSecretCipher()
@@ -112,11 +108,7 @@ public final class ServiceLocator {
         this.advanced = new JgitAdvanced(identities::resolve);
         // Ein Klon, dazu zwei andere Vorgänge: so viele Threads braucht die Warteschlange gleichzeitig.
         final ExecutorService workers = Executors.newFixedThreadPool(
-                OperationQueue.MAX_CLONES + OperationQueue.MAX_OTHERS, runnable -> {
-                    final Thread thread = new Thread(runnable, "gitmax-git");
-                    thread.setDaemon(true);
-                    return thread;
-                });
+                OperationQueue.MAX_CLONES + OperationQueue.MAX_OTHERS, WorkerThreads.named("gitmax-git"));
         final OperationQueue queue = new OperationQueue(
                 engine,
                 workers,

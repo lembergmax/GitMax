@@ -409,8 +409,13 @@ public final class LocalFragment extends Fragment {
     private void openPermissionSettings() {
         try {
             startActivity(StoragePermission.settingsIntent(requireContext()));
-        } catch (final ActivityNotFoundException noSettings) {
-            startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+        } catch (final ActivityNotFoundException noAppSettings) {
+            try {
+                startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+            } catch (final ActivityNotFoundException noSettings) {
+                // Manche Geräte haben keinen der beiden Bildschirme; dann bleibt nur der Weg über die App-Einstellungen.
+                Snackbar.make(binding.getRoot(), R.string.permission_settings_missing, Snackbar.LENGTH_LONG).show();
+            }
         }
     }
 

@@ -58,6 +58,7 @@
     <string name="workspace_make_default">Als Standard festlegen</string>
     <string name="workspace_remove">Aus der Liste entfernen</string>
     <string name="workspace_row_more">Mehr zu %1$s</string>
+    <string name="permission_settings_missing">Den Einstellungsbildschirm für diese Freigabe gibt es auf diesem Gerät nicht. Erteile GitMax „Zugriff auf alle Dateien“ in den Systemeinstellungen unter Apps.</string>
     <string name="workspace_permission_missing">Ohne die Freigabe „Zugriff auf alle Dateien“ kann GitMax diese Ordner nicht lesen.</string>
     <string name="workspace_permission_action">Freigabe erteilen</string>
     <string name="workspace_empty">Noch kein Arbeitsordner. Füge einen hinzu, damit GitMax Repos findet und ablegen kann.</string>
