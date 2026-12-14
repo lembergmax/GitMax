@@ -728,6 +728,11 @@ public final class JgitEngine implements GitEngine {
             final List<String> restore = new ArrayList<>();
             final List<String> delete = new ArrayList<>();
             for (final String path : paths) {
+                if (isNestedRepo(repo, path)) {
+                    // Ein eigenes Repo im Ordner (nicht verfolgt) hätte das Löschen samt .git und ungepushten Commits entfernt;
+                    // git clean verweigert das ebenso. Es bleibt stehen.
+                    continue;
+                }
                 if (status.getUntracked().contains(path)) {
                     delete.add(path);
                 } else if (status.getAdded().contains(path)) {
@@ -1019,6 +1024,13 @@ public final class JgitEngine implements GitEngine {
     /* ------------------------------------------------------------------------------------------ */
     /* Hilfen                                                                                     */
     /* ------------------------------------------------------------------------------------------ */
+
+    private static boolean isNestedRepo(
+            final File repo,
+            final String path
+    ) {
+        return new File(new File(repo, path), Constants.DOT_GIT).exists();
+    }
 
     static Git open(
             final File repo

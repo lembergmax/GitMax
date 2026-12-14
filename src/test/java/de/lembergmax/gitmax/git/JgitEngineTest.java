@@ -624,6 +624,19 @@ public final class JgitEngineTest {
     }
 
     @Test
+    public void discardNeverDeletesANestedRepoWithItsHistory() throws Exception {
+        final File work = engineClone("work");
+        final File nested = new File(work, "eigenes");
+        Git.init().setInitialBranch("main").setDirectory(nested).call().close();
+        write(work, "eigenes/notiz.txt", "wichtig\n");
+
+        engine.discard(work, List.of("eigenes/", "eigenes"));
+
+        assertTrue(new File(nested, ".git").isDirectory());
+        assertEquals("wichtig\n", read(work, "eigenes/notiz.txt"));
+    }
+
+    @Test
     public void discardDeletesNewFilesWhetherStagedOrNot() throws Exception {
         final File work = engineClone("work");
         write(work, "neu.txt", "x");

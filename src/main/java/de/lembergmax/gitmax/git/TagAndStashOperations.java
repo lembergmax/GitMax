@@ -145,7 +145,7 @@ final class TagAndStashOperations {
             identity.ensure(git.getRepository());
             final RevCommit created = git.stashCreate()
                     .setIncludeUntracked(includeUntracked)
-                    .setWorkingDirectoryMessage(message.isBlank() ? "Stashed changes" : message.strip())
+                    .setWorkingDirectoryMessage(message.isBlank() ? "Stashed changes" : asMessagePattern(message.strip()))
                     .call();
             if (created == null) {
                 throw new GitFailureException(GitFailureKind.NOTHING_TO_COMMIT, "There is nothing to stash", null);
@@ -155,6 +155,16 @@ final class TagAndStashOperations {
         } catch (final Exception failure) {
             throw GitErrorMapper.map(failure, false);
         }
+    }
+
+    /**
+     * JGit setzt die Stash-Nachricht per {@code MessageFormat} zusammen: Ein Apostroph verschwände („Don't“ wird „Dont“), eine
+     * geschweifte Klammer ließe das Anlegen scheitern. Beides wird deshalb maskiert.
+     */
+    static String asMessagePattern(
+            @NonNull final String message
+    ) {
+        return message.replace("'", "''").replace("{", "'{'").replace("}", "'}'");
     }
 
     void applyStash(

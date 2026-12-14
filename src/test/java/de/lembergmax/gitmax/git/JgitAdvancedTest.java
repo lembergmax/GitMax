@@ -2,6 +2,7 @@ package de.lembergmax.gitmax.git;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
@@ -276,6 +277,30 @@ public final class JgitAdvancedTest {
     }
 
     @Test
+    public void aBranchIsNeverMistakenForATagOfTheSameName() throws Exception {
+        final String tagged;
+        try (Git git = Git.open(repo)) {
+            tagged = git.getRepository().resolve("HEAD").getName();
+        }
+        advanced.createTag(repo, "v1", null, null, TAGGER);
+        advanced.createBranch(repo, "v1", null, true);
+        commit("datei.txt", "im Branch\n", "Im Branch", AUTHOR);
+        advanced.checkoutBranch(repo, "main");
+
+        advanced.checkoutBranch(repo, "v1");
+        assertEquals("v1", currentBranch());
+        advanced.checkoutBranch(repo, "main");
+        assertEquals(GitAdvanced.MergeOutcome.FAST_FORWARDED, advanced.merge(repo, "v1"));
+        assertEquals("im Branch\n", read("datei.txt"));
+        advanced.deleteBranch(repo, "v1", true);
+
+        try (Git git = Git.open(repo)) {
+            assertNull(git.getRepository().exactRef("refs/heads/v1"));
+            assertEquals(tagged, git.getRepository().resolve("refs/tags/v1^{commit}").getName());
+        }
+    }
+
+    @Test
     public void createAndCheckoutSwitchesTheBranch() throws Exception {
         advanced.createBranch(repo, "neu", null, true);
 
@@ -505,6 +530,15 @@ public final class JgitAdvancedTest {
     }
 
     @Test
+    public void aStashMessageKeepsApostrophesAndBraces() throws Exception {
+        write("datei.txt", "geändert\n");
+
+        advanced.stash(repo, "Don't {push}", false);
+
+        assertTrue(advanced.stashes(repo).get(0).message().contains("Don't {push}"));
+    }
+
+    @Test
     public void stashCanIncludeUntrackedFiles() throws Exception {
         write("neu.txt", "neu\n");
 
@@ -576,6 +610,15 @@ public final class JgitAdvancedTest {
 
         advanced.removeRemote(repo, "zweit");
         assertEquals(1, advanced.remotes(repo).size());
+    }
+
+    @Test
+    public void anSshRemoteWithItsOwnPortIsAccepted() throws Exception {
+        advanced.addRemote(repo, "origin", "https://git.example.org/team/tool.git");
+
+        advanced.setRemoteUrl(repo, "origin", "ssh://git@git.example.org:2222/team/tool.git");
+
+        assertEquals("ssh://git@git.example.org:2222/team/tool.git", advanced.remotes(repo).get(0).url());
     }
 
     @Test

@@ -27,6 +27,9 @@ public final class AppSystemReader extends SystemReader.Delegate {
     private static final String SECTION_GC = "gc";
     private static final String KEY_GC_AUTO = "auto";
     private static final String KEY_GC_AUTO_DETACH = "autoDetach";
+    private static final String SECTION_CORE = "core";
+    private static final String KEY_SYMLINKS = "symlinks";
+    private static final String KEY_FILE_MODE = "filemode";
 
     private final File home;
 
@@ -57,6 +60,7 @@ public final class AppSystemReader extends SystemReader.Delegate {
             public void load() throws IOException, ConfigInvalidException {
                 super.load();
                 disableAutomaticGc(this);
+                assumePhoneStorage(this);
             }
         };
     }
@@ -92,6 +96,18 @@ public final class AppSystemReader extends SystemReader.Delegate {
      * JGits {@code GC} nutzt {@code java.lang.ProcessHandle}, das es auf Android nicht gibt. Ein
      * automatischer Lauf würde mit einem {@code NoClassDefFoundError} abstürzen, deshalb bleibt er aus.
      */
+    /**
+     * Alle Repos der App liegen auf dem Telefonspeicher, der keine Symlinks und keine Ausführrechte kennt. Für Haupt-Repos setzt
+     * {@link RepoConfigurator} das je Repo; Submodule klont JGit aber selbst und checkt sofort aus. Ohne diese Vorgabe brach dort
+     * ein Symlink den ganzen Klon ab, und jede Datei galt wegen des Dateimodus als geändert.
+     */
+    private static void assumePhoneStorage(
+            final Config config
+    ) {
+        config.setBoolean(SECTION_CORE, null, KEY_SYMLINKS, false);
+        config.setBoolean(SECTION_CORE, null, KEY_FILE_MODE, false);
+    }
+
     private static void disableAutomaticGc(
             final Config config
     ) {

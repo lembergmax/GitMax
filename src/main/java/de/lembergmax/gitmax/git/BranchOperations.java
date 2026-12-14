@@ -87,7 +87,7 @@ final class BranchOperations {
             }
             command.call();
             if (checkout) {
-                git.checkout().setName(name).call();
+                git.checkout().setName(Constants.R_HEADS + name).call();
             }
         } catch (final GitFailureException failure) {
             throw failure;
@@ -103,7 +103,8 @@ final class BranchOperations {
     ) throws GitFailureException {
         requireValidName(Constants.R_HEADS + newName, newName);
         try (Git git = JgitEngine.open(repoDirectory)) {
-            git.branchRename().setOldName(oldName).setNewName(newName).call();
+            git.branchRename().setOldName(branchRef(git.getRepository(), oldName, Constants.R_HEADS).getName())
+                    .setNewName(newName).call();
         } catch (final GitFailureException failure) {
             throw failure;
         } catch (final Exception failure) {
@@ -121,7 +122,8 @@ final class BranchOperations {
                 throw new GitFailureException(GitFailureKind.CURRENT_BRANCH,
                         "The current branch cannot be deleted: " + name, null);
             }
-            git.branchDelete().setBranchNames(name).setForce(force).call();
+            git.branchDelete().setBranchNames(branchRef(git.getRepository(), name, Constants.R_HEADS).getName())
+                    .setForce(force).call();
         } catch (final GitFailureException failure) {
             throw failure;
         } catch (final Exception failure) {
@@ -134,7 +136,7 @@ final class BranchOperations {
             @NonNull final String name
     ) throws GitFailureException {
         try (Git git = JgitEngine.open(repoDirectory)) {
-            git.checkout().setName(name).call();
+            git.checkout().setName(branchRef(git.getRepository(), name, Constants.R_HEADS).getName()).call();
         } catch (final Exception failure) {
             throw GitErrorMapper.map(failure, false);
         }
@@ -151,8 +153,8 @@ final class BranchOperations {
         }
         final String local = remoteBranch.substring(slash + 1);
         try (Git git = JgitEngine.open(repoDirectory)) {
-            if (git.getRepository().findRef(Constants.R_HEADS + local) != null) {
-                git.checkout().setName(local).call();
+            if (git.getRepository().exactRef(Constants.R_HEADS + local) != null) {
+                git.checkout().setName(Constants.R_HEADS + local).call();
             } else {
                 git.checkout()
                         .setCreateBranch(true)
@@ -191,10 +193,7 @@ final class BranchOperations {
     ) throws GitFailureException {
         try (Git git = JgitEngine.open(repoDirectory)) {
             identity.ensure(git.getRepository());
-            final Ref ref = git.getRepository().findRef(branch);
-            if (ref == null) {
-                throw new GitFailureException(GitFailureKind.NOT_FOUND, "Branch not found: " + branch, null);
-            }
+            final Ref ref = branchRef(git.getRepository(), branch, Constants.R_HEADS, Constants.R_REMOTES);
             // Ein Konflikt wird mit „reset --hard“ zurückgenommen und risse unbeteiligte lokale Änderungen mit. Wie beim Update
             // beginnt ein echter Merge deshalb nur bei sauberem Arbeitsbaum; vorspulen geht auch mit lokalen Änderungen.
             final boolean dirty = git.status().call().hasUncommittedChanges();
@@ -246,7 +245,8 @@ final class BranchOperations {
     ) throws GitFailureException {
         try (Git git = JgitEngine.open(repoDirectory)) {
             identity.ensure(git.getRepository());
-            final RebaseResult result = git.rebase().setUpstream(onto).call();
+            final String upstream = branchRef(git.getRepository(), onto, Constants.R_HEADS, Constants.R_REMOTES).getName();
+            final RebaseResult result = git.rebase().setUpstream(upstream).call();
             switch (result.getStatus()) {
                 case OK:
                 case UP_TO_DATE:
@@ -267,6 +267,25 @@ final class BranchOperations {
         } catch (final Exception failure) {
             throw GitErrorMapper.map(failure, false);
         }
+    }
+
+    /**
+     * Der Branch {@code name} unter einem der {@code prefixes}, nie ein gleichnamiger Tag: Git sucht Kurznamen zuerst unter
+     * {@code refs/tags/}. Heißen Branch und Tag beide {@code v1}, hätte „Löschen“ sonst den Tag entfernt und „Auschecken“ den
+     * Tag-Commit ohne Branch geöffnet.
+     */
+    private static Ref branchRef(
+            final Repository repository,
+            final String name,
+            final String... prefixes
+    ) throws IOException, GitFailureException {
+        for (final String prefix : prefixes) {
+            final Ref ref = repository.exactRef(prefix + name);
+            if (ref != null) {
+                return ref;
+            }
+        }
+        throw new GitFailureException(GitFailureKind.NOT_FOUND, "Branch not found: " + name, null);
     }
 
     private static void requireValidName(

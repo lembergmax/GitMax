@@ -30,7 +30,12 @@ import java.util.regex.Pattern;
 final class RemoteOperations {
 
     private static final String SECTION = ConfigConstants.CONFIG_REMOTE_SECTION;
-    private static final Pattern CREDENTIALS_IN_URL = Pattern.compile("^[A-Za-z][A-Za-z0-9+.-]*://[^/@\\s]*@.*$");
+    /**
+     * Zugangsdaten in einer Adresse: bei HTTP(S) jeder Benutzerteil, sonst ein Passwort. Ein Benutzer vor dem Host ist bei SSH
+     * üblich ({@code ssh://git@host:2222/…}) und gehört dazu; ihn abzulehnen machte einen eigenen SSH-Port unmöglich.
+     */
+    private static final Pattern CREDENTIALS_IN_URL = Pattern.compile(
+            "^(https?://[^/@\\s]*@|[A-Za-z][A-Za-z0-9+.-]*://[^/@\\s:]*:[^/@\\s]*@).*$", Pattern.CASE_INSENSITIVE);
 
     RemoteOperations() {
     }

@@ -136,15 +136,20 @@ public final class SshKeyCodec {
         }
         final AskedProvider provider = new AskedProvider(passphrase);
         try {
-            final Iterator<KeyPair> pairs = SecurityUtils.loadKeyPairIdentities(
+            // Ohne passenden Leser (etwa ein PGP-Schlüssel, der auch „PRIVATE KEY“ enthält) liefert MINA null statt einer Ausnahme.
+            final Iterable<KeyPair> loaded = SecurityUtils.loadKeyPairIdentities(
                     null, NamedResource.ofName("import"),
-                    new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)), provider).iterator();
-            if (!pairs.hasNext()) {
+                    new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)), provider);
+            final Iterator<KeyPair> pairs = loaded == null ? null : loaded.iterator();
+            if (pairs == null || !pairs.hasNext()) {
                 throw new SshKeyException(SshKeyException.Reason.INVALID, "No keys in the file", null);
             }
             return pairs.next();
         } catch (final IOException | GeneralSecurityException failure) {
             throw classify(failure, provider);
+        } catch (final RuntimeException malformed) {
+            // Eine fremde Datei, die die Leser von MINA nicht verkraften: kein Schlüssel, kein Grund für einen Absturz.
+            throw new SshKeyException(SshKeyException.Reason.INVALID, "The file cannot be read as a key", malformed);
         }
     }
 
