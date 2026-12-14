@@ -94,6 +94,13 @@ public final class ShareTargetTest {
     }
 
     @Test
+    public void aGitlabMarkerRightAfterTheSchemeIsNoReasonToCrash() {
+        assertTrue(ShareTarget.extract("https://-/x").isEmpty());
+        assertTrue(ShareTarget.extract("https:///-/x").isEmpty());
+        assertEquals("https://github.com/max/alpha.git", accepted("https://-/-/x oder https://github.com/max/alpha"));
+    }
+
+    @Test
     public void pathTricksAreRefused() {
         assertTrue(ShareTarget.extract("https://example.com/../etc").isEmpty());
         assertTrue(ShareTarget.extract("https://example.com//x").isEmpty());

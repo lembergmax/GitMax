@@ -100,15 +100,16 @@ public final class RepoScanner {
         return new File(directory, ".git").exists();
     }
 
-    /** Versteckte Ordner und Großverzeichnisse; ein Repo, das nur so heißt (etwa {@code android}), bleibt sichtbar. */
+    /**
+     * Versteckte Ordner und Großverzeichnisse; ein Repo, das nur so heißt, bleibt sichtbar (etwa {@code android} oder
+     * {@code .github}, das viele Organisationen haben und das genau so geklont wird).
+     */
     private static boolean isSkipped(
             final File directory
     ) {
         final String name = directory.getName();
-        if (name.startsWith(".")) {
-            return true;
-        }
-        return SKIPPED_NAMES.contains(name.toLowerCase(Locale.ROOT)) && !isRepo(directory);
+        final boolean skippedName = name.startsWith(".") || SKIPPED_NAMES.contains(name.toLowerCase(Locale.ROOT));
+        return skippedName && !isRepo(directory);
     }
 
     private record Node(

@@ -9,6 +9,7 @@ import androidx.lifecycle.MutableLiveData;
 
 import de.lembergmax.gitmax.R;
 import de.lembergmax.gitmax.ServiceLocator;
+import de.lembergmax.gitmax.domain.TokenInput;
 import de.lembergmax.gitmax.domain.model.Account;
 import de.lembergmax.gitmax.domain.model.AccountEndpoint;
 import de.lembergmax.gitmax.domain.model.ProviderType;
@@ -92,14 +93,19 @@ public final class ConnectViewModel extends AndroidViewModel {
             outcome.setValue(new Event<>(new Outcome(false, text(R.string.connect_error_insecure_unconfirmed), Field.HOST)));
             return;
         }
-        if (token.isBlank()) {
+        final String cleanToken = TokenInput.clean(token);
+        if (cleanToken.isEmpty()) {
             outcome.setValue(new Event<>(new Outcome(false, text(R.string.connect_error_token_empty), Field.TOKEN)));
+            return;
+        }
+        if (!TokenInput.isUsable(cleanToken)) {
+            outcome.setValue(new Event<>(new Outcome(false, text(R.string.connect_error_token_invalid), Field.TOKEN)));
             return;
         }
 
         busy.setValue(true);
         services.io().execute(() -> {
-            final Outcome result = run(endpoint.get(), token, customServer);
+            final Outcome result = run(endpoint.get(), cleanToken, customServer);
             busy.postValue(false);
             outcome.postValue(new Event<>(result));
         });

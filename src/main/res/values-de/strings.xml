@@ -110,6 +110,7 @@
     <string name="connect_hint_try_http">Bietet der Server nur HTTP an, gib ihn als http://Adresse ein.</string>
     <string name="connect_hint_try_https">Leitet der Server auf HTTPS um, gib ihn als https://Adresse ein.</string>
     <string name="connect_error_token_empty">Füge zuerst einen Token ein.</string>
+    <string name="connect_error_token_invalid">Der Token enthält Zeichen, die ein Token nie hat. Kopiere ihn noch einmal von der Seite des Anbieters.</string>
     <string name="connect_success">Verbunden als %1$s</string>
     <string name="connect_browser_missing">Es wurde kein Browser gefunden.</string>
     <string name="connect_clipboard_empty">Die Zwischenablage ist leer.</string>

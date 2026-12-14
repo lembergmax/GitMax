@@ -2,6 +2,7 @@ package de.lembergmax.gitmax.repository;
 
 import androidx.annotation.NonNull;
 
+import de.lembergmax.gitmax.domain.TokenInput;
 import de.lembergmax.gitmax.domain.NoReplyEmail;
 import de.lembergmax.gitmax.domain.model.Account;
 import de.lembergmax.gitmax.domain.model.AccountEndpoint;
@@ -112,7 +113,9 @@ public final class AccountRepository {
             );
         }
         synchronized (this) {
-            final Account updated = refreshed(account, profile, account.endpoint());
+            // Neu lesen: Während des Netzaufrufs kann sich die Identität geändert haben oder das Konto entfernt worden sein.
+            final Account current = find(accountId).orElseThrow(() -> new IllegalArgumentException("Unknown account: " + accountId));
+            final Account updated = refreshed(current, profile, current.endpoint());
             vault.put(tokenKey(accountId), cleanToken);
             replaceInList(updated);
             return updated;
@@ -132,6 +135,9 @@ public final class AccountRepository {
             final Optional<String> token = vault.get(tokenKey(accountId));
             if (token.isEmpty()) {
                 markStatus(accountId, Account.Status.SECRET_LOST);
+            } else {
+                // War der Keystore nur kurz nicht lesbar, zeigte das Konto sonst für immer „Token verloren“.
+                clearStatus(accountId, Account.Status.SECRET_LOST);
             }
             return token;
         } catch (final VaultException unreadable) {
@@ -147,6 +153,16 @@ public final class AccountRepository {
         find(accountId)
                 .filter(account -> account.status() != status)
                 .ifPresent(account -> replaceInList(account.withStatus(status)));
+    }
+
+    /** Setzt das Konto wieder auf {@code ACTIVE}, wenn es gerade {@code status} hat. */
+    private synchronized void clearStatus(
+            final String accountId,
+            final Account.Status status
+    ) {
+        find(accountId)
+                .filter(account -> account.status() == status)
+                .ifPresent(account -> replaceInList(account.withStatus(Account.Status.ACTIVE)));
     }
 
     public synchronized void updateIdentity(
@@ -242,9 +258,10 @@ public final class AccountRepository {
             final String token
     ) {
         Objects.requireNonNull(token, "token");
-        final String clean = token.trim();
-        if (clean.isEmpty()) {
-            throw new IllegalArgumentException("The token must not be empty");
+        final String clean = TokenInput.clean(token);
+        if (!TokenInput.isUsable(clean)) {
+            // Ohne den Token in der Meldung: Sie kann im Protokoll landen.
+            throw new IllegalArgumentException("The token is empty or contains characters a token never has");
         }
         return clean;
     }

@@ -66,6 +66,27 @@ public final class GitlabClientTest {
     }
 
     @Test
+    public void aCommitEmailThatIsOnlyTheDefaultPrimaryIsNotUsed() throws Exception {
+        // So antwortet GitLab ohne eingestellte Commit-Adresse: commit_email trägt dann die primäre Adresse.
+        server.on("/user", FakeServer.Reply.ok("{\"id\":9,\"username\":\"max\",\"name\":\"Max\","
+                + "\"commit_email\":\"Privat@example.org\",\"public_email\":\"\",\"email\":\"privat@example.org\"}"));
+
+        final ProviderProfile profile = client.fetchProfile(endpoint, TOKEN);
+
+        assertEquals("9-max@users.noreply.gitlab.example.org", profile.email());
+    }
+
+    @Test
+    public void aPrimaryEmailThatIsAlsoPublicMayBeTheCommitEmail() throws Exception {
+        server.on("/user", FakeServer.Reply.ok("{\"id\":9,\"username\":\"max\",\"name\":\"Max\","
+                + "\"commit_email\":\"max@example.org\",\"public_email\":\"max@example.org\",\"email\":\"max@example.org\"}"));
+
+        final ProviderProfile profile = client.fetchProfile(endpoint, TOKEN);
+
+        assertEquals("max@example.org", profile.email());
+    }
+
+    @Test
     public void missingScopeEndpointDoesNotFailTheProfile() throws Exception {
         server.on("/user", FakeServer.Reply.ok("{\"id\":9,\"username\":\"max\"}"));
 
