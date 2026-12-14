@@ -124,19 +124,21 @@ public final class ConflictsViewModel extends AndroidViewModel {
                 files = services.advanced().conflicts(repo);
             } catch (final GitFailureException failed) {
                 failure = new Notice(describe(failed), NoticeKind.ERROR);
+            } finally {
+                // Immer zurückmelden, auch nach einem Error (etwa zu wenig Speicher): Sonst drehte die Ladeanzeige für immer.
+                final RunningOperation loadedOperation = operation;
+                final List<ConflictFile> loadedFiles = files;
+                final Notice problem = failure;
+                main.post(() -> {
+                    if (current != generation) {
+                        return;
+                    }
+                    state.setValue(new UiState(false, current().busy(), loadedOperation, loadedFiles));
+                    if (problem != null) {
+                        notices.setValue(new Event<>(problem));
+                    }
+                });
             }
-            final RunningOperation loadedOperation = operation;
-            final List<ConflictFile> loadedFiles = files;
-            final Notice problem = failure;
-            main.post(() -> {
-                if (current != generation) {
-                    return;
-                }
-                state.setValue(new UiState(false, current().busy(), loadedOperation, loadedFiles));
-                if (problem != null) {
-                    notices.setValue(new Event<>(problem));
-                }
-            });
         });
     }
 

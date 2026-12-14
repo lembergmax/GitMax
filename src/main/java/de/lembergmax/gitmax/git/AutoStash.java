@@ -66,6 +66,30 @@ final class AutoStash {
         }
     }
 
+    /**
+     * Wie {@link #restoreIfDone}, nach einem gelungenen Commit oder Reset, der den Merge beendet hat. Ein Zusammenstoß ist dort kein
+     * Fehler des Aufrufers: Der Commit oder Reset ist geschehen, die Konflikte stehen sichtbar im Arbeitsbaum, der Stash bleibt.
+     */
+    static void restoreAfterSuccess(
+            @NonNull final Git git
+    ) throws GitAPIException, IOException {
+        try {
+            restoreIfDone(git);
+        } catch (final GitFailureException clash) {
+            // Gewollt still: siehe Javadoc; der Arbeitsbaum zeigt die Konflikte, der Stash liegt unter Erweitert › Stash.
+        }
+    }
+
+    /**
+     * Vergisst eine Markierung, die kein Ende mehr findet (der Konflikt endete auf einem anderen Weg, etwa außerhalb der App).
+     * Der Stash selbst bleibt in der Liste.
+     */
+    static void forget(
+            @NonNull final Repository repository
+    ) throws IOException {
+        Files.deleteIfExists(marker(repository).toPath());
+    }
+
     private static void apply(
             final Git git,
             final String stashId,

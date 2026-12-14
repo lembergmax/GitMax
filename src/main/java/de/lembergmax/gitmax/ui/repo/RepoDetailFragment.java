@@ -300,6 +300,10 @@ public final class RepoDetailFragment extends Fragment {
                 openConflicts();
                 return;
             }
+            if (kind == GitFailureKind.REMOTE_CHANGED) {
+                viewModel.fetch();
+                return;
+            }
             viewModel.update(failure.failure().kind() == GitFailureKind.DIRTY_TREE);
         }
 

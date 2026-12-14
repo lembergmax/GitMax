@@ -161,18 +161,20 @@ public final class RepoToolsViewModel extends AndroidViewModel {
                         services.advanced().submodules(repo));
             } catch (final GitFailureException failed) {
                 failure = new Notice(describe(failed), true);
+            } finally {
+                // Immer zurückmelden, auch nach einem Error (etwa zu wenig Speicher): Sonst drehte die Ladeanzeige für immer.
+                final Data data = loaded;
+                final Notice problem = failure;
+                main.post(() -> {
+                    if (current != generation) {
+                        return;
+                    }
+                    state.setValue(new UiState(false, current().busy(), data));
+                    if (problem != null) {
+                        notices.setValue(new Event<>(problem));
+                    }
+                });
             }
-            final Data data = loaded;
-            final Notice problem = failure;
-            main.post(() -> {
-                if (current != generation) {
-                    return;
-                }
-                state.setValue(new UiState(false, current().busy(), data));
-                if (problem != null) {
-                    notices.setValue(new Event<>(problem));
-                }
-            });
         });
     }
 

@@ -205,17 +205,19 @@ public final class FileViewerViewModel extends AndroidViewModel {
             final long limit
     ) {
         services.io().execute(() -> {
-            UiState loaded;
+            UiState loaded = new UiState(Content.ERROR, file, null, null, file.length());
             try {
                 loaded = isImage(file) ? imageState() : textState(limit);
             } catch (final IOException unreadable) {
                 loaded = new UiState(Content.ERROR, file, null, null, file.length());
+            } finally {
+                // Immer zurückmelden, auch nach einem Error (etwa zu wenig Speicher): Sonst drehte die Ladeanzeige für immer.
+                final UiState result = loaded;
+                main.post(() -> {
+                    text = result.text();
+                    state.setValue(result);
+                });
             }
-            final UiState result = loaded;
-            main.post(() -> {
-                text = result.text();
-                state.setValue(result);
-            });
         });
     }
 

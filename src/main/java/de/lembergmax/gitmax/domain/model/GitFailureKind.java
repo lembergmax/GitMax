@@ -49,6 +49,11 @@ public enum GitFailureKind {
     METERED_NETWORK,
     /** Die Adresse ist unverschlüsselt (http://), das Konto des Hosts aber über HTTPS verknüpft: Das Token geht nicht im Klartext raus. */
     INSECURE_TRANSPORT,
+    /**
+     * Erzwungener Push abgelehnt: Auf dem Server liegen Commits, die seit dem letzten Abruf dazukamen. Der Ausweg ist Abrufen und
+     * Ansehen, nicht Aktualisieren (das führte genau die Commits zusammen, die der Nutzer ersetzen wollte).
+     */
+    REMOTE_CHANGED,
     /** Eine Sperrdatei im Repo gehört einem anderen, noch laufenden Vorgang (auch einer anderen App); später erneut versuchen. */
     LOCKED,
     /** Der Nutzer hat abgebrochen. */

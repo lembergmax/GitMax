@@ -139,21 +139,23 @@ public final class FilesViewModel extends AndroidViewModel {
                 entries = files.list(path);
             } catch (final RepoFiles.FilesException failed) {
                 error = describe(failed);
+            } finally {
+                // Immer zurückmelden, auch nach einem Error (etwa zu wenig Speicher): Sonst drehte die Ladeanzeige für immer.
+                final List<RepoFiles.Entry> listed = entries;
+                final String failure = error;
+                main.post(() -> {
+                    if (generation != loadGeneration) {
+                        return;
+                    }
+                    allRows = rowsFor(listed, index);
+                    loading = false;
+                    publish();
+                    if (failure != null) {
+                        messages.setValue(new Event<>(failure));
+                    }
+                });
+                loadStatus(listed, generation);
             }
-            final List<RepoFiles.Entry> listed = entries;
-            final String failure = error;
-            main.post(() -> {
-                if (generation != loadGeneration) {
-                    return;
-                }
-                allRows = rowsFor(listed, index);
-                loading = false;
-                publish();
-                if (failure != null) {
-                    messages.setValue(new Event<>(failure));
-                }
-            });
-            loadStatus(listed, generation);
         });
     }
 

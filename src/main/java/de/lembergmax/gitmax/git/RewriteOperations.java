@@ -55,6 +55,8 @@ final class RewriteOperations {
                     break;
             }
             git.reset().setMode(type).setRef(target.getName()).call();
+            // Ein Reset beendet einen offenen Merge; eine Wegstellung von „Zwischenspeichern und aktualisieren“ kommt dann zurück.
+            AutoStash.restoreAfterSuccess(git);
         } catch (final GitFailureException failure) {
             throw failure;
         } catch (final Exception failure) {

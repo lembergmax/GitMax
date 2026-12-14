@@ -452,6 +452,7 @@ public final class JgitEngine implements GitEngine {
         if (repository.getRepositoryState() != RepositoryState.SAFE) {
             throw new GitFailureException(GitFailureKind.CONFLICT, "A merge or rebase is still in progress in the repo", null);
         }
+        AutoStash.forget(repository);
         final Ref head = repository.exactRef(Constants.HEAD);
         if (head == null || !head.isSymbolic()) {
             return UpdateOutcome.SKIPPED_DETACHED;
@@ -784,6 +785,8 @@ public final class JgitEngine implements GitEngine {
                     .setAmend(request.amend())
                     .setAllowEmpty(request.amend())
                     .call();
+            // Schließt dieser Commit einen Merge nach „Zwischenspeichern und aktualisieren“ ab, kommt die Wegstellung zurück.
+            AutoStash.restoreAfterSuccess(git);
             return commit.abbreviate(SHORT_ID_LENGTH).name();
         } catch (final GitFailureException failure) {
             throw failure;
@@ -893,8 +896,8 @@ public final class JgitEngine implements GitEngine {
         final ObjectId remoteNow = repository.resolve(trackingRef);
         final ObjectId local = repository.resolve(Constants.HEAD);
         if (remoteNow != null && !remoteNow.equals(lastFetched) && !remoteNow.equals(local)) {
-            throw new GitFailureException(GitFailureKind.NOT_FAST_FORWARD,
-                    "The remote changed since the last fetch; update first", null);
+            throw new GitFailureException(GitFailureKind.REMOTE_CHANGED,
+                    "The remote has commits that were not fetched before the force push", null);
         }
     }
 
@@ -932,9 +935,12 @@ public final class JgitEngine implements GitEngine {
                 case UP_TO_DATE:
                     break;
                 case REJECTED_NONFASTFORWARD:
-                case REJECTED_REMOTE_CHANGED:
                     throw new GitFailureException(GitFailureKind.NOT_FAST_FORWARD,
                             "The remote rejected the change: newer commits exist", null);
+                case REJECTED_REMOTE_CHANGED:
+                    // Die Lease eines erzwungenen Pushs: zwischen Abruf und Push kam etwas dazu.
+                    throw new GitFailureException(GitFailureKind.REMOTE_CHANGED,
+                            "The remote changed between the fetch and the force push", null);
                 case REJECTED_OTHER_REASON:
                 case REJECTED_NODELETE:
                     throw new GitFailureException(GitFailureKind.REJECTED,

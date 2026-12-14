@@ -331,6 +331,20 @@ public final class JgitEngineTest {
         }
     }
 
+    @Test
+    public void autoStashComesBackWhenTheMergeIsCommittedFromTheCommitSheet() throws Exception {
+        final File work = autoStashedConflict();
+        write(work, "datei.txt", "beides\n");
+        new JgitAdvanced().markResolved(work, "datei.txt");
+
+        engine.commit(new CommitRequest(work, "Zusammengeführt", IDENTITY, false));
+
+        assertEquals(RepositoryState.SAFE, stateOf(work));
+        assertEquals("ungesichert\n", read(work, "andere.txt"));
+        assertNoStash(work);
+        assertFalse(new File(work, ".git/GITMAX_AUTOSTASH").exists());
+    }
+
     /** Ein Update mit „Zwischenspeichern“, das im Konflikt stehen bleibt; andere.txt ist ungesichert geändert. */
     private File autoStashedConflict() throws Exception {
         final File work = engineClone("work");
@@ -734,7 +748,7 @@ public final class JgitEngineTest {
         final GitFailureException refused = assertThrows(GitFailureException.class, () ->
                 engine.push(new PushRequest(work, false, true), GitProgress.NONE));
 
-        assertEquals(GitFailureKind.NOT_FAST_FORWARD, refused.kind());
+        assertEquals(GitFailureKind.REMOTE_CHANGED, refused.kind());
         assertEquals(remoteBefore, remoteHead("main"));
     }
 
