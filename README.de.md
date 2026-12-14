@@ -1,7 +1,5 @@
 <div align="center">
 
-<img src="docs/images/icon.png" width="112" alt="GitMax-Symbol: ein beerenfarbener Kieselstein mit Commit-Knoten">
-
 # GitMax
 
 **Ein persönlicher Git-Client für Android.**<br>
@@ -14,8 +12,6 @@ GitHub und GitLab verknüpfen, viele Repos in einen Ordner klonen und aktualisie
 
 [English](README.md) · **Deutsch**
 
-<img src="docs/images/hero.png" alt="GitMax auf dem Handy: die lokale Repo-Liste mit Status-Kieseln, ein Repo mit Änderungen und der Commit-Verlauf">
-
 </div>
 
 ---
@@ -23,7 +19,6 @@ GitHub und GitLab verknüpfen, viele Repos in einen Ordner klonen und aktualisie
 ## Inhalt
 
 - [Warum GitMax](#warum-gitmax)
-- [Screenshots](#screenshots)
 - [Funktionen](#funktionen)
 - [Installieren](#installieren)
 - [Erste Schritte](#erste-schritte)
@@ -45,45 +40,6 @@ Die meisten Git-Apps für Android verstecken deine Repos im privaten App-Speiche
 - 🪨 **Status auf einen Blick.** Jedes Repo ist ein Kieselstein, dessen Ring den Zustand zeigt (sauber, geändert, voraus, zurück, auseinandergelaufen, Konflikt) und beim Klonen oder Aktualisieren zugleich die Fortschrittsanzeige ist.
 - 🔐 **Token oder SSH.** Personal Access Tokens je Konto oder SSH-Schlüssel, die auf dem Gerät erzeugt und gespeichert werden. Geheimnisse verlassen den Android Keystore nie.
 - 🌗 **Fürs Handy gemacht.** Material 3, Hell und Dunkel, dynamische Farben als Option, Tablet-Layout, geeignet für große Schrift, Englisch und Deutsch.
-
-## Screenshots
-
-> Alle Screenshots zeigen erfundene Demo-Repositories und einen lokalen Testserver, kein echtes Konto.
-
-<table>
-  <tr>
-    <td align="center" width="25%"><img src="docs/images/screens/de_01_local.png" alt="Lokal: alle Repos mit Status-Kieseln"><br><sub><b>Lokal</b><br>jedes Repo und sein Zustand</sub></td>
-    <td align="center" width="25%"><img src="docs/images/screens/de_02_discover.png" alt="Entdecken: die Repos deiner Konten"><br><sub><b>Entdecken</b><br>Repos aller verknüpften Konten</sub></td>
-    <td align="center" width="25%"><img src="docs/images/screens/04_clone_sheet.png" alt="Klon-Sheet mit Zielordner und Optionen"><br><sub><b>Klonen</b><br>eins oder viele, in einen Ordner</sub></td>
-    <td align="center" width="25%"><img src="docs/images/screens/05_activity.png" alt="Aktivität: Ergebnisse der letzten Vorgänge"><br><sub><b>Aktivität</b><br>Fortschritt, Ergebnis, Wiederholen</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/images/screens/de_06_repo_detail.png" alt="Repo-Detail mit geänderten und neuen Dateien"><br><sub><b>Repo</b><br>Aktualisieren · Committen · Pushen</sub></td>
-    <td align="center"><img src="docs/images/screens/07_commit_sheet.png" alt="Commit-Sheet mit Nachricht und Optionen"><br><sub><b>Commit</b><br>vormerken, ändern, committen und pushen</sub></td>
-    <td align="center"><img src="docs/images/screens/12_history.png" alt="Commit-Verlauf"><br><sub><b>Verlauf</b><br>filtern nach Autor, Pfad, Text</sub></td>
-    <td align="center"><img src="docs/images/screens/14_diff.png" alt="Diff einer Datei"><br><sub><b>Diff</b><br>untereinander oder nebeneinander</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/images/screens/09_viewer.png" alt="Dateiansicht mit Syntaxfärbung"><br><sub><b>Viewer</b><br>Syntaxfärbung, Suche</sub></td>
-    <td align="center"><img src="docs/images/screens/10_editor.png" alt="Einfacher Editor"><br><sub><b>Editor</b><br>Speichern und Committen in einem Schritt</sub></td>
-    <td align="center"><img src="docs/images/screens/16_conflicts.png" alt="Konfliktlösung"><br><sub><b>Konflikte</b><br>meine, andere, beide oder von Hand</sub></td>
-    <td align="center"><img src="docs/images/screens/de_17_settings.png" alt="Einstellungen"><br><sub><b>Einstellungen</b><br>Design, Sprache, nur im WLAN</sub></td>
-  </tr>
-</table>
-
-<div align="center">
-<img src="docs/images/light-dark.png" alt="Helles und dunkles Design nebeneinander">
-</div>
-
-<details>
-<summary><b>Mehr: Tablet-Layout</b></summary>
-<br>
-<p align="center">
-  <img src="docs/images/screens/30_tablet_local.png" width="560" alt="Tablet-Layout mit Navigationsleiste an der Seite">
-</p>
-</details>
-
-> Die Bildschirme mit englischem Text (Klon-Sheet, Aktivität, Commit, Verlauf, Diff, Viewer, Editor, Konflikte) zeigen dieselbe App in der englischen Oberfläche.
 
 ## Funktionen
 
@@ -161,7 +117,7 @@ flowchart TD
 
 ## Grenzen
 
-- **Git LFS** wird nicht unterstützt. LFS-Dateien bleiben kleine Zeiger-Dateien, die Oberfläche weist darauf hin (Befund des Spikes in [`CLAUDE.md`](CLAUDE.md)).
+- **Git LFS** wird nicht unterstützt. LFS-Dateien bleiben kleine Zeiger-Dateien, die Oberfläche weist darauf hin.
 - Keine Git-Hooks (JGit führt keine aus), keine GPG-Signierung, kein Partial Clone, kein interaktives Rebase.
 - Der Telefonspeicher verbietet Symlinks, Hardlinks und einige Zeichen in Dateinamen; ein Repo mit solchen Dateien lässt sich nicht klonen.
 - Dateien über 2 MiB öffnet der Viewer nur auf Nachfrage und langsam; der Editor bearbeitet bis etwa 1 MiB.
@@ -212,9 +168,9 @@ src/main/java/de/lembergmax/gitmax/
 └── ui/          eine Activity, Fragmente, ViewModels
 ```
 
-Die Schichten zeigen strikt nach unten: UI → ViewModel → Repository/Ops → git | provider | storage → domain. Hinweise zum Arbeiten am Code (Konventionen, Fallen, Entscheidungen) stehen in [`CLAUDE.md`](CLAUDE.md), der Produktkontext in [`PRODUCT.de.md`](PRODUCT.de.md), das gebaute Design in [`DESIGN.de.md`](DESIGN.de.md).
+Die Schichten zeigen strikt nach unten: UI → ViewModel → Repository/Ops → git | provider | storage → domain.
 
-> Quellcode-Kommentare und `CLAUDE.md` sind deutsch; Bezeichner und alle Oberflächentexte sind englisch mit deutscher Übersetzung (`values/` und `values-de/`).
+> Quellcode-Kommentare sind deutsch; Bezeichner und alle Oberflächentexte sind englisch mit deutscher Übersetzung (`values/` und `values-de/`).
 
 ## Technik
 
