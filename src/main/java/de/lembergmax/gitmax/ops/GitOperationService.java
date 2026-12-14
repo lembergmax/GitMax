@@ -84,14 +84,21 @@ public final class GitOperationService extends Service {
             final int flags,
             final int startId
     ) {
-        ServiceCompat.startForeground(this, NotificationFactory.ID_RUNNING, notifications.running(session()),
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
-        // Ein neuer Start während des Abschlusses hält den Dienst am Leben: stop() beendet nur den zuletzt gestarteten.
-        lastStartId = startId;
-        finished = false;
         if (intent != null && ACTION_CANCEL_ALL.equals(intent.getAction())) {
             queue.cancelAll();
         }
+        try {
+            ServiceCompat.startForeground(this, NotificationFactory.ID_RUNNING, notifications.running(session()),
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+        } catch (final IllegalStateException | SecurityException notAllowed) {
+            // Android verweigert den Vordergrunddienst, ab Android 15 etwa, wenn die 6 Stunden für dataSync an diesem Tag
+            // aufgebraucht sind. Ohne Fang endete die App; so arbeitet die Warteschlange weiter, solange der Prozess lebt.
+            stopSelf(startId);
+            return START_NOT_STICKY;
+        }
+        // Ein neuer Start während des Abschlusses hält den Dienst am Leben: stop() beendet nur den zuletzt gestarteten.
+        lastStartId = startId;
+        finished = false;
         requestRefresh();
         return START_NOT_STICKY;
     }
