@@ -204,6 +204,8 @@ public final class OperationTexts {
                 return R.string.op_failure_insecure;
             case METERED_NETWORK:
                 return R.string.op_failure_metered;
+            case LOCKED:
+                return R.string.op_failure_locked;
             case CANCELLED:
                 return R.string.op_failure_cancelled;
             case UNKNOWN:

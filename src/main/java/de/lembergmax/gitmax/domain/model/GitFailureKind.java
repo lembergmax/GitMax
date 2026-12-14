@@ -49,6 +49,8 @@ public enum GitFailureKind {
     METERED_NETWORK,
     /** Die Adresse ist unverschlüsselt (http://), das Konto des Hosts aber über HTTPS verknüpft: Das Token geht nicht im Klartext raus. */
     INSECURE_TRANSPORT,
+    /** Eine Sperrdatei im Repo gehört einem anderen, noch laufenden Vorgang (auch einer anderen App); später erneut versuchen. */
+    LOCKED,
     /** Der Nutzer hat abgebrochen. */
     CANCELLED,
     /** Nicht zuordenbar; die technische Meldung steht in der Ausnahme. */

@@ -20,6 +20,7 @@ import org.eclipse.jgit.api.errors.NotMergedException;
 import org.eclipse.jgit.api.errors.RefAlreadyExistsException;
 import org.eclipse.jgit.api.errors.RefNotFoundException;
 import org.eclipse.jgit.api.errors.StashApplyFailureException;
+import org.eclipse.jgit.errors.LockFailedException;
 import org.eclipse.jgit.errors.NoRemoteRepositoryException;
 import org.eclipse.jgit.errors.NotSupportedException;
 import org.eclipse.jgit.errors.RepositoryNotFoundException;
@@ -84,6 +85,10 @@ public final class GitErrorMapper {
         final String message = describe(failure);
         final String lower = message.toLowerCase(Locale.ROOT);
 
+        // Verwaiste Sperren räumt StaleLocks beim Öffnen weg; was jetzt noch sperrt, gehört einem laufenden Vorgang.
+        if (isLocked(failure, lower)) {
+            return new GitFailureException(GitFailureKind.LOCKED, message, failure);
+        }
         if (failure instanceof CheckoutConflictException conflict) {
             return new GitFailureException(GitFailureKind.DIRTY_TREE, message, conflict.getConflictingPaths(), failure);
         }
@@ -137,6 +142,17 @@ public final class GitErrorMapper {
             return new GitFailureException(GitFailureKind.INVALID_PATH, message, failure);
         }
         return new GitFailureException(GitFailureKind.UNKNOWN, message, failure);
+    }
+
+    /** Index, Ref oder Konfiguration ließen sich nicht sperren ({@code name.lock} existiert schon). */
+    private static boolean isLocked(
+            final Throwable failure,
+            final String lower
+    ) {
+        return causedBy(failure, LockFailedException.class)
+                || lower.contains("cannot lock")
+                || lower.contains("could not lock")
+                || lower.contains("lock_failure");
     }
 
     /** Der SSH-Server hat keinen der angebotenen Schlüssel angenommen. */

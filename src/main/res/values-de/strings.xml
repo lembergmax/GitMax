@@ -198,6 +198,7 @@
     <string name="op_failure_current_branch">Das geht nicht mit dem Branch, auf dem du gerade arbeitest.</string>
     <string name="op_failure_insecure">Diese Adresse nutzt unverschlüsseltes http://, das Konto dieses Servers ist aber über HTTPS verknüpft. GitMax schickt das Token deshalb nicht im Klartext. Stelle das Remote unter Erweitert › Remotes auf HTTPS um.</string>
     <string name="op_failure_metered">Nur im WLAN erlaubt, und das Gerät ist mit mobilen Daten verbunden. Verbinde dich mit einem WLAN oder versuche es trotzdem.</string>
+    <string name="op_failure_locked">In diesem Repo arbeitet gerade ein anderer Git-Vorgang. Versuche es gleich noch einmal.</string>
     <string name="op_failure_cancelled">Abgebrochen.</string>
     <string name="op_failure_interrupted">Abgebrochen, weil die App beendet wurde.</string>
     <string name="op_failure_unknown">Der Vorgang ist fehlgeschlagen.</string>

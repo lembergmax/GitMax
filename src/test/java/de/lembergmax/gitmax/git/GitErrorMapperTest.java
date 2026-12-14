@@ -58,6 +58,19 @@ public final class GitErrorMapperTest {
     }
 
     @Test
+    public void aLockThatCannotBeTakenMeansTheRepoIsBusy() {
+        final GitFailureException index = GitErrorMapper.map(new org.eclipse.jgit.api.errors.JGitInternalException(
+                "Exception caught during execution of add command",
+                new org.eclipse.jgit.errors.LockFailedException(new java.io.File("/repo/.git/index"))), false);
+        final GitFailureException ref = GitErrorMapper.map(new org.eclipse.jgit.api.errors.ConcurrentRefUpdateException(
+                "Could not lock HEAD. RefUpdate return code was: LOCK_FAILURE", null,
+                org.eclipse.jgit.lib.RefUpdate.Result.LOCK_FAILURE), false);
+
+        assertEquals(GitFailureKind.LOCKED, index.kind());
+        assertEquals(GitFailureKind.LOCKED, ref.kind());
+    }
+
+    @Test
     public void aTruncatedLocalFileIsNotAConnectionProblem() {
         final GitFailureException failure = GitErrorMapper.map(
                 new IOException("Pack file is cut off", new java.io.EOFException("Unexpected end of file")), false);

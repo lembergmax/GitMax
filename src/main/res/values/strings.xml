@@ -198,6 +198,7 @@
     <string name="op_failure_current_branch">That does not work with the branch you are currently on.</string>
     <string name="op_failure_insecure">This address uses plain http://, but the account for this server is connected over HTTPS, so GitMax will not send the token unencrypted. Switch the remote to HTTPS under Advanced › Remotes.</string>
     <string name="op_failure_metered">Allowed on Wi-Fi only, and the device is on mobile data. Connect to Wi-Fi or try anyway.</string>
+    <string name="op_failure_locked">Another Git operation is working in this repo right now. Try again in a moment.</string>
     <string name="op_failure_cancelled">Cancelled.</string>
     <string name="op_failure_interrupted">Cancelled because the app was closed.</string>
     <string name="op_failure_unknown">The operation failed.</string>
