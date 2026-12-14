@@ -65,6 +65,14 @@ public final class JgitConflictAndRewriteTest {
     /* ------------------------------------------------------------------------------------------ */
 
     @Test
+    public void onlyTheConflictListIsRemovedFromAMergeMessage() {
+        assertEquals("Merge branch 'x'\n\n",
+                ConflictOperations.withoutConflictList("Merge branch 'x'\n\n# Conflicts:\n#\tdatei.txt\n"));
+        assertEquals("Fix\n\n#42 behoben\n", ConflictOperations.withoutConflictList("Fix\n\n#42 behoben\n"));
+        assertEquals("", ConflictOperations.withoutConflictList(null));
+    }
+
+    @Test
     public void nothingRunsInAFreshRepo() throws Exception {
         assertEquals(RunningOperation.NONE, advanced.runningOperation(repo.directory()));
     }

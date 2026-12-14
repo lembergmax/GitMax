@@ -487,8 +487,11 @@ public final class JgitEngine implements GitEngine {
         try {
             return mergeOrRebase(git, request, tracking, trackingRef);
         } catch (final GitFailureException failure) {
-            // Bleibt das Repo mitten im Konflikt stehen, gehört die Wegstellung dem Nutzer.
+            // Bleibt das Repo mitten im Konflikt stehen, kommt die Wegstellung erst nach Fortsetzen oder Abbrechen zurück.
             keepStash = git.getRepository().getRepositoryState() != RepositoryState.SAFE;
+            if (keepStash && stash != null) {
+                AutoStash.remember(git.getRepository(), stash);
+            }
             throw failure;
         } finally {
             if (stash != null && !keepStash) {
@@ -794,9 +797,12 @@ public final class JgitEngine implements GitEngine {
             @NonNull final GitProgress progress
     ) throws GitFailureException {
         try (Git git = open(request.repo())) {
+            // Vor dem Abruf festhalten, was der Nutzer zuletzt vom Server kannte: Der Abruf im Push verschiebt den Tracking-Ref,
+            // und eine Lease darauf ginge danach immer durch.
+            final ObjectId lastFetched = request.force() ? lastFetchedState(git.getRepository()).orElse(null) : null;
             // Jeder Versuch ruft zuerst neu ab. Kam der erste Push beim Server an und riss nur die Antwort ab, meldet der
             // zweite „aktuell“, auch mit Absicherung (Lease), statt den Stand ein zweites Mal zu senden.
-            retryingNetworkFailures(progress, () -> doPush(git, request, progress));
+            retryingNetworkFailures(progress, () -> doPush(git, request, lastFetched, progress));
         } catch (final GitFailureException failure) {
             throw failure;
         } catch (final Exception failure) {
@@ -804,10 +810,22 @@ public final class JgitEngine implements GitEngine {
         }
     }
 
-    /** @return die Antworten des Servers */
+    /** Der Stand des Remote-Branches beim letzten Abruf, leer ohne Upstream. */
+    private static Optional<ObjectId> lastFetchedState(
+            final Repository repository
+    ) throws IOException {
+        final String trackingRef = new BranchConfig(repository.getConfig(), repository.getBranch()).getRemoteTrackingBranch();
+        return trackingRef == null ? Optional.empty() : Optional.ofNullable(repository.resolve(trackingRef));
+    }
+
+    /**
+     * @param lastFetched beim erzwungenen Push der Server-Stand, den der Nutzer vor dem Push kannte; {@code null} ohne Upstream
+     * @return die Antworten des Servers
+     */
     private Iterable<PushResult> doPush(
             final Git git,
             final PushRequest request,
+            @Nullable final ObjectId lastFetched,
             final GitProgress progress
     ) throws GitAPIException, IOException, GitFailureException {
         final Repository repository = git.getRepository();
@@ -827,6 +845,9 @@ public final class JgitEngine implements GitEngine {
             throw new GitFailureException(GitFailureKind.NOT_FAST_FORWARD,
                     "The remote has " + tracking.getBehindCount() + " new commit(s); update first", null);
         }
+        if (request.force() && lastFetched != null) {
+            requireUnchangedSince(repository, branchConfig.getRemoteTrackingBranch(), lastFetched);
+        }
 
         final String refName = Constants.R_HEADS + branch;
         final PushCommand command = git.push()
@@ -841,7 +862,7 @@ public final class JgitEngine implements GitEngine {
             command.setPushTags();
         }
         if (request.force() && tracking != null) {
-            // Mit Absicherung: nur überschreiben, wenn das Remote noch dem zuletzt abgerufenen Stand entspricht.
+            // Schützt das kurze Fenster zwischen dem Abruf eben und dem Push; was davor kam, prüft requireUnchangedSince.
             command.setRefLeaseSpecs(new RefLeaseSpec(refName, branchConfig.getRemoteTrackingBranch()));
         }
 
@@ -853,6 +874,23 @@ public final class JgitEngine implements GitEngine {
             setUpstream(repository, branch, remote);
         }
         return results;
+    }
+
+    /**
+     * Ein erzwungener Push überschreibt nur, was der Nutzer kannte: Liegen auf dem Server seit seinem letzten Abruf neue Commits
+     * (etwa vom PC gepusht), bricht er ab. Steht der Server schon auf dem lokalen Stand, kam ein früherer Versuch an.
+     */
+    private static void requireUnchangedSince(
+            final Repository repository,
+            final String trackingRef,
+            final ObjectId lastFetched
+    ) throws IOException, GitFailureException {
+        final ObjectId remoteNow = repository.resolve(trackingRef);
+        final ObjectId local = repository.resolve(Constants.HEAD);
+        if (remoteNow != null && !remoteNow.equals(lastFetched) && !remoteNow.equals(local)) {
+            throw new GitFailureException(GitFailureKind.NOT_FAST_FORWARD,
+                    "The remote changed since the last fetch; update first", null);
+        }
     }
 
     @Override
@@ -957,6 +995,7 @@ public final class JgitEngine implements GitEngine {
             } else {
                 resetMergeState(git);
             }
+            AutoStash.restoreIfDone(git);
         } catch (final GitFailureException failure) {
             throw failure;
         } catch (final Exception failure) {

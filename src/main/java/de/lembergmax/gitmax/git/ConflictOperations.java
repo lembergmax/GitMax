@@ -1,6 +1,7 @@
 package de.lembergmax.gitmax.git;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import de.lembergmax.gitmax.domain.GitFailureException;
 import de.lembergmax.gitmax.domain.model.CommitIdentity;
@@ -144,7 +145,9 @@ final class ConflictOperations {
             identity.ensure(repository);
             final RepositoryState state = repository.getRepositoryState();
             if (state.isRebasing()) {
-                return continueRebase(git, RebaseCommand.Operation.CONTINUE);
+                final String rebased = continueRebase(git, RebaseCommand.Operation.CONTINUE);
+                AutoStash.restoreIfDone(git);
+                return rebased;
             }
             if (state == RepositoryState.SAFE) {
                 throw new GitFailureException(GitFailureKind.NOTHING_TO_COMMIT, "Nothing is in progress that could be continued", null);
@@ -154,14 +157,15 @@ final class ConflictOperations {
                 throw new GitFailureException(GitFailureKind.CONFLICT, "There are unresolved conflicts",
                         new ArrayList<>(new TreeSet<>(open)), null);
             }
-            final String message = repository.readMergeCommitMsg();
+            final String message = withoutConflictList(repository.readMergeCommitMsg());
             final PersonIdent person = new PersonIdent(committer.name(), committer.email());
             final RevCommit created = git.commit()
-                    .setMessage(message == null || message.isBlank() ? "Merge" : message.strip())
+                    .setMessage(message.isBlank() ? "Merge" : message.strip())
                     .setCommitter(person)
                     .setAuthor(isCherryPicking(state) ? cherryPickedAuthor(repository, person) : person)
                     .setAllowEmpty(true)
                     .call();
+            AutoStash.restoreIfDone(git);
             return created.abbreviate(7).name();
         } catch (final GitFailureException failure) {
             throw failure;
@@ -176,6 +180,7 @@ final class ConflictOperations {
     ) throws GitFailureException {
         try (Git git = JgitEngine.open(repoDirectory)) {
             continueRebase(git, RebaseCommand.Operation.SKIP);
+            AutoStash.restoreIfDone(git);
         } catch (final GitFailureException failure) {
             throw failure;
         } catch (final Exception failure) {
@@ -205,6 +210,29 @@ final class ConflictOperations {
             default:
                 throw new GitFailureException(GitFailureKind.UNKNOWN, "Rebase not possible: " + result.getStatus(), null);
         }
+    }
+
+    /**
+     * Die Merge-Nachricht ohne die Liste „# Conflicts:“, die JGit anhängt. Git entfernt sie beim Commit im Editor; hier ginge
+     * sie sonst mit in den Commit und auf den Server. Nur dieser Block fällt weg: Eine Nachricht eines übernommenen Commits darf
+     * Zeilen mit „#“ enthalten („#42 behoben“).
+     */
+    static String withoutConflictList(
+            @Nullable final String message
+    ) {
+        if (message == null) {
+            return "";
+        }
+        final int start = message.indexOf("# Conflicts:");
+        if (start < 0 || (start > 0 && message.charAt(start - 1) != '\n')) {
+            return message;
+        }
+        for (final String line : message.substring(start).split("\n")) {
+            if (!line.isEmpty() && !line.startsWith("#")) {
+                return message;
+            }
+        }
+        return message.substring(0, start);
     }
 
     private static boolean isCherryPicking(
