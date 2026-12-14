@@ -40,6 +40,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Klont in kleinen, einzeln gesicherten Schritten statt in einer einzigen Antwort.
@@ -76,6 +79,7 @@ final class BatchedClone {
     static final long RETRY_PAUSE_MS = 4_000L;
     private static final long MAX_RETRY_PAUSE_MS = 60_000L;
     private static final long PAUSE_SLICE_MS = 200L;
+    private static final long BYTES_INTERVAL_MS = 1_000L;
     // Ein Versuch, der so lange lief, hat Daten übertragen, bevor die Verbindung abriss; zu viele davon kosten nur Datenvolumen.
     private static final long LONG_ATTEMPT_MS = 60_000L;
     private static final int MAX_CUT_ATTEMPTS = 5;
@@ -148,6 +152,7 @@ final class BatchedClone {
     Optional<Git> run() throws IOException, GitAPIException, GitFailureException, URISyntaxException {
         final boolean resuming = PartialClone.isPartial(target);
         final Git git = resuming ? Git.open(target) : Git.init().setDirectory(target).call();
+        final ScheduledExecutorService counter = countReceivedBytes(git.getRepository().getDirectory());
         boolean done = false;
         try {
             final Repository repo = git.getRepository();
@@ -169,10 +174,49 @@ final class BatchedClone {
             done = true;
             return Optional.of(git);
         } finally {
+            counter.shutdownNow();
             if (!done) {
                 git.close();
             }
         }
+    }
+
+    /**
+     * Meldet jede Sekunde, wie viel schon geladen ist: fertige Pakete plus das Paket, das JGit gerade schreibt
+     * ({@code objects/incoming_*}). Bei einer einzelnen großen Datei bewegt sich sonst eine halbe Stunde lang nichts, und der Klon
+     * sähe aus, als hinge er.
+     */
+    private ScheduledExecutorService countReceivedBytes(
+            final File gitDir
+    ) {
+        final ScheduledExecutorService counter = Executors.newSingleThreadScheduledExecutor(task -> {
+            final Thread thread = new Thread(task, "gitmax-clone-bytes");
+            thread.setDaemon(true);
+            return thread;
+        });
+        final File objects = new File(gitDir, Constants.OBJECTS);
+        counter.scheduleWithFixedDelay(() -> monitor.showBytes(receivedBytes(objects)), BYTES_INTERVAL_MS, BYTES_INTERVAL_MS,
+                TimeUnit.MILLISECONDS);
+        return counter;
+    }
+
+    private static long receivedBytes(
+            final File objects
+    ) {
+        long total = 0L;
+        final File[] incoming = objects.listFiles((dir, name) -> name.startsWith("incoming_") && name.endsWith(".pack"));
+        if (incoming != null) {
+            for (final File file : incoming) {
+                total += file.length();
+            }
+        }
+        final File[] packs = new File(objects, "pack").listFiles((dir, name) -> name.endsWith(".pack"));
+        if (packs != null) {
+            for (final File pack : packs) {
+                total += pack.length();
+            }
+        }
+        return total;
     }
 
     /** Wie weit der Klon kam, für die technische Fehlermeldung (Englisch, wie alle technischen Meldungen). */

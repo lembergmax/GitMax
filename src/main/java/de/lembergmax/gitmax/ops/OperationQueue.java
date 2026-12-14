@@ -388,6 +388,8 @@ public final class OperationQueue {
 
         private final Slot slot;
         private Phase lastPhase;
+        private float lastFraction = UNKNOWN;
+        private long lastBytes = OperationEntry.Progress.UNKNOWN_BYTES;
         private long lastReport;
 
         private SlotProgress(
@@ -396,25 +398,46 @@ public final class OperationQueue {
             this.slot = slot;
         }
 
+        // Beide Meldungen können von verschiedenen Threads kommen (die Datenmenge zählt ein eigener Thread des Klons).
         @Override
-        public void onProgress(
+        public synchronized void onProgress(
                 @NonNull final Phase phase,
                 final float fraction
         ) {
             final long now = clock.getAsLong();
             final boolean phaseChanged = phase != lastPhase;
             final boolean done = fraction >= 1f;
+            lastFraction = fraction;
             if (!phaseChanged && !done && now - lastReport < PROGRESS_INTERVAL_MS) {
                 return;
             }
             lastPhase = phase;
+            publish(now);
+        }
+
+        @Override
+        public synchronized void onBytes(
+                final long received
+        ) {
+            lastBytes = received;
+            final long now = clock.getAsLong();
+            if (lastPhase == null || now - lastReport < PROGRESS_INTERVAL_MS) {
+                return;
+            }
+            publish(now);
+        }
+
+        /** Hält die Sperre dieses Objekts. */
+        private void publish(
+                final long now
+        ) {
             lastReport = now;
             final List<OperationEntry> current;
             synchronized (lock) {
                 if (slot.entry.state() != OperationState.RUNNING) {
                     return;
                 }
-                slot.entry = slot.entry.withProgress(new OperationEntry.Progress(phase, fraction));
+                slot.entry = slot.entry.withProgress(new OperationEntry.Progress(lastPhase, lastFraction, lastBytes));
                 current = entries();
             }
             notifyListeners(current);

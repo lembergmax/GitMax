@@ -46,11 +46,22 @@ public record OperationEntry(
      */
     public record Progress(
             @NonNull GitProgress.Phase phase,
-            float fraction
+            float fraction,
+            long bytes
     ) {
+
+        /** Wert von {@link #bytes()}, solange keine Datenmenge bekannt ist. */
+        public static final long UNKNOWN_BYTES = -1L;
 
         public Progress {
             Objects.requireNonNull(phase, "phase");
+        }
+
+        public Progress(
+                @NonNull final GitProgress.Phase phase,
+                final float fraction
+        ) {
+            this(phase, fraction, UNKNOWN_BYTES);
         }
     }
 

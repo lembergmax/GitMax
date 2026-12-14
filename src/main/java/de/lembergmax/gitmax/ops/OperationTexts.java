@@ -1,6 +1,7 @@
 package de.lembergmax.gitmax.ops;
 
 import android.content.Context;
+import android.text.format.Formatter;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.StringRes;
@@ -44,11 +45,18 @@ public final class OperationTexts {
             @NonNull final OperationEntry.Progress progress
     ) {
         final String phase = context.getString(phaseText(progress.phase()));
+        final String text;
         if (progress.fraction() < 0f) {
-            return phase;
+            text = phase;
+        } else {
+            final int percent = Math.round(Math.min(1f, progress.fraction()) * PERCENT);
+            text = context.getString(R.string.op_phase_with_percent, phase, percent);
         }
-        final int percent = Math.round(Math.min(1f, progress.fraction()) * PERCENT);
-        return context.getString(R.string.op_phase_with_percent, phase, percent);
+        if (progress.bytes() <= 0L) {
+            return text;
+        }
+        // Bei einer einzelnen großen Datei steht der Anteil lange still; die wachsende Datenmenge zeigt, dass es vorangeht.
+        return context.getString(R.string.op_progress_with_amount, text, Formatter.formatShortFileSize(context, progress.bytes()));
     }
 
     @NonNull
