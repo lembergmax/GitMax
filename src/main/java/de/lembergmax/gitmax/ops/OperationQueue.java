@@ -147,10 +147,12 @@ public final class OperationQueue {
         final Operation operation;
         synchronized (lock) {
             final Slot slot = find(id);
-            if (slot == null || slot.operation == null
-                    || (slot.entry.state() != OperationState.FAILED && slot.entry.state() != OperationState.CANCELLED)) {
+            if (!isRetryable(slot)) {
                 return OptionalLong.empty();
             }
+            // Einmal wiederholt ist erledigt: Ein zweiter Tipp (oder ein Doppeltipp) reihte sonst Kopien ein, ein Klon scheiterte
+            // dann mit „existiert schon“, ein Push oder Update liefe doppelt.
+            slot.retried = true;
             operation = slot.operation;
             final OperationEntry.Failure reason = slot.entry.failure();
             if (reason != null && reason.kind() == GitFailureKind.METERED_NETWORK) {
@@ -166,10 +168,16 @@ public final class OperationQueue {
             final long id
     ) {
         synchronized (lock) {
-            final Slot slot = find(id);
-            return slot != null && slot.operation != null
-                    && (slot.entry.state() == OperationState.FAILED || slot.entry.state() == OperationState.CANCELLED);
+            return isRetryable(find(id));
         }
+    }
+
+    /** Hält {@code lock}. */
+    private static boolean isRetryable(
+            @Nullable final Slot slot
+    ) {
+        return slot != null && slot.operation != null && !slot.retried
+                && (slot.entry.state() == OperationState.FAILED || slot.entry.state() == OperationState.CANCELLED);
     }
 
     /** Bricht einen wartenden Vorgang ab, einen laufenden bei der nächsten Gelegenheit der Engine. */
@@ -362,6 +370,7 @@ public final class OperationQueue {
 
         private volatile OperationEntry entry;
         private volatile boolean cancelled;
+        private volatile boolean retried;
         @Nullable
         private final Operation operation;
 

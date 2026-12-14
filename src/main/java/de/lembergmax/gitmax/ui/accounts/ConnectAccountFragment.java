@@ -109,18 +109,22 @@ public final class ConnectAccountFragment extends Fragment {
     }
 
     @Override
-    public void onResume() {
-        super.onResume();
+    public void onStart() {
+        super.onStart();
         // In den Prüfbuilds (debug, minified) bleibt der Schutz aus, damit Screenshots der Prüfläufe möglich sind.
         if (!BuildConfig.TEST_BUILD) {
             requireActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         }
     }
 
+    /**
+     * Erst in onStop: Android nimmt das Vorschaubild für „Letzte Apps“ beim Verlassen nach onPause auf. Ein schon in onPause
+     * entfernter Schutz zeigte dort einen aufgedeckten Token im Klartext.
+     */
     @Override
-    public void onPause() {
+    public void onStop() {
         requireActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
-        super.onPause();
+        super.onStop();
     }
 
     @Override

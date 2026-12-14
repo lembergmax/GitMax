@@ -1,6 +1,5 @@
 package de.lembergmax.gitmax.ui.viewer;
 
-import android.content.Context;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.InputType;
@@ -50,7 +49,6 @@ import de.lembergmax.gitmax.ui.common.Motion;
 import de.lembergmax.gitmax.ui.common.Toolbars;
 import de.lembergmax.gitmax.ui.repo.RepoDetailFragment;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -895,18 +893,15 @@ public final class FileViewerFragment extends Fragment {
         }
     }
 
-    /** Merkt die Datei vor, geht zum Repo zurück und lässt dort den Commit-Dialog öffnen. */
+    /**
+     * Geht zum Repo zurück und lässt dort die Datei vormerken und den Commit-Dialog öffnen. Das Repo-Detail merkt vor und lädt
+     * danach neu; vorher lief das Vormerken hier im Hintergrund neben dem Neuladen her, und der Dialog sah oft „nichts
+     * vorgemerkt“ und bot „Alle vormerken“ an.
+     */
     private void requestCommit() {
-        final Context app = requireContext().getApplicationContext();
-        de.lembergmax.gitmax.ServiceLocator.from(app).io().execute(() -> {
-            try {
-                de.lembergmax.gitmax.ServiceLocator.from(app).engine().stage(
-                        new File(requireArguments().getString(ARG_DIRECTORY, "")), List.of(viewModel.path()));
-            } catch (final de.lembergmax.gitmax.domain.GitFailureException notStaged) {
-                // Der Commit-Dialog zeigt die Datei ohnehin als „geändert“; das Vormerken ist nur eine Hilfe.
-            }
-        });
-        getParentFragmentManager().setFragmentResult(RepoDetailFragment.REQUEST_COMMIT_KEY, new Bundle());
+        final Bundle request = new Bundle();
+        request.putString(RepoDetailFragment.REQUEST_COMMIT_PATH, viewModel.path());
+        getParentFragmentManager().setFragmentResult(RepoDetailFragment.REQUEST_COMMIT_KEY, request);
         NavHostFragment.findNavController(this).popBackStack(R.id.repoDetailFragment, false);
     }
 

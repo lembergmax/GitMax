@@ -649,6 +649,8 @@
     <string name="conflicts_keep_both">Beide behalten</string>
     <string name="conflicts_edit">Von Hand bearbeiten</string>
     <string name="conflicts_mark_resolved">Als gelöst markieren</string>
+    <string name="conflicts_markers_title">Noch Konfliktmarken</string>
+    <string name="conflicts_markers_body">%1$s enthält noch Konfliktmarken (&lt;&lt;&lt;&lt;&lt;&lt;&lt;). Markierst du sie als gelöst, werden sie mitcommittet.</string>
     <string name="conflicts_kind_both_modified">Auf beiden Seiten geändert</string>
     <string name="conflicts_kind_both_added">Auf beiden Seiten neu angelegt</string>
     <string name="conflicts_kind_both_deleted">Auf beiden Seiten gelöscht</string>

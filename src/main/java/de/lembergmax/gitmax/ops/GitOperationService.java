@@ -73,7 +73,6 @@ public final class GitOperationService extends Service {
         queue = ServiceLocator.from(this).operations().queue();
         notifications = new NotificationFactory(this);
         notifications.ensureChannels();
-        sessionStart = System.currentTimeMillis();
         acquireWakeLock();
         queue.addListener(listener);
     }
@@ -86,6 +85,9 @@ public final class GitOperationService extends Service {
     ) {
         if (intent != null && ACTION_CANCEL_ALL.equals(intent.getAction())) {
             queue.cancelAll();
+        }
+        if (finished || sessionStart == 0L) {
+            sessionStart = sessionBeginning();
         }
         try {
             ServiceCompat.startForeground(this, NotificationFactory.ID_RUNNING, notifications.running(session()),
@@ -217,7 +219,20 @@ public final class GitOperationService extends Service {
         stopSelf(lastStartId);
     }
 
-    /** Alle Vorgänge, die seit dem Start dieses Dienstes eingereiht wurden. */
+    /**
+     * Beginn einer Sitzung: der älteste noch offene Vorgang. Vorgänge werden vor dem Start des Dienstes eingereiht; mit der
+     * Startzeit des Dienstes fehlten genau sie in der Fortschritts- und der Ergebnis-Meldung. Eine nach dem Abschluss weiterlebende
+     * Instanz beginnt so auch eine neue Sitzung, statt die vorige mitzuzählen.
+     */
+    private long sessionBeginning() {
+        return queue.snapshot().stream()
+                .filter(entry -> !entry.state().isFinished())
+                .mapToLong(OperationEntry::enqueuedAt)
+                .min()
+                .orElse(System.currentTimeMillis());
+    }
+
+    /** Alle Vorgänge, die seit dem Beginn dieser Sitzung eingereiht wurden. */
     private List<OperationEntry> session() {
         return queue.snapshot().stream()
                 .filter(entry -> entry.enqueuedAt() >= sessionStart)

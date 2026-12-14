@@ -87,6 +87,7 @@ public final class RepoToolsViewModel extends AndroidViewModel {
     private final MutableLiveData<Event<Notice>> notices = new MutableLiveData<>();
     private final MutableLiveData<Event<List<String>>> cleanCandidates = new MutableLiveData<>();
     private final MutableLiveData<Event<String>> excludeText = new MutableLiveData<>();
+    private final MutableLiveData<Event<Boolean>> gitignoreReady = new MutableLiveData<>();
 
     private File repo;
     private int generation;
@@ -134,6 +135,12 @@ public final class RepoToolsViewModel extends AndroidViewModel {
     @NonNull
     public LiveData<Event<String>> excludeText() {
         return excludeText;
+    }
+
+    /** Meldet einmal, dass {@code .gitignore} existiert und zum Bearbeiten geöffnet werden kann. */
+    @NonNull
+    public LiveData<Event<Boolean>> gitignoreReady() {
+        return gitignoreReady;
     }
 
     public void reload() {
@@ -203,10 +210,12 @@ public final class RepoToolsViewModel extends AndroidViewModel {
         act(R.string.tools_saved, () -> services.advanced().writeExclude(repo, text));
     }
 
-    /** Legt {@code .gitignore} an, falls es sie nicht gibt; danach kann sie bearbeitet werden. */
-    public void ensureGitignore(
-            @NonNull final Runnable afterwards
-    ) {
+    /**
+     * Legt {@code .gitignore} an, falls es sie nicht gibt, und meldet danach {@link #gitignoreReady()}. Als Ereignis statt als
+     * Rückruf: Ein Rückruf hielt das Fragment, das ihn übergab, und navigierte nach einer Drehung oder im Hintergrund mit einem
+     * abgelösten Fragment (Absturz).
+     */
+    public void ensureGitignore() {
         services.io().execute(() -> {
             try {
                 new RepoFiles(repo).createFile("", ".gitignore");
@@ -218,7 +227,7 @@ public final class RepoToolsViewModel extends AndroidViewModel {
                     return;
                 }
             }
-            main.post(afterwards);
+            main.post(() -> gitignoreReady.setValue(new Event<>(Boolean.TRUE)));
         });
     }
 

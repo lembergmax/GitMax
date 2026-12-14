@@ -245,6 +245,22 @@ public final class OperationQueueTest {
     }
 
     @Test
+    public void anOperationIsRetriedOnlyOnce() throws Exception {
+        engine.failWith("alpha", new GitFailureException(GitFailureKind.NETWORK, "offline", null));
+        final long failed = queue.enqueue(Operations.fetch(new File("alpha")));
+        awaitState(failed, OperationState.FAILED);
+        engine.clearFailure("alpha");
+
+        final OptionalLong first = queue.retry(failed);
+        final OptionalLong second = queue.retry(failed);
+
+        assertTrue(first.isPresent());
+        assertFalse(second.isPresent());
+        assertFalse(queue.canRetry(failed));
+        awaitState(first.getAsLong(), OperationState.SUCCEEDED);
+    }
+
+    @Test
     public void restrictedNetworkFailsNewOperationsImmediately() {
         final AtomicBoolean allowed = new AtomicBoolean(false);
         final OperationQueue restricted = newQueue(engine, allowed::get);

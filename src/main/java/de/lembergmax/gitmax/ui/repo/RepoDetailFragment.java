@@ -51,6 +51,9 @@ public final class RepoDetailFragment extends Fragment {
     /** Ergebnis-Schlüssel: der Dateieditor bittet darum, den Commit-Dialog zu öffnen. */
     public static final String REQUEST_COMMIT_KEY = "request_commit";
 
+    /** Im Ergebnis von {@link #REQUEST_COMMIT_KEY}: die gerade gespeicherte Datei, die vorgemerkt und committet werden soll. */
+    public static final String REQUEST_COMMIT_PATH = "path";
+
     private FragmentRepoDetailBinding binding;
     private RepoDetailViewModel viewModel;
     private RepoDetailAdapter adapter;
@@ -98,7 +101,16 @@ public final class RepoDetailFragment extends Fragment {
                         Snackbar.LENGTH_LONG).show());
 
         getParentFragmentManager().setFragmentResultListener(REQUEST_COMMIT_KEY, getViewLifecycleOwner(),
-                (key, result) -> CommitSheetFragment.show(getChildFragmentManager()));
+                (key, result) -> {
+                    final String path = result.getString(REQUEST_COMMIT_PATH);
+                    if (path == null) {
+                        CommitSheetFragment.show(getChildFragmentManager());
+                        return;
+                    }
+                    // Vormerken und Neuladen laufen hier nacheinander; das Sheet committet nur Vorgemerktes, nie „alle“.
+                    viewModel.stage(path);
+                    CommitSheetFragment.showForStagedOnly(getChildFragmentManager());
+                });
 
         getParentFragmentManager().setFragmentResultListener(ConflictsFragment.RESULT_KEY, getViewLifecycleOwner(),
                 (key, result) -> Snackbar.make(binding.getRoot(),
