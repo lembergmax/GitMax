@@ -21,11 +21,12 @@ local.properties
 *.pem
 *.key
 
-# Entwickler-Notizen und Dokumentation bleiben lokal; im Repo stehen nur README und LICENSE.
+# Entwickler-Notizen und Dokumentation bleiben lokal; im Repo stehen nur README, LICENSE und die Bilder der README.
 /CLAUDE.md
 /AGENTS.md
 /DESIGN*.md
 /PRODUCT*.md
 /SECURITY.md
-/docs/
+/docs/*
+!/docs/images/
 /.github/

@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/images/icon.png" width="112" alt="GitMax app icon: a berry-coloured pebble with a commit node">
+
 # GitMax
 
 **A personal Git client for Android.**<br>
@@ -12,6 +14,8 @@ Link GitHub and GitLab, clone and update many repos into one folder, review chan
 
 **English** · [Deutsch](README.de.md)
 
+<img src="docs/images/hero.png" alt="GitMax on a phone: the local repo list with status pebbles, a repo with changes, and the commit history">
+
 </div>
 
 ---
@@ -19,6 +23,7 @@ Link GitHub and GitLab, clone and update many repos into one folder, review chan
 ## Contents
 
 - [Why GitMax](#why-gitmax)
+- [Screenshots](#screenshots)
 - [Features](#features)
 - [Install](#install)
 - [First steps](#first-steps)
@@ -40,6 +45,48 @@ Most Git apps for Android either hide your repos inside private app storage or m
 - 🪨 **Status at a glance.** Every repo is a pebble whose ring shows the state (clean, changed, ahead, behind, diverged, conflict) and doubles as the progress ring while it clones or updates.
 - 🔐 **Token or SSH.** Personal access tokens per account, or SSH keys generated and stored on the device. Secrets never leave the Android Keystore.
 - 🌗 **Made for the phone.** Material 3, light and dark, dynamic colours as an option, tablet layout, large-font friendly, English and German.
+
+## Screenshots
+
+> All screenshots show synthetic demo repositories and a local test server, not a real account.
+
+<table>
+  <tr>
+    <td align="center" width="25%"><img src="docs/images/screens/01_local.png" alt="Local: all repos with status pebbles"><br><sub><b>Local</b><br>every repo and its state</sub></td>
+    <td align="center" width="25%"><img src="docs/images/screens/02_discover.png" alt="Discover: the repos of your accounts"><br><sub><b>Discover</b><br>repos of all linked accounts</sub></td>
+    <td align="center" width="25%"><img src="docs/images/screens/04_clone_sheet.png" alt="Clone sheet with target folder and options"><br><sub><b>Clone</b><br>one or many, into one folder</sub></td>
+    <td align="center" width="25%"><img src="docs/images/screens/05_activity.png" alt="Activity: results of the last operations"><br><sub><b>Activity</b><br>progress, results, retries</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/screens/06_repo_detail.png" alt="Repo detail with changed and new files"><br><sub><b>Repo</b><br>Update · Commit · Push</sub></td>
+    <td align="center"><img src="docs/images/screens/07_commit_sheet.png" alt="Commit sheet with message and options"><br><sub><b>Commit</b><br>stage, amend, commit and push</sub></td>
+    <td align="center"><img src="docs/images/screens/12_history.png" alt="Commit history"><br><sub><b>History</b><br>filter by author, path, text</sub></td>
+    <td align="center"><img src="docs/images/screens/14_diff.png" alt="Diff of a file"><br><sub><b>Diff</b><br>unified or side by side</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/screens/09_viewer.png" alt="File viewer with syntax colouring"><br><sub><b>Viewer</b><br>syntax colouring, search</sub></td>
+    <td align="center"><img src="docs/images/screens/10_editor.png" alt="Simple editor"><br><sub><b>Editor</b><br>save and commit in one step</sub></td>
+    <td align="center"><img src="docs/images/screens/16_conflicts.png" alt="Conflict resolution"><br><sub><b>Conflicts</b><br>mine, theirs, both, or by hand</sub></td>
+    <td align="center"><img src="docs/images/screens/17_settings.png" alt="Settings"><br><sub><b>Settings</b><br>theme, language, Wi-Fi only</sub></td>
+  </tr>
+</table>
+
+<div align="center">
+<img src="docs/images/light-dark.png" alt="Light and dark theme side by side">
+</div>
+
+<details>
+<summary><b>More: tablet layout and German interface</b></summary>
+<br>
+<p align="center">
+  <img src="docs/images/screens/30_tablet_local.png" width="560" alt="Tablet layout with a navigation rail">
+</p>
+<p align="center">
+  <img src="docs/images/screens/de_01_local.png" width="190" alt="German interface: local repos">
+  <img src="docs/images/screens/de_02_discover.png" width="190" alt="German interface: discover">
+  <img src="docs/images/screens/de_17_settings.png" width="190" alt="German interface: settings">
+</p>
+</details>
 
 ## Features
 
