@@ -23,6 +23,7 @@ import de.lembergmax.gitmax.databinding.FragmentDiscoverBinding;
 import de.lembergmax.gitmax.domain.RemoteUrl;
 import de.lembergmax.gitmax.ui.common.Motion;
 import de.lembergmax.gitmax.ui.common.RelativeTime;
+import de.lembergmax.gitmax.ui.common.Tabs;
 
 import java.util.List;
 import java.util.Optional;
@@ -436,7 +437,7 @@ public final class DiscoverFragment extends Fragment {
         }
         Snackbar.make(binding.getRoot(), getString(R.string.clone_started, started), Snackbar.LENGTH_LONG)
                 .setAction(R.string.clone_open_activity, view ->
-                        NavHostFragment.findNavController(this).navigate(R.id.activityFragment))
+                        Tabs.open(requireActivity(), R.id.activityFragment))
                 .show();
     }
 

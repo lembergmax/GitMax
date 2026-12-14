@@ -26,6 +26,7 @@ import de.lembergmax.gitmax.storage.StoragePermission;
 import de.lembergmax.gitmax.ui.common.Event;
 import de.lembergmax.gitmax.ui.common.Motion;
 import de.lembergmax.gitmax.ui.common.NotificationGate;
+import de.lembergmax.gitmax.ui.common.Tabs;
 import de.lembergmax.gitmax.ui.picker.FolderPickerFragment;
 import de.lembergmax.gitmax.ui.repo.RepoDetailFragment;
 
@@ -120,7 +121,7 @@ public final class LocalFragment extends Fragment {
         getChildFragmentManager().setFragmentResultListener(NewRepoSheetFragment.RESULT_KEY, getViewLifecycleOwner(),
                 (key, result) -> Snackbar.make(binding.getRoot(), R.string.new_repo_started, Snackbar.LENGTH_LONG)
                         .setAction(R.string.clone_open_activity, action ->
-                                NavHostFragment.findNavController(this).navigate(R.id.activityFragment))
+                                Tabs.open(requireActivity(), R.id.activityFragment))
                         .show());
 
         getParentFragmentManager().setFragmentResultListener(RepoDetailFragment.RESULT_DELETED_KEY, getViewLifecycleOwner(),
@@ -231,7 +232,7 @@ public final class LocalFragment extends Fragment {
             }
             Snackbar.make(binding.getRoot(), getString(R.string.clone_started, started), Snackbar.LENGTH_LONG)
                     .setAction(R.string.clone_open_activity, view ->
-                            NavHostFragment.findNavController(this).navigate(R.id.activityFragment))
+                            Tabs.open(requireActivity(), R.id.activityFragment))
                     .show();
         });
     }
@@ -426,7 +427,7 @@ public final class LocalFragment extends Fragment {
     }
 
     private void openDiscover() {
-        NavHostFragment.findNavController(this).navigate(R.id.discoverFragment);
+        Tabs.open(requireActivity(), R.id.discoverFragment);
     }
 
     private void showMessage(
