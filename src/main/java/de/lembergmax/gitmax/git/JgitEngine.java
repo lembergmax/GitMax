@@ -41,6 +41,7 @@ import org.eclipse.jgit.lib.RepositoryState;
 import org.eclipse.jgit.lib.StoredConfig;
 import org.eclipse.jgit.revwalk.RevCommit;
 import org.eclipse.jgit.transport.CredentialsProvider;
+import org.eclipse.jgit.transport.FetchResult;
 import org.eclipse.jgit.transport.PushResult;
 import org.eclipse.jgit.transport.RefLeaseSpec;
 import org.eclipse.jgit.transport.RefSpec;
@@ -72,6 +73,8 @@ public final class JgitEngine implements GitEngine {
     // Ein großer Server braucht vor dem ersten Byte oft Minuten, um das Paket zusammenzustellen.
     private static final int TIMEOUT_SECONDS = 300;
     private static final int MAX_CLONE_ATTEMPTS = 3;
+    /** Abrufen, Aktualisieren und Pushen: so viele Versuche insgesamt, wenn die Verbindung abreißt. */
+    private static final int MAX_NETWORK_ATTEMPTS = 3;
     private static final long RETRY_PAUSE_MS = 5_000L;
     private static final long PAUSE_SLICE_MS = 200L;
     private static final long MIN_FREE_BYTES = 256L * 1024 * 1024;
@@ -85,6 +88,12 @@ public final class JgitEngine implements GitEngine {
     private final Function<RemoteUrl, String> transportUrl;
     private final GitTransports transports;
     private final IdentityConfigurer identity;
+
+    /** Ein Arbeitsschritt, der das Netz braucht und nach einem Netzfehler als Ganzes wiederholt werden darf. */
+    private interface NetworkStep<T> {
+
+        T run() throws Exception;
+    }
 
     /**
      * @param credentials   Zugangsdaten je Host
@@ -211,6 +220,29 @@ public final class JgitEngine implements GitEngine {
         } catch (final InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw new GitFailureException(GitFailureKind.CANCELLED, "Interrupted while waiting to retry", interrupted);
+        }
+    }
+
+    /**
+     * Führt {@code step} aus und wiederholt ihn nach einem Netzfehler (Verbindungsabbruch, Zeitüberschreitung, kurz kein Netz)
+     * mit wachsender Pause, höchstens {@value #MAX_NETWORK_ATTEMPTS} Versuche insgesamt. Andere Fehler und ein Abbruch durch den
+     * Nutzer gehen sofort durch; ein Abbruch beendet auch die Pause.
+     */
+    private static <T> T retryingNetworkFailures(
+            final GitProgress progress,
+            final NetworkStep<T> step
+    ) throws GitFailureException {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                return step.run();
+            } catch (final Exception failure) {
+                final GitFailureException mapped = failure instanceof GitFailureException already
+                        ? already : GitErrorMapper.map(failure, progress.isCancelled());
+                if (mapped.kind() != GitFailureKind.NETWORK || attempt >= MAX_NETWORK_ATTEMPTS || progress.isCancelled()) {
+                    throw mapped;
+                }
+                pause(RETRY_PAUSE_MS * attempt, progress);
+            }
         }
     }
 
@@ -386,7 +418,8 @@ public final class JgitEngine implements GitEngine {
             @NonNull final GitProgress progress
     ) throws GitFailureException {
         try (Git git = open(repo)) {
-            fetchRemote(git, remoteOf(git.getRepository()), progress);
+            final String remote = remoteOf(git.getRepository());
+            retryingNetworkFailures(progress, () -> fetchRemote(git, remote, progress));
         } catch (final GitFailureException failure) {
             throw failure;
         } catch (final Exception failure) {
@@ -401,7 +434,8 @@ public final class JgitEngine implements GitEngine {
             @NonNull final GitProgress progress
     ) throws GitFailureException {
         try (Git git = open(request.repo())) {
-            return doUpdate(git, request, progress);
+            // Bricht die Verbindung beim Abrufen ab, hat sich im Repo noch nichts geändert: Ein neuer Versuch ist gefahrlos.
+            return retryingNetworkFailures(progress, () -> doUpdate(git, request, progress));
         } catch (final GitFailureException failure) {
             throw failure;
         } catch (final Exception failure) {
@@ -760,7 +794,9 @@ public final class JgitEngine implements GitEngine {
             @NonNull final GitProgress progress
     ) throws GitFailureException {
         try (Git git = open(request.repo())) {
-            doPush(git, request, progress);
+            // Jeder Versuch ruft zuerst neu ab. Kam der erste Push beim Server an und riss nur die Antwort ab, meldet der
+            // zweite „aktuell“, auch mit Absicherung (Lease), statt den Stand ein zweites Mal zu senden.
+            retryingNetworkFailures(progress, () -> doPush(git, request, progress));
         } catch (final GitFailureException failure) {
             throw failure;
         } catch (final Exception failure) {
@@ -768,7 +804,8 @@ public final class JgitEngine implements GitEngine {
         }
     }
 
-    private void doPush(
+    /** @return die Antworten des Servers */
+    private Iterable<PushResult> doPush(
             final Git git,
             final PushRequest request,
             final GitProgress progress
@@ -808,12 +845,14 @@ public final class JgitEngine implements GitEngine {
             command.setRefLeaseSpecs(new RefLeaseSpec(refName, branchConfig.getRemoteTrackingBranch()));
         }
 
-        for (final PushResult result : command.call()) {
+        final Iterable<PushResult> results = command.call();
+        for (final PushResult result : results) {
             checkPushResult(result);
         }
         if (!hasUpstream) {
             setUpstream(repository, branch, remote);
         }
+        return results;
     }
 
     @Override
@@ -956,12 +995,12 @@ public final class JgitEngine implements GitEngine {
         }
     }
 
-    private void fetchRemote(
+    private FetchResult fetchRemote(
             final Git git,
             final String remote,
             final GitProgress progress
     ) throws GitAPIException, GitFailureException {
-        git.fetch()
+        return git.fetch()
                 .setRemote(remote)
                 .setRemoveDeletedRefs(git.getRepository().getConfig().getBoolean("fetch", null, "prune", true))
                 .setTimeout(TIMEOUT_SECONDS)
