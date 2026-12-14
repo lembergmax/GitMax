@@ -152,21 +152,23 @@ public final class HistoryViewModel extends AndroidViewModel {
             } catch (final GitFailureException failed) {
                 failure = OperationTexts.failure(getApplication(),
                         new OperationEntry.Failure(failed.kind(), failed.getMessage(), failed.paths()));
+            } finally {
+                // Immer zurückmelden, auch nach einem Error (etwa zu wenig Speicher): Sonst drehte die Ladeanzeige für immer.
+                final List<CommitInfo> loaded = page;
+                final String problem = failure;
+                main.post(() -> {
+                    if (current != generation) {
+                        return;
+                    }
+                    commits.addAll(loaded);
+                    hasMore = loaded.size() >= query.limit();
+                    loading = false;
+                    publish();
+                    if (problem != null) {
+                        messages.setValue(new Event<>(problem));
+                    }
+                });
             }
-            final List<CommitInfo> loaded = page;
-            final String problem = failure;
-            main.post(() -> {
-                if (current != generation) {
-                    return;
-                }
-                commits.addAll(loaded);
-                hasMore = loaded.size() >= query.limit();
-                loading = false;
-                publish();
-                if (problem != null) {
-                    messages.setValue(new Event<>(problem));
-                }
-            });
         });
     }
 

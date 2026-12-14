@@ -209,9 +209,25 @@ public final class ConflictsFragment extends Fragment {
                 break;
             case MENU_RESOLVED:
             default:
-                viewModel.markResolved(file);
+                markResolved(file);
                 break;
         }
+    }
+
+    /** Stehen noch Konfliktmarken in der Datei, fragt es nach: „Fortsetzen“ committete sie sonst mit. */
+    private void markResolved(
+            @NonNull final ConflictFile file
+    ) {
+        if (!isEditable(file) || !file.hasMarkers()) {
+            viewModel.markResolved(file);
+            return;
+        }
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.conflicts_markers_title)
+                .setMessage(getString(R.string.conflicts_markers_body, file.path()))
+                .setPositiveButton(R.string.conflicts_mark_resolved, (dialog, which) -> viewModel.markResolved(file))
+                .setNegativeButton(R.string.activity_cancel, null)
+                .show();
     }
 
     private void edit(

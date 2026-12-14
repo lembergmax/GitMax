@@ -528,6 +528,8 @@ final class RepoDetailAdapter extends ListAdapter<RepoDetailAdapter.Item, Recycl
             final int actionText;
             if (kind == GitFailureKind.NOT_FAST_FORWARD) {
                 actionText = R.string.repo_banner_update;
+            } else if (kind == GitFailureKind.REMOTE_CHANGED) {
+                actionText = R.string.repo_menu_fetch;
             } else if (kind == GitFailureKind.DIRTY_TREE && failure.kind() == OperationKind.UPDATE) {
                 actionText = R.string.repo_banner_stash_update;
             } else if (kind == GitFailureKind.CONFLICT) {

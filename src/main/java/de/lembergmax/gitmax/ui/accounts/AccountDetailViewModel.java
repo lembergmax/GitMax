@@ -9,6 +9,7 @@ import androidx.lifecycle.MutableLiveData;
 
 import de.lembergmax.gitmax.R;
 import de.lembergmax.gitmax.ServiceLocator;
+import de.lembergmax.gitmax.domain.TokenInput;
 import de.lembergmax.gitmax.domain.model.Account;
 import de.lembergmax.gitmax.domain.model.CommitIdentity;
 import de.lembergmax.gitmax.provider.ProviderException;
@@ -121,9 +122,15 @@ public final class AccountDetailViewModel extends AndroidViewModel {
         if (Boolean.TRUE.equals(busy.getValue())) {
             return;
         }
+        final String cleanToken = TokenInput.clean(token);
+        if (!TokenInput.isUsable(cleanToken)) {
+            final int problem = cleanToken.isEmpty() ? R.string.connect_error_token_empty : R.string.connect_error_token_invalid;
+            results.setValue(new Event<>(new Result(Kind.RENEW_FAILED, getApplication().getString(problem))));
+            return;
+        }
         busy.setValue(true);
         services.io().execute(() -> {
-            final Result result = runRenew(token);
+            final Result result = runRenew(cleanToken);
             busy.postValue(false);
             results.postValue(new Event<>(result));
         });
@@ -149,8 +156,9 @@ public final class AccountDetailViewModel extends AndroidViewModel {
             return new Result(Kind.RENEW_FAILED, ProviderErrorTexts.describe(getApplication(), failure));
         } catch (final AccountMismatchException mismatch) {
             return new Result(Kind.RENEW_FAILED, getApplication().getString(R.string.account_detail_mismatch, mismatch.foundLogin()));
-        } catch (final IllegalArgumentException blank) {
-            return new Result(Kind.RENEW_FAILED, getApplication().getString(R.string.connect_error_token_empty));
+        } catch (final RuntimeException unexpected) {
+            // Sonst bliebe die Erneuerung für immer beschäftigt: busy käme aus dem Hintergrund-Thread nie zurück.
+            return new Result(Kind.RENEW_FAILED, getApplication().getString(R.string.op_failure_unknown));
         }
     }
 }

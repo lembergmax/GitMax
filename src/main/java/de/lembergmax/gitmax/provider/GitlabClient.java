@@ -124,6 +124,9 @@ public final class GitlabClient extends BaseProviderClient {
     /**
      * Commit-Adresse: die in GitLab hinterlegte Commit-Adresse, sonst die öffentliche, sonst die
      * No-Reply-Adresse. Die primäre (private) Kontoadresse wird bewusst nie übernommen.
+     *
+     * <p>Ist keine Commit-Adresse eingestellt, füllt GitLab {@code commit_email} trotzdem, und zwar mit der primären
+     * Adresse. Sie zählt deshalb nur, wenn sie von der primären abweicht oder zugleich öffentlich ist.</p>
      */
     private static String chooseEmail(
             final JSONObject user,
@@ -131,11 +134,15 @@ public final class GitlabClient extends BaseProviderClient {
             final String login,
             final AccountEndpoint endpoint
     ) {
-        for (final String key : new String[]{"commit_email", "public_email"}) {
-            final String candidate = Json.string(user, key);
-            if (CommitIdentity.isPlausibleEmail(candidate)) {
-                return candidate;
-            }
+        final String primary = Json.stringOr(user, "email", "");
+        final String publicEmail = Json.stringOr(user, "public_email", "");
+        final String commitEmail = Json.stringOr(user, "commit_email", "");
+        final boolean commitIsPrivatePrimary = commitEmail.equalsIgnoreCase(primary) && !commitEmail.equalsIgnoreCase(publicEmail);
+        if (CommitIdentity.isPlausibleEmail(commitEmail) && !commitIsPrivatePrimary) {
+            return commitEmail;
+        }
+        if (CommitIdentity.isPlausibleEmail(publicEmail)) {
+            return publicEmail;
         }
         return NoReplyEmail.gitlab(id, login, endpoint.host());
     }

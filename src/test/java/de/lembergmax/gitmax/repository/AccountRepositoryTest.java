@@ -142,6 +142,30 @@ public final class AccountRepositoryTest {
     }
 
     @Test
+    public void aTokenThatIsReadableAgainClearsSecretLost() throws Exception {
+        final Account account = repository.connect(GITHUB, "t");
+        cipher.makeUnavailable();
+        assertThrows(VaultException.class, () -> repository.token(account.id()));
+        cipher.makeAvailable();
+
+        assertEquals(Optional.of("t"), repository.token(account.id()));
+
+        assertEquals(Account.Status.ACTIVE, repository.find(account.id()).orElseThrow().status());
+    }
+
+    @Test
+    public void invisibleCharactersOfACopiedTokenAreNotStored() throws Exception {
+        final Account account = repository.connect(GITHUB, "\u00A0ghp_abc\u200Bdef\n");
+
+        assertEquals(Optional.of("ghp_abcdef"), repository.token(account.id()));
+    }
+
+    @Test
+    public void aTokenWithCharactersATokenNeverHasIsRefusedBeforeAnyRequest() {
+        assertThrows(IllegalArgumentException.class, () -> repository.connect(GITHUB, "ghp_\u00E4"));
+    }
+
+    @Test
     public void missingTokenMarksTheAccountSecretLost() throws Exception {
         final Account account = repository.connect(GITHUB, "t");
         vaultStorage.raw().clear();

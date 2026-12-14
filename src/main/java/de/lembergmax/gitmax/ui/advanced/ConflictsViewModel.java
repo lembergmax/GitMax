@@ -124,19 +124,21 @@ public final class ConflictsViewModel extends AndroidViewModel {
                 files = services.advanced().conflicts(repo);
             } catch (final GitFailureException failed) {
                 failure = new Notice(describe(failed), NoticeKind.ERROR);
+            } finally {
+                // Immer zurückmelden, auch nach einem Error (etwa zu wenig Speicher): Sonst drehte die Ladeanzeige für immer.
+                final RunningOperation loadedOperation = operation;
+                final List<ConflictFile> loadedFiles = files;
+                final Notice problem = failure;
+                main.post(() -> {
+                    if (current != generation) {
+                        return;
+                    }
+                    state.setValue(new UiState(false, current().busy(), loadedOperation, loadedFiles));
+                    if (problem != null) {
+                        notices.setValue(new Event<>(problem));
+                    }
+                });
             }
-            final RunningOperation loadedOperation = operation;
-            final List<ConflictFile> loadedFiles = files;
-            final Notice problem = failure;
-            main.post(() -> {
-                if (current != generation) {
-                    return;
-                }
-                state.setValue(new UiState(false, current().busy(), loadedOperation, loadedFiles));
-                if (problem != null) {
-                    notices.setValue(new Event<>(problem));
-                }
-            });
         });
     }
 
@@ -207,7 +209,8 @@ public final class ConflictsViewModel extends AndroidViewModel {
         final UiState before = current();
         state.setValue(new UiState(before.loading(), true, before.operation(), before.files()));
         services.io().execute(() -> {
-            Notice result = null;
+            // Gilt, wenn die Aufgabe mit etwas anderem als einer GitFailureException endet (etwa zu wenig Speicher).
+            Notice result = new Notice(getApplication().getString(R.string.op_failure_unknown), NoticeKind.ERROR);
             try {
                 result = task.run();
             } catch (final GitFailureException failed) {
@@ -215,16 +218,23 @@ public final class ConflictsViewModel extends AndroidViewModel {
                 result = failed.kind() == GitFailureKind.CONFLICT
                         ? new Notice(getApplication().getString(R.string.conflicts_next_step), NoticeKind.INFO)
                         : new Notice(describe(failed), NoticeKind.ERROR);
+            } finally {
+                // Immer zurückmelden: Ein gesetztes „busy“ sperrte sonst alle Knöpfe für immer.
+                finishAct(result);
             }
-            final Notice notice = result;
-            main.post(() -> {
-                final UiState now = current();
-                state.setValue(new UiState(now.loading(), false, now.operation(), now.files()));
-                if (notice != null) {
-                    notices.setValue(new Event<>(notice));
-                }
-                reload();
-            });
+        });
+    }
+
+    private void finishAct(
+            @Nullable final Notice notice
+    ) {
+        main.post(() -> {
+            final UiState now = current();
+            state.setValue(new UiState(now.loading(), false, now.operation(), now.files()));
+            if (notice != null) {
+                notices.setValue(new Event<>(notice));
+            }
+            reload();
         });
     }
 

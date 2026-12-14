@@ -303,6 +303,72 @@ public final class JgitEngineTest {
     }
 
     @Test
+    public void autoStashComesBackAfterAConflictLeftOpenIsAborted() throws Exception {
+        final File work = autoStashedConflict();
+
+        engine.abortMerge(work);
+
+        assertEquals(RepositoryState.SAFE, stateOf(work));
+        assertEquals("ungesichert\n", read(work, "andere.txt"));
+        assertNoStash(work);
+    }
+
+    @Test
+    public void autoStashComesBackAfterAConflictLeftOpenIsResolvedAndContinued() throws Exception {
+        final File work = autoStashedConflict();
+        final JgitAdvanced advanced = new JgitAdvanced();
+        write(work, "datei.txt", "beides\n");
+        advanced.markResolved(work, "datei.txt");
+
+        advanced.continueOperation(work, IDENTITY);
+
+        assertEquals(RepositoryState.SAFE, stateOf(work));
+        assertEquals("ungesichert\n", read(work, "andere.txt"));
+        assertNoStash(work);
+        try (Git git = Git.open(work)) {
+            final String message = git.log().setMaxCount(1).call().iterator().next().getFullMessage();
+            assertFalse("Die Konfliktliste gehört nicht in den Commit: " + message, message.contains("# Conflicts"));
+        }
+    }
+
+    @Test
+    public void autoStashComesBackWhenTheMergeIsCommittedFromTheCommitSheet() throws Exception {
+        final File work = autoStashedConflict();
+        write(work, "datei.txt", "beides\n");
+        new JgitAdvanced().markResolved(work, "datei.txt");
+
+        engine.commit(new CommitRequest(work, "Zusammengeführt", IDENTITY, false));
+
+        assertEquals(RepositoryState.SAFE, stateOf(work));
+        assertEquals("ungesichert\n", read(work, "andere.txt"));
+        assertNoStash(work);
+        assertFalse(new File(work, ".git/GITMAX_AUTOSTASH").exists());
+    }
+
+    /** Ein Update mit „Zwischenspeichern“, das im Konflikt stehen bleibt; andere.txt ist ungesichert geändert. */
+    private File autoStashedConflict() throws Exception {
+        final File work = engineClone("work");
+        commit(work, "datei.txt", "lokal\n", "Lokal ändert");
+        commit(work, "andere.txt", "alt\n", "Andere Datei");
+        pushFromOther("datei.txt", "fern\n", "Fern ändert");
+        write(work, "andere.txt", "ungesichert\n");
+        final UpdateRequest request = new UpdateRequest(work, UpdateRequest.Strategy.MERGE,
+                UpdateRequest.ConflictPolicy.LEAVE, true);
+        assertThrows(GitFailureException.class, () -> engine.update(request, GitProgress.NONE));
+        assertEquals(RepositoryState.MERGING, stateOf(work));
+        assertEquals("alt\n", read(work, "andere.txt"));
+        return work;
+    }
+
+    private static void assertNoStash(
+            final File work
+    ) throws Exception {
+        try (Git git = Git.open(work)) {
+            assertTrue(git.stashList().call().isEmpty());
+        }
+    }
+
+    @Test
     public void conflictWithLeaveKeepsTheMergeOpen() throws Exception {
         final File work = engineClone("work");
         commit(work, "datei.txt", "lokal\n", "Lokal ändert");
@@ -572,6 +638,19 @@ public final class JgitEngineTest {
     }
 
     @Test
+    public void discardNeverDeletesANestedRepoWithItsHistory() throws Exception {
+        final File work = engineClone("work");
+        final File nested = new File(work, "eigenes");
+        Git.init().setInitialBranch("main").setDirectory(nested).call().close();
+        write(work, "eigenes/notiz.txt", "wichtig\n");
+
+        engine.discard(work, List.of("eigenes/", "eigenes"));
+
+        assertTrue(new File(nested, ".git").isDirectory());
+        assertEquals("wichtig\n", read(work, "eigenes/notiz.txt"));
+    }
+
+    @Test
     public void discardDeletesNewFilesWhetherStagedOrNot() throws Exception {
         final File work = engineClone("work");
         write(work, "neu.txt", "x");
@@ -659,18 +738,31 @@ public final class JgitEngineTest {
     }
 
     @Test
-    public void forcePushReplacesCommitsThatOnlyTheServerHas() throws Exception {
+    public void forcePushRefusesCommitsThatReachedTheServerSinceTheLastFetch() throws Exception {
         final File work = engineClone("work");
         commit(work, "lokal.txt", "lokal", "Lokal");
         pushFromOther("fern.txt", "fern", "Fern");
         final String remoteBefore = remoteHead("main");
 
-        // Wer erzwingt, ersetzt den Server-Stand, auch wenn dort Commits liegen, die lokal fehlen (der Nutzer hat es per
-        // Tippbestätigung gewollt). Die Lease-Prüfung schützt nur vor Änderungen zwischen dem Abruf und dem Push.
+        // Der Nutzer kennt den Commit vom PC nicht; erzwingen darf ihn nicht still vernichten (wie git push --force-with-lease).
+        final GitFailureException refused = assertThrows(GitFailureException.class, () ->
+                engine.push(new PushRequest(work, false, true), GitProgress.NONE));
+
+        assertEquals(GitFailureKind.REMOTE_CHANGED, refused.kind());
+        assertEquals(remoteBefore, remoteHead("main"));
+    }
+
+    @Test
+    public void forcePushReplacesServerCommitsTheUserHasFetched() throws Exception {
+        final File work = engineClone("work");
+        commit(work, "lokal.txt", "lokal", "Lokal");
+        pushFromOther("fern.txt", "fern", "Fern");
+        engine.fetch(work, GitProgress.NONE);
+
+        // Wer den Server-Stand gesehen hat und trotzdem erzwingt, ersetzt ihn (per Tippbestätigung gewollt).
         engine.push(new PushRequest(work, false, true), GitProgress.NONE);
 
         assertEquals(headOf(work), remoteHead("main"));
-        assertFalse(remoteBefore.equals(remoteHead("main")));
     }
 
     @Test

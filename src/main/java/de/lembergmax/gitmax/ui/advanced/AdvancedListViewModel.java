@@ -126,18 +126,20 @@ public final class AdvancedListViewModel extends AndroidViewModel {
                 rows = source.load();
             } catch (final GitFailureException failed) {
                 failure = noticeOf(failed, null, null);
+            } finally {
+                // Immer zurückmelden, auch nach einem Error (etwa zu wenig Speicher): Sonst drehte die Ladeanzeige für immer.
+                final List<SimpleRow> loaded = rows;
+                final Notice problem = failure;
+                main.post(() -> {
+                    if (current != generation) {
+                        return;
+                    }
+                    state.setValue(new UiState(false, loaded));
+                    if (problem != null) {
+                        notices.setValue(new Event<>(problem));
+                    }
+                });
             }
-            final List<SimpleRow> loaded = rows;
-            final Notice problem = failure;
-            main.post(() -> {
-                if (current != generation) {
-                    return;
-                }
-                state.setValue(new UiState(false, loaded));
-                if (problem != null) {
-                    notices.setValue(new Event<>(problem));
-                }
-            });
         });
     }
 

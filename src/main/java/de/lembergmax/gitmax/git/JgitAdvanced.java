@@ -204,18 +204,18 @@ public final class JgitAdvanced implements GitAdvanced {
     @Override
     public void applyStash(
             @NonNull final File repo,
-            final int index,
+            @NonNull final String stashId,
             final boolean drop
     ) throws GitFailureException {
-        tagsAndStash.applyStash(repo, index, drop);
+        tagsAndStash.applyStash(repo, stashId, drop);
     }
 
     @Override
     public void dropStash(
             @NonNull final File repo,
-            final int index
+            @NonNull final String stashId
     ) throws GitFailureException {
-        tagsAndStash.dropStash(repo, index);
+        tagsAndStash.dropStash(repo, stashId);
     }
 
     @NonNull

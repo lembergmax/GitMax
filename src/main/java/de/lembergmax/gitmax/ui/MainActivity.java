@@ -81,9 +81,12 @@ public final class MainActivity extends AppCompatActivity {
         final Bundle arguments = new Bundle();
         arguments.putString(DiscoverFragment.ARG_CLONE_URL, url.get().toHttpsUrl());
         final NavController navController = findNavController();
+        // Wie ein Tipp auf die Leiste (Tabs): Was über „Lokal“ liegt, wird als Stand seines Tabs gemerkt, sonst hielte die
+        // Leiste „Entdecken“ danach für den Inhalt von „Lokal“. Den gemerkten Stand von „Entdecken“ aber nicht zurückholen:
+        // Er überginge die neue Adresse.
         navController.navigate(R.id.discoverFragment, arguments, new NavOptions.Builder()
                 .setLaunchSingleTop(true)
-                .setPopUpTo(navController.getGraph().getStartDestinationId(), false)
+                .setPopUpTo(navController.getGraph().getStartDestinationId(), false, true)
                 .build());
     }
 

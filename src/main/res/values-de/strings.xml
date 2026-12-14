@@ -58,6 +58,7 @@
     <string name="workspace_make_default">Als Standard festlegen</string>
     <string name="workspace_remove">Aus der Liste entfernen</string>
     <string name="workspace_row_more">Mehr zu %1$s</string>
+    <string name="permission_settings_missing">Den Einstellungsbildschirm für diese Freigabe gibt es auf diesem Gerät nicht. Erteile GitMax „Zugriff auf alle Dateien“ in den Systemeinstellungen unter Apps.</string>
     <string name="workspace_permission_missing">Ohne die Freigabe „Zugriff auf alle Dateien“ kann GitMax diese Ordner nicht lesen.</string>
     <string name="workspace_permission_action">Freigabe erteilen</string>
     <string name="workspace_empty">Noch kein Arbeitsordner. Füge einen hinzu, damit GitMax Repos findet und ablegen kann.</string>
@@ -109,6 +110,7 @@
     <string name="connect_hint_try_http">Bietet der Server nur HTTP an, gib ihn als http://Adresse ein.</string>
     <string name="connect_hint_try_https">Leitet der Server auf HTTPS um, gib ihn als https://Adresse ein.</string>
     <string name="connect_error_token_empty">Füge zuerst einen Token ein.</string>
+    <string name="connect_error_token_invalid">Der Token enthält Zeichen, die ein Token nie hat. Kopiere ihn noch einmal von der Seite des Anbieters.</string>
     <string name="connect_success">Verbunden als %1$s</string>
     <string name="connect_browser_missing">Es wurde kein Browser gefunden.</string>
     <string name="connect_clipboard_empty">Die Zwischenablage ist leer.</string>
@@ -198,6 +200,8 @@
     <string name="op_failure_current_branch">Das geht nicht mit dem Branch, auf dem du gerade arbeitest.</string>
     <string name="op_failure_insecure">Diese Adresse nutzt unverschlüsseltes http://, das Konto dieses Servers ist aber über HTTPS verknüpft. GitMax schickt das Token deshalb nicht im Klartext. Stelle das Remote unter Erweitert › Remotes auf HTTPS um.</string>
     <string name="op_failure_metered">Nur im WLAN erlaubt, und das Gerät ist mit mobilen Daten verbunden. Verbinde dich mit einem WLAN oder versuche es trotzdem.</string>
+    <string name="op_failure_remote_changed">Auf dem Server liegen Commits, die du noch nicht abgerufen hast; überschrieben wurde nichts. Rufe ab und sieh sie dir an; erzwinge danach erneut, wenn du sie trotzdem ersetzen willst.</string>
+    <string name="op_failure_locked">In diesem Repo arbeitet gerade ein anderer Git-Vorgang. Versuche es gleich noch einmal.</string>
     <string name="op_failure_cancelled">Abgebrochen.</string>
     <string name="op_failure_interrupted">Abgebrochen, weil die App beendet wurde.</string>
     <string name="op_failure_unknown">Der Vorgang ist fehlgeschlagen.</string>
@@ -646,6 +650,8 @@
     <string name="conflicts_keep_both">Beide behalten</string>
     <string name="conflicts_edit">Von Hand bearbeiten</string>
     <string name="conflicts_mark_resolved">Als gelöst markieren</string>
+    <string name="conflicts_markers_title">Noch Konfliktmarken</string>
+    <string name="conflicts_markers_body">%1$s enthält noch Konfliktmarken (&lt;&lt;&lt;&lt;&lt;&lt;&lt;). Markierst du sie als gelöst, werden sie mitcommittet.</string>
     <string name="conflicts_kind_both_modified">Auf beiden Seiten geändert</string>
     <string name="conflicts_kind_both_added">Auf beiden Seiten neu angelegt</string>
     <string name="conflicts_kind_both_deleted">Auf beiden Seiten gelöscht</string>

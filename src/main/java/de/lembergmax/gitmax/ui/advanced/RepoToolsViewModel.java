@@ -87,6 +87,7 @@ public final class RepoToolsViewModel extends AndroidViewModel {
     private final MutableLiveData<Event<Notice>> notices = new MutableLiveData<>();
     private final MutableLiveData<Event<List<String>>> cleanCandidates = new MutableLiveData<>();
     private final MutableLiveData<Event<String>> excludeText = new MutableLiveData<>();
+    private final MutableLiveData<Event<Boolean>> gitignoreReady = new MutableLiveData<>();
 
     private File repo;
     private int generation;
@@ -136,6 +137,12 @@ public final class RepoToolsViewModel extends AndroidViewModel {
         return excludeText;
     }
 
+    /** Meldet einmal, dass {@code .gitignore} existiert und zum Bearbeiten geöffnet werden kann. */
+    @NonNull
+    public LiveData<Event<Boolean>> gitignoreReady() {
+        return gitignoreReady;
+    }
+
     public void reload() {
         generation += 1;
         final int current = generation;
@@ -154,18 +161,20 @@ public final class RepoToolsViewModel extends AndroidViewModel {
                         services.advanced().submodules(repo));
             } catch (final GitFailureException failed) {
                 failure = new Notice(describe(failed), true);
+            } finally {
+                // Immer zurückmelden, auch nach einem Error (etwa zu wenig Speicher): Sonst drehte die Ladeanzeige für immer.
+                final Data data = loaded;
+                final Notice problem = failure;
+                main.post(() -> {
+                    if (current != generation) {
+                        return;
+                    }
+                    state.setValue(new UiState(false, current().busy(), data));
+                    if (problem != null) {
+                        notices.setValue(new Event<>(problem));
+                    }
+                });
             }
-            final Data data = loaded;
-            final Notice problem = failure;
-            main.post(() -> {
-                if (current != generation) {
-                    return;
-                }
-                state.setValue(new UiState(false, current().busy(), data));
-                if (problem != null) {
-                    notices.setValue(new Event<>(problem));
-                }
-            });
         });
     }
 
@@ -203,10 +212,12 @@ public final class RepoToolsViewModel extends AndroidViewModel {
         act(R.string.tools_saved, () -> services.advanced().writeExclude(repo, text));
     }
 
-    /** Legt {@code .gitignore} an, falls es sie nicht gibt; danach kann sie bearbeitet werden. */
-    public void ensureGitignore(
-            @NonNull final Runnable afterwards
-    ) {
+    /**
+     * Legt {@code .gitignore} an, falls es sie nicht gibt, und meldet danach {@link #gitignoreReady()}. Als Ereignis statt als
+     * Rückruf: Ein Rückruf hielt das Fragment, das ihn übergab, und navigierte nach einer Drehung oder im Hintergrund mit einem
+     * abgelösten Fragment (Absturz).
+     */
+    public void ensureGitignore() {
         services.io().execute(() -> {
             try {
                 new RepoFiles(repo).createFile("", ".gitignore");
@@ -218,7 +229,7 @@ public final class RepoToolsViewModel extends AndroidViewModel {
                     return;
                 }
             }
-            main.post(afterwards);
+            main.post(() -> gitignoreReady.setValue(new Event<>(Boolean.TRUE)));
         });
     }
 
@@ -246,7 +257,7 @@ public final class RepoToolsViewModel extends AndroidViewModel {
         final RepoStats before = stats();
         services.io().execute(() -> {
             setBusy(true);
-            Notice result;
+            Notice result = unexpectedFailure();
             try {
                 services.advanced().collectGarbage(repo);
                 final RepoStats after = services.advanced().stats(repo);
@@ -255,8 +266,10 @@ public final class RepoToolsViewModel extends AndroidViewModel {
                         Formatter.formatShortFileSize(getApplication(), before.totalBytes())), false);
             } catch (final GitFailureException failed) {
                 result = new Notice(describe(failed), true);
+            } finally {
+                // Auch nach einem Error (Verdichten eines großen Repos braucht viel Speicher): busy sperrte sonst jede Zeile.
+                finish(result);
             }
-            finish(result);
         });
     }
 
@@ -276,17 +289,21 @@ public final class RepoToolsViewModel extends AndroidViewModel {
     ) {
         services.io().execute(() -> {
             setBusy(true);
-            Notice result = null;
+            Notice result = unexpectedFailure();
             try {
                 task.run();
-                if (success != 0) {
-                    result = new Notice(getApplication().getString(success), false);
-                }
+                result = success == 0 ? null : new Notice(getApplication().getString(success), false);
             } catch (final GitFailureException failed) {
                 result = new Notice(describe(failed), true);
+            } finally {
+                finish(result);
             }
-            finish(result);
         });
+    }
+
+    /** Meldung, wenn eine Aufgabe mit etwas anderem als einer GitFailureException endet. */
+    private Notice unexpectedFailure() {
+        return new Notice(getApplication().getString(R.string.op_failure_unknown), true);
     }
 
     private void setBusy(

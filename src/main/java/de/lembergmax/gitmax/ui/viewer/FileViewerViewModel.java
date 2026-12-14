@@ -164,7 +164,7 @@ public final class FileViewerViewModel extends AndroidViewModel {
         }
         saving = true;
         services.io().execute(() -> {
-            SaveOutcome outcome;
+            SaveOutcome outcome = SaveOutcome.FAILED;
             TextFileIo.Result updated = original;
             try {
                 if (!force && TextFileIo.changedSince(file, original)) {
@@ -177,14 +177,27 @@ public final class FileViewerViewModel extends AndroidViewModel {
                 }
             } catch (final IOException | RuntimeException failed) {
                 outcome = SaveOutcome.FAILED;
+            } finally {
+                // Auch nach einem Error (zu wenig Speicher) melden: Sonst bliebe „saving“ gesetzt, und jedes weitere
+                // Speichern endete still.
+                publishSaved(outcome, updated);
             }
-            final SaveOutcome result = outcome;
-            final TextFileIo.Result baseline = updated;
-            main.post(() -> {
-                text = baseline;
-                saving = false;
-                saveOutcomes.setValue(new Event<>(result));
-            });
+        });
+    }
+
+    private void publishSaved(
+            final SaveOutcome outcome,
+            final TextFileIo.Result baseline
+    ) {
+        main.post(() -> {
+            text = baseline;
+            saving = false;
+            if (outcome == SaveOutcome.SAVED) {
+                // Baut sich die Ansicht neu auf (Drehung, zurück aus „Blame“), zeigt sie sonst den Stand vom ersten Laden;
+                // ein weiteres Speichern hätte die gespeicherte Änderung dann still zurückgedreht.
+                state.setValue(new UiState(Content.TEXT, file, baseline, null, baseline.size()));
+            }
+            saveOutcomes.setValue(new Event<>(outcome));
         });
     }
 
@@ -192,17 +205,19 @@ public final class FileViewerViewModel extends AndroidViewModel {
             final long limit
     ) {
         services.io().execute(() -> {
-            UiState loaded;
+            UiState loaded = new UiState(Content.ERROR, file, null, null, file.length());
             try {
                 loaded = isImage(file) ? imageState() : textState(limit);
             } catch (final IOException unreadable) {
                 loaded = new UiState(Content.ERROR, file, null, null, file.length());
+            } finally {
+                // Immer zurückmelden, auch nach einem Error (etwa zu wenig Speicher): Sonst drehte die Ladeanzeige für immer.
+                final UiState result = loaded;
+                main.post(() -> {
+                    text = result.text();
+                    state.setValue(result);
+                });
             }
-            final UiState result = loaded;
-            main.post(() -> {
-                text = result.text();
-                state.setValue(result);
-            });
         });
     }
 

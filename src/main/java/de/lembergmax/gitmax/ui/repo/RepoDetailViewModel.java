@@ -18,6 +18,7 @@ import de.lembergmax.gitmax.domain.GitLfs;
 import de.lembergmax.gitmax.domain.model.ChangedFile;
 import de.lembergmax.gitmax.domain.model.CommitIdentity;
 import de.lembergmax.gitmax.domain.model.CommitRequest;
+import de.lembergmax.gitmax.domain.model.GitFailureKind;
 import de.lembergmax.gitmax.domain.model.LocalRepo;
 import de.lembergmax.gitmax.domain.model.PushRequest;
 import de.lembergmax.gitmax.domain.model.RepoStatus;
@@ -214,6 +215,13 @@ public final class RepoDetailViewModel extends AndroidViewModel {
         }
     }
 
+    /** Merkt eine Datei vor und liest danach den Stand neu. */
+    public void stage(
+            @NonNull final String path
+    ) {
+        run(() -> services.engine().stage(directory, List.of(path)));
+    }
+
     public void stageAll(
             @NonNull final List<ChangedFile> files
     ) {
@@ -294,11 +302,30 @@ public final class RepoDetailViewModel extends AndroidViewModel {
         return services.knownHosts();
     }
 
-    /** Stellt einen gescheiterten Vorgang erneut ein. */
+    /**
+     * Stellt einen gescheiterten Vorgang erneut ein. Nach einem Neustart der App kennt die Warteschlange ihn nur noch aus dem
+     * Verlauf und kann ihn nicht wiederholen; dann wird derselbe Vorgang für dieses Repo neu angestoßen, statt still nichts zu tun.
+     */
     public void retry(
             @NonNull final OperationEntry entry
     ) {
-        services.operations().retry(entry.id());
+        if (services.operations().canRetry(entry.id())) {
+            services.operations().retry(entry.id());
+            return;
+        }
+        switch (entry.kind()) {
+            case UPDATE:
+                update(false);
+                break;
+            case FETCH:
+                fetch();
+                break;
+            case PUSH:
+                push();
+                break;
+            default:
+                break;
+        }
     }
 
     public void dismissFailure() {
@@ -438,8 +465,23 @@ public final class RepoDetailViewModel extends AndroidViewModel {
         }
     }
 
+    /**
+     * Der Fehler, den das Banner zeigt. Ein Konflikt, der im Repo nicht mehr besteht (gelöst und fortgesetzt, oder ein
+     * Sammel-Update hat ihn sauber zurückgenommen), führte mit „Konflikte öffnen“ ins Leere und kam bei jedem Öffnen wieder.
+     */
+    @Nullable
+    private OperationEntry visibleFailure() {
+        if (active != null || failure == null) {
+            return null;
+        }
+        final OperationEntry.Failure reason = failure.failure();
+        final boolean conflictGone = reason != null && reason.kind() == GitFailureKind.CONFLICT
+                && tree != null && tree.conflicts().isEmpty() && !tree.inProgress();
+        return conflictGone ? null : failure;
+    }
+
     private void publish() {
         state.setValue(new UiState(directory.getName(), directory.getAbsolutePath(), loading, unreadable,
-                status, tree, active, active == null ? failure : null, usesLfs));
+                status, tree, active, visibleFailure(), usesLfs));
     }
 }

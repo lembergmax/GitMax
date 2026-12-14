@@ -11,7 +11,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
-import androidx.navigation.fragment.NavHostFragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -25,6 +24,7 @@ import de.lembergmax.gitmax.ops.OperationEntry;
 import de.lembergmax.gitmax.ops.OperationTexts;
 import de.lembergmax.gitmax.ui.common.HostKeyDialog;
 import de.lembergmax.gitmax.ui.common.Motion;
+import de.lembergmax.gitmax.ui.common.Tabs;
 
 import java.util.List;
 
@@ -87,8 +87,7 @@ public final class ActivityFragment extends Fragment {
         binding.list.setItemAnimator(null);
 
         binding.toolbar.setOnMenuItemClickListener(this::onMenuItem);
-        binding.emptyAction.setOnClickListener(button ->
-                NavHostFragment.findNavController(this).navigate(R.id.discoverFragment));
+        binding.emptyAction.setOnClickListener(button -> Tabs.open(requireActivity(), R.id.discoverFragment));
 
         viewModel.items().observe(getViewLifecycleOwner(), this::render);
         viewModel.hasActive().observe(getViewLifecycleOwner(), active ->

@@ -1,6 +1,8 @@
 package de.lembergmax.gitmax.git;
 
 import android.content.Context;
+import android.os.Process;
+import android.os.SystemClock;
 
 import androidx.annotation.NonNull;
 
@@ -46,6 +48,7 @@ public final class JgitEnvironment {
         FS.DETECTED.setUserHome(home);
         SystemReader.setInstance(new AppSystemReader(SystemReader.getInstance(), home));
         installWindowCache();
+        StaleLocks.install(processStartMillis());
 
         installed = true;
     }
@@ -56,6 +59,12 @@ public final class JgitEnvironment {
         if (!directory.isDirectory() && !directory.mkdirs()) {
             throw new IllegalStateException("Could not create the Git home: " + directory.getAbsolutePath());
         }
+    }
+
+    /** Start dieses Prozesses als Uhrzeit (Millisekunden seit 1970). */
+    private static long processStartMillis() {
+        final long runningForMillis = SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime();
+        return System.currentTimeMillis() - runningForMillis;
     }
 
     private static void installWindowCache() {

@@ -78,6 +78,14 @@ public final class RepoScannerTest {
     }
 
     @Test
+    public void aRepoInAHiddenFolderIsFoundButNotWhatAHiddenFolderHides() throws Exception {
+        repo(".github");
+        repo(".versteckt/repo");
+
+        assertEquals(List.of(".github"), names(RepoScanner.scan(List.of(root), () -> false)));
+    }
+
+    @Test
     public void recognizesAGitFileAsUsedBySubmodulesAndWorktrees() throws Exception {
         final File submodule = folder("sub");
         assertTrue(new File(submodule, ".git").createNewFile());

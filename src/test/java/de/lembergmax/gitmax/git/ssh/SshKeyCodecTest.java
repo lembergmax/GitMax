@@ -116,6 +116,15 @@ public final class SshKeyCodecTest {
     }
 
     @Test
+    public void aPgpPrivateKeyIsInvalidInsteadOfACrash() {
+        final String pgp = "-----BEGIN PGP PRIVATE KEY BLOCK-----\n\nlQOYBGVzZXJzAQgAxyz\n=abcd\n-----END PGP PRIVATE KEY BLOCK-----\n";
+
+        final SshKeyException failure = assertThrows(SshKeyException.class, () -> SshKeyCodec.decodePrivate(pgp, null));
+
+        assertEquals(SshKeyException.Reason.INVALID, failure.reason());
+    }
+
+    @Test
     public void aPublicKeyIsNotAPrivateKey() {
         final SshKeyException failure = assertThrows(SshKeyException.class,
                 () -> SshKeyCodec.decodePrivate(SshFixtures.ED25519_PLAIN_PUBLIC, null));

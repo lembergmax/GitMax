@@ -10,6 +10,7 @@ import de.lembergmax.gitmax.domain.model.StashInfo;
 import de.lembergmax.gitmax.domain.model.TagInfo;
 
 import org.eclipse.jgit.api.Git;
+import org.eclipse.jgit.api.errors.GitAPIException;
 import org.eclipse.jgit.lib.Constants;
 import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.lib.PersonIdent;
@@ -144,7 +145,7 @@ final class TagAndStashOperations {
             identity.ensure(git.getRepository());
             final RevCommit created = git.stashCreate()
                     .setIncludeUntracked(includeUntracked)
-                    .setWorkingDirectoryMessage(message.isBlank() ? "Stashed changes" : message.strip())
+                    .setWorkingDirectoryMessage(message.isBlank() ? "Stashed changes" : asMessagePattern(message.strip()))
                     .call();
             if (created == null) {
                 throw new GitFailureException(GitFailureKind.NOTHING_TO_COMMIT, "There is nothing to stash", null);
@@ -156,13 +157,24 @@ final class TagAndStashOperations {
         }
     }
 
+    /**
+     * JGit setzt die Stash-Nachricht per {@code MessageFormat} zusammen: Ein Apostroph verschwände („Don't“ wird „Dont“), eine
+     * geschweifte Klammer ließe das Anlegen scheitern. Beides wird deshalb maskiert.
+     */
+    static String asMessagePattern(
+            @NonNull final String message
+    ) {
+        return message.replace("'", "''").replace("{", "'{'").replace("}", "'}'");
+    }
+
     void applyStash(
             @NonNull final File repoDirectory,
-            final int index,
+            @NonNull final String stashId,
             final boolean drop
     ) throws GitFailureException {
         try (Git git = JgitEngine.open(repoDirectory)) {
-            git.stashApply().setStashRef("stash@{" + index + "}").call();
+            final int index = indexOf(git, stashId);
+            git.stashApply().setStashRef(stashId).call();
             if (drop) {
                 git.stashDrop().setStashRef(index).call();
             }
@@ -173,12 +185,31 @@ final class TagAndStashOperations {
 
     void dropStash(
             @NonNull final File repoDirectory,
-            final int index
+            @NonNull final String stashId
     ) throws GitFailureException {
         try (Git git = JgitEngine.open(repoDirectory)) {
-            git.stashDrop().setStashRef(index).call();
+            git.stashDrop().setStashRef(indexOf(git, stashId)).call();
         } catch (final Exception failure) {
             throw GitErrorMapper.map(failure, false);
         }
+    }
+
+    /**
+     * Die aktuelle Nummer des Stashes {@code stashId}. Die Liste der Oberfläche kann veraltet sein (ein Update mit
+     * „Zwischenspeichern“ legt kurz einen Stash an, eine zweite Aktion lief schneller); über die Nummer allein träfe ein
+     * Löschen dann unwiderruflich einen anderen Stash.
+     */
+    private static int indexOf(
+            final Git git,
+            final String stashId
+    ) throws GitAPIException, GitFailureException {
+        int index = 0;
+        for (final RevCommit commit : git.stashList().call()) {
+            if (commit.getName().equals(stashId)) {
+                return index;
+            }
+            index += 1;
+        }
+        throw new GitFailureException(GitFailureKind.NOT_FOUND, "The stash no longer exists: " + stashId, null);
     }
 }

@@ -57,18 +57,22 @@ public final class ShareTarget {
             return Optional.empty();
         }
         final String withoutQuery = candidate.substring(0, firstOf(candidate, authorityEnd, '?', '#'));
-        final Optional<RemoteUrl> parsed = RemoteUrl.parse(shorten(cutAtGitlabPages(withoutQuery)));
+        final Optional<RemoteUrl> parsed = RemoteUrl.parse(shorten(cutAtGitlabPages(withoutQuery, authorityEnd)));
         if (parsed.isEmpty() || parsed.get().scheme() != RemoteUrl.Scheme.HTTPS) {
             return Optional.empty();
         }
         return parsed;
     }
 
-    /** GitLab hängt Seitenpfade hinter {@code /-/} an ({@code /-/tree/main}); der Projektpfad davor ist das Repo. */
+    /**
+     * GitLab hängt Seitenpfade hinter {@code /-/} an ({@code /-/tree/main}); der Projektpfad davor ist das Repo. Gesucht wird
+     * erst im Pfad: In {@code https://-/x} stünde {@code /-/} schon im Schema, und der Rest wäre kürzer als {@code https://}.
+     */
     private static String cutAtGitlabPages(
-            final String url
+            final String url,
+            final int pathStart
     ) {
-        final int marker = url.indexOf("/-/");
+        final int marker = url.indexOf("/-/", pathStart);
         return marker < 0 ? url : url.substring(0, marker);
     }
 

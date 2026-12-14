@@ -171,14 +171,16 @@ public final class BlameFragment extends Fragment {
             }
             started = true;
             services.io().execute(() -> {
-                State result;
+                State result = new State(false, List.of(), GitFailureKind.UNKNOWN);
                 try {
                     result = new State(false, services.advanced().blame(new File(directory), path), null);
                 } catch (final GitFailureException failure) {
                     result = new State(false, List.of(), failure.kind());
+                } finally {
+                    // Immer zurückmelden, auch nach einem Error (etwa zu wenig Speicher): Sonst drehte die Ladeanzeige für immer.
+                    final State loaded = result;
+                    main.post(() -> state.setValue(loaded));
                 }
-                final State loaded = result;
-                main.post(() -> state.setValue(loaded));
             });
         }
     }

@@ -38,6 +38,10 @@ public final class AesTestCipher implements SecretCipher {
         unavailable = true;
     }
 
+    public void makeAvailable() {
+        unavailable = false;
+    }
+
     @Override
     public byte[] encrypt(
             final byte[] plain,

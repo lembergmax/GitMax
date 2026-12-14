@@ -10,6 +10,7 @@ import org.eclipse.jgit.api.CherryPickResult;
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.api.ResetCommand;
 import org.eclipse.jgit.api.RevertCommand;
+import org.eclipse.jgit.api.errors.GitAPIException;
 import org.eclipse.jgit.errors.IncorrectObjectTypeException;
 import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.lib.Repository;
@@ -54,6 +55,8 @@ final class RewriteOperations {
                     break;
             }
             git.reset().setMode(type).setRef(target.getName()).call();
+            // Ein Reset beendet einen offenen Merge; eine Wegstellung von „Zwischenspeichern und aktualisieren“ kommt dann zurück.
+            AutoStash.restoreAfterSuccess(git);
         } catch (final GitFailureException failure) {
             throw failure;
         } catch (final Exception failure) {
@@ -66,6 +69,7 @@ final class RewriteOperations {
             @NonNull final String commitId
     ) throws GitFailureException {
         try (Git git = JgitEngine.open(repoDirectory); RevWalk walk = new RevWalk(git.getRepository())) {
+            requireCleanTree(git, "revert");
             identity.ensure(git.getRepository());
             final RevCommit target = walk.parseCommit(requireCommit(git.getRepository(), commitId));
             final RevertCommand command = git.revert().include(target);
@@ -90,6 +94,7 @@ final class RewriteOperations {
             @NonNull final String commitId
     ) throws GitFailureException {
         try (Git git = JgitEngine.open(repoDirectory)) {
+            requireCleanTree(git, "cherry-pick");
             identity.ensure(git.getRepository());
             final ObjectId target = requireCommit(git.getRepository(), commitId);
             final CherryPickResult result = git.cherryPick().include(target).call();
@@ -108,6 +113,21 @@ final class RewriteOperations {
             throw failure;
         } catch (final Exception failure) {
             throw GitErrorMapper.map(failure, false);
+        }
+    }
+
+    /**
+     * JGit verweigert nur Dateien, die der übernommene Commit selbst berührt. Endet er im Konflikt, nimmt „Vorgang abbrechen“
+     * ihn mit „reset --hard“ zurück und risse unbeteiligte, nicht committete Änderungen mit; wie beim Merge beginnt er deshalb
+     * nur bei sauberem Arbeitsbaum. Nicht verfolgte Dateien stören nicht, ein Reset lässt sie liegen.
+     */
+    private static void requireCleanTree(
+            final Git git,
+            final String operation
+    ) throws GitAPIException, GitFailureException {
+        if (git.status().call().hasUncommittedChanges()) {
+            throw new GitFailureException(GitFailureKind.DIRTY_TREE,
+                    "Local changes prevent the " + operation + "; commit or stash them first", null);
         }
     }
 

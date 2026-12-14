@@ -119,19 +119,21 @@ public final class DiffViewModel extends AndroidViewModel {
             } catch (final GitFailureException failed) {
                 failure = OperationTexts.failure(getApplication(),
                         new OperationEntry.Failure(failed.kind(), failed.getMessage(), failed.paths()));
+            } finally {
+                // Immer zurückmelden, auch nach einem Error (etwa zu wenig Speicher): Sonst drehte die Ladeanzeige für immer.
+                final FileDiff result = loaded;
+                final String problem = failure;
+                main.post(() -> {
+                    if (current != generation) {
+                        return;
+                    }
+                    diff.setValue(result);
+                    loading.setValue(false);
+                    if (problem != null) {
+                        messages.setValue(new Event<>(problem));
+                    }
+                });
             }
-            final FileDiff result = loaded;
-            final String problem = failure;
-            main.post(() -> {
-                if (current != generation) {
-                    return;
-                }
-                diff.setValue(result);
-                loading.setValue(false);
-                if (problem != null) {
-                    messages.setValue(new Event<>(problem));
-                }
-            });
         });
     }
 }

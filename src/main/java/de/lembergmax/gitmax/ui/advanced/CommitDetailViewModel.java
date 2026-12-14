@@ -75,16 +75,18 @@ public final class CommitDetailViewModel extends AndroidViewModel {
                 loaded = services.advanced().commit(repo, id);
             } catch (final GitFailureException failed) {
                 failure = describe(failed);
+            } finally {
+                // Immer zurückmelden, auch nach einem Error (etwa zu wenig Speicher): Sonst drehte die Ladeanzeige für immer.
+                final CommitDetail result = loaded;
+                final String problem = failure;
+                main.post(() -> {
+                    detail.setValue(result);
+                    loading.setValue(false);
+                    if (problem != null) {
+                        messages.setValue(new Event<>(new Message(problem, false)));
+                    }
+                });
             }
-            final CommitDetail result = loaded;
-            final String problem = failure;
-            main.post(() -> {
-                detail.setValue(result);
-                loading.setValue(false);
-                if (problem != null) {
-                    messages.setValue(new Event<>(new Message(problem, false)));
-                }
-            });
         });
     }
 

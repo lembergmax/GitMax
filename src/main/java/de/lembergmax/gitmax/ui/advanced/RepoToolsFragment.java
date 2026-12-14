@@ -97,6 +97,7 @@ public final class RepoToolsFragment extends Fragment {
         viewModel.notices().observe(getViewLifecycleOwner(), this::showNotice);
         viewModel.cleanCandidates().observe(getViewLifecycleOwner(), this::showCleanDialog);
         viewModel.excludeText().observe(getViewLifecycleOwner(), this::showExcludeDialog);
+        viewModel.gitignoreReady().observe(getViewLifecycleOwner(), this::openGitignore);
     }
 
     @Override
@@ -237,7 +238,7 @@ public final class RepoToolsFragment extends Fragment {
                         values -> viewModel.setPrune(values.toggle(0)));
                 break;
             case GITIGNORE:
-                viewModel.ensureGitignore(this::openGitignore);
+                viewModel.ensureGitignore();
                 break;
             case EXCLUDE:
                 viewModel.loadExclude();
@@ -283,7 +284,12 @@ public final class RepoToolsFragment extends Fragment {
                 .show();
     }
 
-    private void openGitignore() {
+    private void openGitignore(
+            @Nullable final Event<Boolean> event
+    ) {
+        if (event == null || event.consume() == null) {
+            return;
+        }
         final Bundle arguments = new Bundle();
         arguments.putString(FileViewerFragment.ARG_DIRECTORY, viewModel.repo().getAbsolutePath());
         arguments.putString(FileViewerFragment.ARG_PATH, ".gitignore");

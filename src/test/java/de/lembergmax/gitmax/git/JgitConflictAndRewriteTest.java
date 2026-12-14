@@ -65,6 +65,14 @@ public final class JgitConflictAndRewriteTest {
     /* ------------------------------------------------------------------------------------------ */
 
     @Test
+    public void onlyTheConflictListIsRemovedFromAMergeMessage() {
+        assertEquals("Merge branch 'x'\n\n",
+                ConflictOperations.withoutConflictList("Merge branch 'x'\n\n# Conflicts:\n#\tdatei.txt\n"));
+        assertEquals("Fix\n\n#42 behoben\n", ConflictOperations.withoutConflictList("Fix\n\n#42 behoben\n"));
+        assertEquals("", ConflictOperations.withoutConflictList(null));
+    }
+
+    @Test
     public void nothingRunsInAFreshRepo() throws Exception {
         assertEquals(RunningOperation.NONE, advanced.runningOperation(repo.directory()));
     }
@@ -366,6 +374,39 @@ public final class JgitConflictAndRewriteTest {
 
         assertEquals(GitFailureKind.DIRTY_TREE, failure.kind());
         assertEquals("lokal\n", repo.read("datei.txt"));
+    }
+
+    @Test
+    public void cherryPickRefusesUnrelatedLocalChangesSoAnAbortCannotLoseThem() throws Exception {
+        repo.commit("andere.txt", "alt\n", "Andere Datei", TestRepo.ANNA);
+        repo.createBranch("feature");
+        repo.commit("datei.txt", "feature\n", "Feature ändert", TestRepo.BERND);
+        final String picked = repo.head();
+        repo.checkout("main");
+        repo.write("andere.txt", "ungesichert\n");
+
+        final GitFailureException failure = assertThrows(GitFailureException.class,
+                () -> advanced.cherryPick(repo.directory(), picked));
+
+        assertEquals(GitFailureKind.DIRTY_TREE, failure.kind());
+        assertEquals(RepositoryState.SAFE, stateOf());
+        assertEquals("ungesichert\n", repo.read("andere.txt"));
+    }
+
+    @Test
+    public void revertRefusesUnrelatedLocalChanges() throws Exception {
+        repo.commit("datei.txt", "eins\nzwei\ndrei\nvier\n", "Vierte Zeile", TestRepo.ANNA);
+        final String target = repo.head();
+        repo.write("andere.txt", "ungesichert\n");
+        try (org.eclipse.jgit.api.Git git = repo.open()) {
+            git.add().addFilepattern("andere.txt").call();
+        }
+
+        final GitFailureException failure = assertThrows(GitFailureException.class,
+                () -> advanced.revert(repo.directory(), target));
+
+        assertEquals(GitFailureKind.DIRTY_TREE, failure.kind());
+        assertEquals("ungesichert\n", repo.read("andere.txt"));
     }
 
     @Test

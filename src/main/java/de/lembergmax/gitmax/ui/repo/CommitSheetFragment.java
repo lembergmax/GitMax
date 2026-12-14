@@ -39,16 +39,32 @@ public final class CommitSheetFragment extends BottomSheetDialogFragment {
     public static final String RESULT_ID = "id";
 
     private static final String TAG = "CommitSheet";
+    private static final String ARG_OFFER_STAGE_ALL = "offer_stage_all";
 
     private SheetCommitBinding binding;
     private RepoDetailViewModel viewModel;
     private CommitIdentity identity;
+    private boolean committing;
 
     /** Zeigt das Sheet; das Ergebnis geht an den Child-Fragment-Manager des Aufrufers. */
     public static void show(
             @NonNull final FragmentManager manager
     ) {
         new CommitSheetFragment().show(manager, TAG);
+    }
+
+    /**
+     * Zeigt das Sheet nach „Speichern und committen“: Es committet nur Vorgemerktes. „Alle vormerken“ nähme sonst unbeteiligte
+     * Änderungen mit, solange das Vormerken der gespeicherten Datei noch nicht im geladenen Stand angekommen ist.
+     */
+    public static void showForStagedOnly(
+            @NonNull final FragmentManager manager
+    ) {
+        final CommitSheetFragment sheet = new CommitSheetFragment();
+        final Bundle arguments = new Bundle();
+        arguments.putBoolean(ARG_OFFER_STAGE_ALL, false);
+        sheet.setArguments(arguments);
+        sheet.show(manager, TAG);
     }
 
     @NonNull
@@ -92,7 +108,8 @@ public final class CommitSheetFragment extends BottomSheetDialogFragment {
         final Optional<CommitIdentity> resolved = viewModel.identity();
         identity = resolved.orElse(null);
         renderIdentity();
-        renderTree(viewModel.state().getValue());
+        // Bei jedem neuen Stand: Das Sheet öffnet oft, bevor das Neuladen fertig ist, und zeigte sonst den alten Baum.
+        viewModel.state().observe(getViewLifecycleOwner(), this::renderTree);
 
         binding.identityChange.setOnClickListener(button -> askForIdentity(null));
         binding.confirm.setOnClickListener(button -> confirm(false));
@@ -111,14 +128,20 @@ public final class CommitSheetFragment extends BottomSheetDialogFragment {
             @Nullable final RepoDetailViewModel.UiState state
     ) {
         binding.lfsNote.setVisibility(state != null && state.usesLfs() ? View.VISIBLE : View.GONE);
+        updateButtons(state);
         final WorkingTree tree = state == null ? null : state.tree();
         if (tree == null) {
             return;
         }
         final int staged = tree.staged().size();
-        final boolean offerStageAll = staged == 0 && (!tree.unstaged().isEmpty() || !tree.untracked().isEmpty());
+        final boolean offerStageAll = staged == 0 && (!tree.unstaged().isEmpty() || !tree.untracked().isEmpty())
+                && offersStageAll();
+        final boolean newlyOffered = offerStageAll && binding.optionStageAll.getVisibility() != View.VISIBLE;
         binding.optionStageAll.setVisibility(offerStageAll ? View.VISIBLE : View.GONE);
-        binding.optionStageAll.setChecked(offerStageAll);
+        if (newlyOffered) {
+            // Nur beim ersten Anbieten vorbelegen; eine spätere Aktualisierung übergeht die Wahl des Nutzers nicht.
+            binding.optionStageAll.setChecked(true);
+        }
         binding.stageAllHint.setVisibility(offerStageAll ? View.VISIBLE : View.GONE);
         binding.summary.setText(staged > 0 ? getResources().getQuantityString(R.plurals.commit_staged_count, staged, staged) : "");
         binding.summary.setVisibility(staged > 0 ? View.VISIBLE : View.GONE);
@@ -192,9 +215,23 @@ public final class CommitSheetFragment extends BottomSheetDialogFragment {
     private void setBusy(
             final boolean busy
     ) {
-        binding.confirm.setEnabled(!busy);
-        binding.confirmPush.setEnabled(!busy);
+        committing = busy;
         binding.message.setEnabled(!busy);
+        updateButtons(viewModel.state().getValue());
+    }
+
+    private boolean offersStageAll() {
+        final Bundle arguments = getArguments();
+        return arguments == null || arguments.getBoolean(ARG_OFFER_STAGE_ALL, true);
+    }
+
+    /** Während des Commits und solange der Stand neu geladen wird, ist Committen gesperrt. */
+    private void updateButtons(
+            @Nullable final RepoDetailViewModel.UiState state
+    ) {
+        final boolean ready = !committing && state != null && !state.loading();
+        binding.confirm.setEnabled(ready);
+        binding.confirmPush.setEnabled(ready);
     }
 
     /** Fragt Name und E-Mail ab, merkt sie für dieses Repo und führt dann {@code afterwards} aus. */
