@@ -6,6 +6,7 @@ import de.lembergmax.gitmax.domain.RemoteUrl;
 import de.lembergmax.gitmax.domain.RepoNaming;
 import de.lembergmax.gitmax.domain.model.LocalRepo;
 import de.lembergmax.gitmax.domain.model.RepoStatus;
+import de.lembergmax.gitmax.git.PartialClone;
 import de.lembergmax.gitmax.git.RepoOrigins;
 import de.lembergmax.gitmax.git.RepoStatusReader;
 import de.lembergmax.gitmax.storage.RepoScanner;
@@ -82,8 +83,9 @@ public final class LocalRepoRepository {
             return RepoNaming.FolderState.MISSING;
         }
         final Optional<RemoteUrl> origin = RepoOrigins.originOf(folder);
-        return origin.isPresent() && origin.get().sameRepoAs(url)
-                ? RepoNaming.FolderState.SAME_REPO
-                : RepoNaming.FolderState.OTHER;
+        if (origin.isEmpty() || !origin.get().sameRepoAs(url)) {
+            return RepoNaming.FolderState.OTHER;
+        }
+        return PartialClone.isPartial(folder) ? RepoNaming.FolderState.UNFINISHED_CLONE : RepoNaming.FolderState.SAME_REPO;
     }
 }

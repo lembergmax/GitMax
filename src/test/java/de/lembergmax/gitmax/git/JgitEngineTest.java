@@ -66,13 +66,18 @@ public final class JgitEngineTest {
         url = RemoteUrl.parse("https://example.invalid/max/alpha.git").orElseThrow();
         engine = new JgitEngine(GitCredentials.NONE, file -> false, new CloneJournal() {
             @Override
-            public void begin(final File target) {
-                journalLog.add("begin " + target.getName());
+            public void begin(final CloneRequest request) {
+                journalLog.add("begin " + request.target().getName());
             }
 
             @Override
             public void end(final File target) {
                 journalLog.add("end " + target.getName());
+            }
+
+            @Override
+            public void pause(final File target) {
+                journalLog.add("pause " + target.getName());
             }
         }, IdentitySource.NONE, ignored -> remote.getAbsolutePath());
     }

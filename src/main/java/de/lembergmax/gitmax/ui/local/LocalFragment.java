@@ -18,6 +18,7 @@ import androidx.navigation.fragment.NavHostFragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.google.android.material.chip.Chip;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 
 import de.lembergmax.gitmax.R;
@@ -79,6 +80,10 @@ public final class LocalFragment extends Fragment {
             ) {
                 if (selectionActive()) {
                     viewModel.toggleSelection(row.key());
+                } else if (row.incomplete() && row.active() != null) {
+                    Tabs.open(requireActivity(), R.id.activityFragment);
+                } else if (row.incomplete()) {
+                    showIncompleteClone(row);
                 } else {
                     openDetail(row);
                 }
@@ -429,6 +434,36 @@ public final class LocalFragment extends Fragment {
         final Bundle arguments = new Bundle();
         arguments.putString(RepoDetailFragment.ARG_DIRECTORY, row.repo().directory().getAbsolutePath());
         NavHostFragment.findNavController(this).navigate(R.id.repoDetailFragment, arguments);
+    }
+
+    /** Ein abgebrochener Klon hat kein Repo-Detail: Er lässt sich nur fortsetzen oder verwerfen. */
+    private void showIncompleteClone(
+            @NonNull final LocalViewModel.Row row
+    ) {
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.local_incomplete_title)
+                .setMessage(getString(R.string.local_incomplete_body, row.repo().name()))
+                .setPositiveButton(R.string.activity_resume, (dialog, which) -> {
+                    viewModel.resumeClone(row);
+                    Snackbar.make(binding.getRoot(), R.string.local_incomplete_resumed, Snackbar.LENGTH_LONG)
+                            .setAction(R.string.clone_open_activity, view ->
+                                    Tabs.open(requireActivity(), R.id.activityFragment))
+                            .show();
+                })
+                .setNegativeButton(R.string.local_incomplete_discard, (dialog, which) -> confirmDiscard(row))
+                .setNeutralButton(R.string.activity_close, null)
+                .show();
+    }
+
+    private void confirmDiscard(
+            @NonNull final LocalViewModel.Row row
+    ) {
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.local_incomplete_discard_title)
+                .setMessage(getString(R.string.local_incomplete_discard_body, row.repo().name()))
+                .setPositiveButton(R.string.local_incomplete_discard, (dialog, which) -> viewModel.discardClone(row))
+                .setNegativeButton(R.string.local_incomplete_keep, null)
+                .show();
     }
 
     private void openDiscover() {

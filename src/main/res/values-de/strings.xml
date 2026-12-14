@@ -219,7 +219,7 @@
     <string name="notification_done_mixed">%1$d erfolgreich, %2$d fehlgeschlagen</string>
     <string name="notification_done_cancelled">%1$d abgebrochen</string>
     <string name="notification_timeout_title">Vorgänge angehalten</string>
-    <string name="notification_timeout_body">Android hat den Hintergrunddienst beendet. Starte die Vorgänge in der Aktivität erneut.</string>
+    <string name="notification_timeout_body">Android hat den Hintergrunddienst beendet. Starte die Vorgänge in der Aktivität erneut; ein unterbrochener Klon macht dort weiter, wo er aufgehört hat.</string>
 
     <!-- Aktivität -->
     <string name="activity_title">Aktivität</string>
@@ -902,4 +902,18 @@
     <string name="settings_wifi_only_hint">Klonen, Aktualisieren und Pushen laufen nur im WLAN. Mit mobilen Daten melden sie das und lassen sich gezielt trotzdem starten.</string>
     <string name="repo_banner_metered_retry">Trotzdem versuchen</string>
 
+    <string name="op_phase_waiting">Wartet auf die Verbindung</string>
+    <string name="activity_resume">Fortsetzen</string>
+    <string name="activity_resume_hint">Alles bisher Geladene bleibt erhalten. Fortsetzen lädt nur, was noch fehlt.</string>
+    <string name="notification_clone_paused_title">Klon von %1$s angehalten</string>
+    <string name="notification_clone_paused_body">Alles bisher Geladene bleibt erhalten. Fortsetzen macht dort weiter, wo der Klon aufgehört hat.</string>
+    <string name="local_row_incomplete">Klon unvollständig</string>
+    <string name="local_incomplete_title">Klon unvollständig</string>
+    <string name="local_incomplete_body">Der Klon von „%1$s“ ist nicht fertig geworden. Alles bisher Geladene bleibt erhalten; Fortsetzen lädt nur, was noch fehlt.</string>
+    <string name="local_incomplete_resumed">Klon wird fortgesetzt</string>
+    <string name="local_incomplete_discard">Verwerfen</string>
+    <string name="local_incomplete_keep">Behalten</string>
+    <string name="local_incomplete_discard_title">Unvollständigen Klon verwerfen?</string>
+    <string name="local_incomplete_discard_body">Der Ordner „%1$s“ und alles, was dort hinein geladen wurde, werden gelöscht. Ein neuer Klon beginnt von vorn.</string>
+    <string name="local_incomplete_discard_failed">Der Ordner ließ sich nicht vollständig löschen.</string>
 </resources>

@@ -17,6 +17,7 @@ import de.lembergmax.gitmax.domain.model.LocalRepo;
 import de.lembergmax.gitmax.domain.model.PushRequest;
 import de.lembergmax.gitmax.domain.model.RepoStatus;
 import de.lembergmax.gitmax.domain.model.UpdateRequest;
+import de.lembergmax.gitmax.git.PartialClone;
 import de.lembergmax.gitmax.ops.OperationEntry;
 import de.lembergmax.gitmax.ops.OperationState;
 import de.lembergmax.gitmax.ops.Operations;
@@ -70,6 +71,7 @@ public final class LocalViewModel extends AndroidViewModel {
      * @param repo       das Repo
      * @param status     Zustand, {@code null} solange er nicht gelesen werden konnte
      * @param unreadable {@code true}, wenn das Lesen fehlschlug (kaputtes oder gesperrtes Repo)
+     * @param incomplete {@code true}, wenn hier ein abgebrochener Klon liegt, der sich fortsetzen lässt
      * @param selected   {@code true}, wenn es für eine Sammelaktion markiert ist
      * @param active     wartender oder laufender Vorgang dieses Repos
      */
@@ -77,9 +79,15 @@ public final class LocalViewModel extends AndroidViewModel {
             @NonNull LocalRepo repo,
             @Nullable RepoStatus status,
             boolean unreadable,
+            boolean incomplete,
             boolean selected,
             @Nullable OperationEntry active
     ) {
+
+        /** {@code false} für Zeilen, auf die keine Sammelaktion angewendet werden darf. */
+        boolean usable() {
+            return !unreadable && !incomplete;
+        }
 
         /** Schlüssel für Auswahl und Vergleich: der Pfad des Repos. */
         @NonNull
@@ -241,7 +249,7 @@ public final class LocalViewModel extends AndroidViewModel {
     public int fetchSelected() {
         int started = 0;
         for (final Row row : selectedRows()) {
-            if (!activeByPath.containsKey(row.key()) && !row.unreadable()) {
+            if (!activeByPath.containsKey(row.key()) && row.usable()) {
                 services.operations().enqueue(Operations.fetch(row.repo().directory()));
                 started += 1;
             }
@@ -257,7 +265,7 @@ public final class LocalViewModel extends AndroidViewModel {
         int started = 0;
         for (final Row row : rows) {
             final RepoStatus status = row.status();
-            if (activeByPath.containsKey(row.key()) || row.unreadable()) {
+            if (activeByPath.containsKey(row.key()) || !row.usable()) {
                 continue;
             }
             if (onlyEligible && (status == null || !status.hasUpstream() || status.detached() || status.conflicted())) {
@@ -305,6 +313,29 @@ public final class LocalViewModel extends AndroidViewModel {
         services.io().execute(() -> {
             services.workspace().addRoot(folder);
             refreshFromBackground();
+        });
+    }
+
+    /* ------------------------------------------------------------------------------------------ */
+    /* Abgebrochene Klone                                                                         */
+    /* ------------------------------------------------------------------------------------------ */
+
+    /** Setzt den abgebrochenen Klon dieser Zeile fort; geladen wird nur, was noch fehlt. */
+    public void resumeClone(
+            @NonNull final Row row
+    ) {
+        services.operations().resumeClone(row.repo().directory());
+    }
+
+    /** Löscht den abgebrochenen Klon samt allem Geladenen; danach lädt die Liste neu. */
+    public void discardClone(
+            @NonNull final Row row
+    ) {
+        services.operations().discardClone(row.repo().directory(), removed -> {
+            if (!removed) {
+                messages.setValue(new Event<>(getApplication().getString(R.string.local_incomplete_discard_failed)));
+            }
+            refresh(true);
         });
     }
 
@@ -391,21 +422,25 @@ public final class LocalViewModel extends AndroidViewModel {
     private Row quickRow(
             final LocalRepo repo
     ) {
+        if (PartialClone.isPartial(repo.directory())) {
+            // Ein halber Klon hat noch keinen ausgecheckten Branch; sein Zustand wäre „alle Dateien gelöscht“.
+            return new Row(repo, null, false, true, false, null);
+        }
         try {
-            return new Row(repo, services.localRepos().quickStatus(repo), false, false, null);
+            return new Row(repo, services.localRepos().quickStatus(repo), false, false, false, null);
         } catch (final IOException | RuntimeException unreadable) {
-            return new Row(repo, null, true, false, null);
+            return new Row(repo, null, true, false, false, null);
         }
     }
 
     private Row fullRow(
             final Row quick
     ) {
-        if (quick.unreadable()) {
+        if (!quick.usable()) {
             return quick;
         }
         try {
-            return new Row(quick.repo(), services.localRepos().fullStatus(quick.repo()), false, false, null);
+            return new Row(quick.repo(), services.localRepos().fullStatus(quick.repo()), false, false, false, null);
         } catch (final IOException | GitAPIException | RuntimeException unreadable) {
             return quick;
         }
@@ -446,7 +481,7 @@ public final class LocalViewModel extends AndroidViewModel {
         final List<Row> visible = new ArrayList<>();
         final String needle = query.toLowerCase(Locale.ROOT);
         for (final Row base : allRows) {
-            final Row row = new Row(base.repo(), base.status(), base.unreadable(),
+            final Row row = new Row(base.repo(), base.status(), base.unreadable(), base.incomplete(),
                     selection.contains(base.key()), activeByPath.get(base.key()));
             for (final Filter each : Filter.values()) {
                 if (matches(row, each)) {

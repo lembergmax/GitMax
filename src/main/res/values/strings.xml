@@ -219,7 +219,7 @@
     <string name="notification_done_mixed">%1$d succeeded, %2$d failed</string>
     <string name="notification_done_cancelled">%1$d cancelled</string>
     <string name="notification_timeout_title">Operations stopped</string>
-    <string name="notification_timeout_body">Android stopped the background service. Start the operations again from Activity.</string>
+    <string name="notification_timeout_body">Android stopped the background service. Start the operations again from Activity; an interrupted clone resumes where it stopped.</string>
 
     <!-- Activity -->
     <string name="activity_title">Activity</string>
@@ -902,4 +902,18 @@
     <string name="settings_wifi_only_hint">Cloning, updating and pushing run on Wi-Fi only. On mobile data they stop with a notice, and you can still start them anyway.</string>
     <string name="repo_banner_metered_retry">Try anyway</string>
 
+    <string name="op_phase_waiting">Waiting for the connection</string>
+    <string name="activity_resume">Resume</string>
+    <string name="activity_resume_hint">Everything downloaded so far is kept. Resume only fetches what is still missing.</string>
+    <string name="notification_clone_paused_title">Clone of %1$s stopped</string>
+    <string name="notification_clone_paused_body">Everything downloaded so far is kept. Resume continues where the clone stopped.</string>
+    <string name="local_row_incomplete">Clone incomplete</string>
+    <string name="local_incomplete_title">Clone incomplete</string>
+    <string name="local_incomplete_body">The clone of “%1$s” did not finish. Everything downloaded so far is kept, and resuming only fetches what is still missing.</string>
+    <string name="local_incomplete_resumed">Clone resumed</string>
+    <string name="local_incomplete_discard">Discard</string>
+    <string name="local_incomplete_keep">Keep</string>
+    <string name="local_incomplete_discard_title">Discard incomplete clone?</string>
+    <string name="local_incomplete_discard_body">The folder “%1$s” and everything downloaded into it will be deleted. A new clone starts from the beginning.</string>
+    <string name="local_incomplete_discard_failed">The folder could not be deleted completely.</string>
 </resources>

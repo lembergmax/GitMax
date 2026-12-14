@@ -17,6 +17,7 @@ import org.eclipse.jgit.errors.TransportException;
 import org.eclipse.jgit.transport.URIish;
 import org.junit.Test;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.net.UnknownHostException;
 import java.nio.channels.UnresolvedAddressException;
@@ -153,7 +154,16 @@ public final class GitErrorMapperTest {
         final GitFailureException failure = GitErrorMapper.map(new IOException("seltsam"), false);
 
         assertEquals(GitFailureKind.UNKNOWN, failure.kind());
-        assertEquals("seltsam", failure.getMessage());
+        assertEquals("seltsam [IOException]", failure.getMessage());
+    }
+
+    @Test
+    public void aFailureWithoutAnyTextNamesTheKindsOfItsCauses() {
+        final GitFailureException failure = GitErrorMapper.map(
+                new TransportException((String) null, new EOFException()), false);
+
+        assertEquals(GitFailureKind.NETWORK, failure.kind());
+        assertEquals("TransportException [TransportException <- EOFException]", failure.getMessage());
     }
 
     @Test

@@ -20,6 +20,8 @@ public final class RepoNaming {
         MISSING,
         /** Ordner enthält bereits dasselbe Repo (gleiche Remote). */
         SAME_REPO,
+        /** Ordner enthält einen abgebrochenen Klon desselben Repos: Ein neuer Klon dorthin setzt ihn fort. */
+        UNFINISHED_CLONE,
         /** Ordner existiert, gehört aber zu etwas anderem. */
         OTHER
     }
@@ -105,7 +107,7 @@ public final class RepoNaming {
             final Function<String, FolderState> inspect
     ) {
         final FolderState state = inspect.apply(candidate);
-        if (state == FolderState.MISSING) {
+        if (state == FolderState.MISSING || state == FolderState.UNFINISHED_CLONE) {
             return new Result(candidate, false);
         }
         if (state == FolderState.SAME_REPO) {

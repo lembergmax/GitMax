@@ -50,6 +50,16 @@ final class ProgressAdapter implements ProgressMonitor {
         progress.onProgress(phase, total > 0 ? Math.min(1f, (float) done / total) : GitProgress.UNKNOWN);
     }
 
+    /** Meldet, dass der Vorgang auf das Netz wartet; der Stand des Abschnitts bleibt erhalten. */
+    void showWaiting() {
+        progress.onProgress(GitProgress.Phase.WAITING, GitProgress.UNKNOWN);
+    }
+
+    /** Nach dem Warten: wieder der Abschnitt und Stand von vorher. */
+    void showWorking() {
+        progress.onProgress(phase, total > 0 ? Math.min(1f, (float) done / total) : GitProgress.UNKNOWN);
+    }
+
     @Override
     public void endTask() {
         progress.onProgress(phase, 1f);

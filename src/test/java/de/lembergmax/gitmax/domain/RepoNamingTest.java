@@ -31,6 +31,14 @@ public final class RepoNamingTest {
     }
 
     @Test
+    public void aFolderWithAnUnfinishedCloneOfTheSameRepoIsClonedIntoAgainSoTheCloneResumes() {
+        final RepoNaming.Result result = RepoNaming.resolve(URL, state(Map.of("tool", RepoNaming.FolderState.UNFINISHED_CLONE)));
+
+        assertEquals("tool", result.folderName());
+        assertFalse(result.alreadyCloned());
+    }
+
+    @Test
     public void appendsOwnerWhenFolderBelongsToSomethingElse() {
         final RepoNaming.Result result = RepoNaming.resolve(URL, state(Map.of("tool", RepoNaming.FolderState.OTHER)));
 

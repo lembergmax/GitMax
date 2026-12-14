@@ -49,6 +49,7 @@ public final class GitErrorMapper {
 
     /** Eine Adresse mit Schema in einer Meldung. */
     private static final Pattern ADDRESS = Pattern.compile("\\S+://\\S+");
+    private static final int MAX_CHAIN_DEPTH = 12;
 
     private GitErrorMapper() {
     }
@@ -82,8 +83,9 @@ public final class GitErrorMapper {
             return new GitFailureException(challenge.changed() ? GitFailureKind.HOST_KEY_CHANGED : GitFailureKind.HOST_KEY_UNKNOWN,
                     hostKey.getMessage(), List.of(challenge.host()), failure);
         }
-        final String message = describe(failure);
-        final String lower = message.toLowerCase(Locale.ROOT);
+        final String text = describe(failure);
+        final String lower = text.toLowerCase(Locale.ROOT);
+        final String message = text + " [" + chainOf(failure) + "]";
 
         // Verwaiste Sperren räumt StaleLocks beim Öffnen weg; was jetzt noch sperrt, gehört einem laufenden Vorgang.
         if (isLocked(failure, lower)) {
@@ -237,6 +239,27 @@ public final class GitErrorMapper {
             current = current.getCause();
         }
         return best;
+    }
+
+    /**
+     * Die Arten der Ausnahmen in der Kette, für die technische Meldung. Ohne sie stand nach einem Verbindungsabriss nur
+     * „TransportException“ da, und niemand konnte sehen, ob Server, Netz oder ein Zeitlimit die Verbindung beendet hatte.
+     * Bewusst nicht Teil des Texts, in dem {@link #map} nach Stichworten sucht: Klassennamen wie „…AuthenticationException“
+     * sollen keine Fehlerart vortäuschen.
+     */
+    private static String chainOf(
+            final Throwable failure
+    ) {
+        final StringBuilder chain = new StringBuilder();
+        Throwable current = failure;
+        for (int depth = 0; current != null && depth < MAX_CHAIN_DEPTH; depth++) {
+            if (chain.length() > 0) {
+                chain.append(" <- ");
+            }
+            chain.append(current.getClass().getSimpleName());
+            current = current.getCause();
+        }
+        return chain.toString();
     }
 
     private static <T extends Throwable> T causeOf(

@@ -17,6 +17,8 @@ public interface GitProgress {
         SUBMODULES,
         MERGING,
         PUSHING,
+        /** Das Netz ist weg; der Vorgang versucht es in Abständen erneut. */
+        WAITING,
         WORKING
     }
 

@@ -22,7 +22,9 @@ import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.ProcessLifecycleOwner;
 
 import de.lembergmax.gitmax.ServiceLocator;
+import de.lembergmax.gitmax.git.PartialClone;
 
+import java.io.File;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
@@ -36,6 +38,8 @@ public final class GitOperationService extends Service {
 
     /** Bricht alle Vorgänge ab (Aktion der Benachrichtigung). */
     static final String ACTION_CANCEL_ALL = "de.lembergmax.gitmax.action.CANCEL_ALL";
+    static final String ACTION_RESUME_CLONE = "de.lembergmax.gitmax.action.RESUME_CLONE";
+    static final String EXTRA_TARGET = "de.lembergmax.gitmax.extra.TARGET";
 
     private static final long NOTIFICATION_INTERVAL_MS = 400L;
     private static final long WAKE_LOCK_LIMIT_MS = 6L * 60L * 60L * 1000L;
@@ -85,6 +89,14 @@ public final class GitOperationService extends Service {
     ) {
         if (intent != null && ACTION_CANCEL_ALL.equals(intent.getAction())) {
             queue.cancelAll();
+        }
+        if (intent != null && ACTION_RESUME_CLONE.equals(intent.getAction())) {
+            NotificationManagerCompat.from(this).cancel(NotificationFactory.ID_CLONE_PAUSED);
+            final String target = intent.getStringExtra(EXTRA_TARGET);
+            if (target != null) {
+                // Gleich hier statt auf einem Arbeits-Thread: Sonst fände die Sitzung keinen offenen Vorgang und endete sofort.
+                ServiceLocator.from(this).operations().resumeCloneNow(new File(target));
+            }
         }
         if (finished || sessionStart == 0L) {
             sessionStart = sessionBeginning();
@@ -196,11 +208,26 @@ public final class GitOperationService extends Service {
         }
         final boolean appVisible = ProcessLifecycleOwner.get().getLifecycle().getCurrentState()
                 .isAtLeast(Lifecycle.State.STARTED);
+        final List<OperationEntry> paused = pausedClones(session);
         final boolean userCancelledEverything = succeeded == 0 && failed == 0;
-        if (!session.isEmpty() && !appVisible && !userCancelledEverything) {
+        final boolean onlyPausedClones = succeeded == 0 && failed == paused.size();
+        if (!session.isEmpty() && !appVisible && !userCancelledEverything && !onlyPausedClones) {
             notifyIfAllowed(NotificationFactory.ID_RESULT, notifications.result(succeeded, failed, cancelled));
         }
+        if (!appVisible && !paused.isEmpty()) {
+            notifyIfAllowed(NotificationFactory.ID_CLONE_PAUSED, notifications.clonePaused(paused.get(paused.size() - 1)));
+        }
         stop();
+    }
+
+    /** Gescheiterte Klone dieser Sitzung, deren Geladenes liegen geblieben ist und die sich fortsetzen lassen. */
+    private static List<OperationEntry> pausedClones(
+            final List<OperationEntry> session
+    ) {
+        return session.stream()
+                .filter(entry -> entry.kind() == OperationKind.CLONE && entry.state() == OperationState.FAILED)
+                .filter(entry -> PartialClone.isResumable(new File(entry.directory())))
+                .collect(Collectors.toList());
     }
 
     /** Ohne Erlaubnis für Benachrichtigungen läuft der Dienst weiter, nur die Meldung entfällt. */

@@ -120,6 +120,8 @@ public final class OperationTexts {
                 return R.string.op_phase_merging;
             case PUSHING:
                 return R.string.op_phase_pushing;
+            case WAITING:
+                return R.string.op_phase_waiting;
             case WORKING:
             default:
                 return R.string.op_phase_working;

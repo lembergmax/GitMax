@@ -16,11 +16,12 @@ import de.lembergmax.gitmax.ui.MainActivity;
 import java.util.List;
 import java.util.Objects;
 
-/** Baut die Benachrichtigungen des Git-Dienstes: laufender Fortschritt, Ergebnis und Zeitüberschreitung. */
+/** Baut die Benachrichtigungen des Git-Dienstes: laufender Fortschritt, Ergebnis, angehaltener Klon und Zeitüberschreitung. */
 final class NotificationFactory {
 
     static final int ID_RUNNING = 1;
     static final int ID_RESULT = 2;
+    static final int ID_CLONE_PAUSED = 3;
 
     private static final String CHANNEL_RUNNING = "git_running";
     private static final String CHANNEL_RESULTS = "git_results";
@@ -129,6 +130,27 @@ final class NotificationFactory {
                 .setSmallIcon(R.drawable.ic_stat_sync)
                 .setContentIntent(PendingIntent.getActivity(context, 0, new Intent(context, MainActivity.class),
                         PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+    }
+
+    /** Ein Klon ist angehalten und lässt sich fortsetzen; die Aktion setzt ihn direkt fort. */
+    @NonNull
+    Notification clonePaused(
+            @NonNull final OperationEntry entry
+    ) {
+        final Intent resume = new Intent(context, GitOperationService.class)
+                .setAction(GitOperationService.ACTION_RESUME_CLONE)
+                .putExtra(GitOperationService.EXTRA_TARGET, entry.directory());
+        final PendingIntent resumeIntent = PendingIntent.getForegroundService(context, ID_CLONE_PAUSED, resume,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        final String body = context.getString(R.string.notification_clone_paused_body);
+        return base(CHANNEL_RESULTS)
+                .setContentTitle(context.getString(R.string.notification_clone_paused_title, entry.title()))
+                .setContentText(body)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
+                .setAutoCancel(true)
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
+                .addAction(0, context.getString(R.string.activity_resume), resumeIntent)
+                .build();
     }
 
     private PendingIntent cancelIntent() {
