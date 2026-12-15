@@ -3,6 +3,8 @@ package de.lembergmax.gitmax.ops;
 import de.lembergmax.gitmax.domain.GitFailureException;
 import de.lembergmax.gitmax.domain.model.CloneRequest;
 import de.lembergmax.gitmax.domain.model.CommitRequest;
+import de.lembergmax.gitmax.domain.model.DiscardOutcome;
+import de.lembergmax.gitmax.domain.model.DiscardUndo;
 import de.lembergmax.gitmax.domain.model.GitFailureKind;
 import de.lembergmax.gitmax.domain.model.PushRequest;
 import de.lembergmax.gitmax.domain.model.UpdateOutcome;
@@ -208,9 +210,31 @@ final class FakeEngine implements GitEngine {
     }
 
     @Override
-    public void discard(
+    public DiscardOutcome discard(
             final File repo,
             final Collection<String> paths
+    ) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public List<String> unsavedByDiscard(
+            final File repo,
+            final Collection<String> paths
+    ) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public DiscardUndo undoDiscard(
+            final File repo
+    ) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public boolean canUndoDiscard(
+            final File repo
     ) {
         throw new UnsupportedOperationException();
     }

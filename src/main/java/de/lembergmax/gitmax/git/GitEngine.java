@@ -6,6 +6,8 @@ import androidx.annotation.Nullable;
 import de.lembergmax.gitmax.domain.GitFailureException;
 import de.lembergmax.gitmax.domain.model.CloneRequest;
 import de.lembergmax.gitmax.domain.model.CommitRequest;
+import de.lembergmax.gitmax.domain.model.DiscardOutcome;
+import de.lembergmax.gitmax.domain.model.DiscardUndo;
 import de.lembergmax.gitmax.domain.model.PushRequest;
 import de.lembergmax.gitmax.domain.model.UpdateOutcome;
 import de.lembergmax.gitmax.domain.model.UpdateRequest;
@@ -13,6 +15,7 @@ import de.lembergmax.gitmax.domain.model.WorkingTree;
 
 import java.io.File;
 import java.util.Collection;
+import java.util.List;
 
 /**
  * Die Git-Operationen der App. Alle Methoden blockieren und gehören auf einen Hintergrund-Thread. Fehler
@@ -58,12 +61,35 @@ public interface GitEngine {
     ) throws GitFailureException;
 
     /**
-     * Verwirft die Änderungen an Dateien unwiderruflich: Geändertes und Gelöschtes kommt aus dem letzten
-     * Commit zurück, Neues (auch Vorgemerktes) wird gelöscht.
+     * Verwirft die Änderungen an Dateien: Geändertes und Gelöschtes kommt aus dem letzten Commit zurück, Neues (auch
+     * Vorgemerktes) wird gelöscht. Vorher sichert die Engine, was sich sichern lässt (Größen- und Namensgrenzen), damit
+     * {@link #undoDiscard} es zurückholen kann; was keine Sicherung bekommt, ist unwiderruflich weg.
      */
-    void discard(
+    @NonNull
+    DiscardOutcome discard(
             @NonNull File repo,
             @NonNull Collection<String> paths
+    ) throws GitFailureException;
+
+    /** Die Pfade, die {@link #discard} ohne Sicherung verwerfen würde (zu groß oder mit einem Namen, der sich nicht sichern lässt). */
+    @NonNull
+    List<String> unsavedByDiscard(
+            @NonNull File repo,
+            @NonNull Collection<String> paths
+    ) throws GitFailureException;
+
+    /**
+     * Holt das jüngste Verwerfen zurück. Dateien, die seit dem Verwerfen erneut verändert wurden, bleiben unberührt und werden
+     * gemeldet.
+     */
+    @NonNull
+    DiscardUndo undoDiscard(
+            @NonNull File repo
+    ) throws GitFailureException;
+
+    /** {@code true}, wenn ein Verwerfen noch zurückgeholt werden kann. */
+    boolean canUndoDiscard(
+            @NonNull File repo
     ) throws GitFailureException;
 
     /**

@@ -30,5 +30,29 @@
         <item quantity="one">%1$d line</item>
         <item quantity="other">%1$d lines</item>
     </plurals>
+    <plurals name="repo_discard_title_count">
+        <item quantity="one">Discard changes to this file?</item>
+        <item quantity="other">Discard changes to %1$d files?</item>
+    </plurals>
+    <plurals name="repo_discard_body_changed">
+        <item quantity="one">%1$d file goes back to the last commit.</item>
+        <item quantity="other">%1$d files go back to the last commit.</item>
+    </plurals>
+    <plurals name="repo_discard_body_created">
+        <item quantity="one">%1$d new file is deleted.</item>
+        <item quantity="other">%1$d new files are deleted.</item>
+    </plurals>
+    <plurals name="repo_discard_body_unsaved">
+        <item quantity="one">%2$s is too large to back up and cannot be restored afterwards.</item>
+        <item quantity="other">%1$d files are too large to back up and cannot be restored afterwards: %2$s</item>
+    </plurals>
+    <plurals name="repo_discarded">
+        <item quantity="one">%1$d file discarded</item>
+        <item quantity="other">%1$d files discarded</item>
+    </plurals>
+    <plurals name="repo_discard_undone">
+        <item quantity="one">%1$d file restored</item>
+        <item quantity="other">%1$d files restored</item>
+    </plurals>
 
 </resources>
