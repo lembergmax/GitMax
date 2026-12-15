@@ -1,7 +1,10 @@
 package de.lembergmax.gitmax.ui.repo;
 
+import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.Menu;
 import android.view.MenuItem;
@@ -209,6 +212,8 @@ public final class RepoDetailFragment extends Fragment {
         menu.findItem(R.id.action_fetch).setVisible(!selecting);
         menu.findItem(R.id.action_advanced).setVisible(!selecting);
         menu.findItem(R.id.action_copy_path).setVisible(!selecting);
+        menu.findItem(R.id.action_open_web).setVisible(!selecting && state.webUrl() != null);
+        menu.findItem(R.id.action_copy_link).setVisible(!selecting && state.webUrl() != null);
         menu.findItem(R.id.action_force_push).setVisible(!selecting);
         menu.findItem(R.id.action_delete_repo).setVisible(!selecting);
         menu.findItem(R.id.action_resolve_conflicts).setVisible(!selecting && inProgress);
@@ -251,6 +256,10 @@ public final class RepoDetailFragment extends Fragment {
             confirmForcePush();
         } else if (id == R.id.action_delete_repo) {
             confirmDelete();
+        } else if (id == R.id.action_open_web) {
+            openWebPage();
+        } else if (id == R.id.action_copy_link) {
+            copyWebLink();
         } else if (id == R.id.action_copy_path) {
             final ClipboardManager clipboard = requireContext().getSystemService(ClipboardManager.class);
             clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.repo_menu_copy_path),
@@ -260,6 +269,29 @@ public final class RepoDetailFragment extends Fragment {
             return false;
         }
         return true;
+    }
+
+    /** Öffnet die Seite des Repos beim Anbieter im Browser. */
+    private void openWebPage() {
+        final RepoDetailViewModel.UiState state = viewModel.state().getValue();
+        if (state == null || state.webUrl() == null) {
+            return;
+        }
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(state.webUrl())));
+        } catch (final ActivityNotFoundException noBrowser) {
+            Snackbar.make(binding.getRoot(), R.string.repo_web_no_browser, Snackbar.LENGTH_LONG).show();
+        }
+    }
+
+    private void copyWebLink() {
+        final RepoDetailViewModel.UiState state = viewModel.state().getValue();
+        if (state == null || state.webUrl() == null) {
+            return;
+        }
+        final ClipboardManager clipboard = requireContext().getSystemService(ClipboardManager.class);
+        clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.repo_menu_copy_link), state.webUrl()));
+        Snackbar.make(binding.getRoot(), R.string.repo_link_copied, Snackbar.LENGTH_SHORT).show();
     }
 
     private void openConflicts() {

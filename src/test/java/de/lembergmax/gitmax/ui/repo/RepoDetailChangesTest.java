@@ -177,6 +177,42 @@ public final class RepoDetailChangesTest {
         return (AlertDialog) ShadowDialog.getLatestDialog();
     }
 
+    @Test
+    public void aRepoWithAnOriginCanBeOpenedInTheBrowserAndItsLinkCopied() throws Exception {
+        try (Git git = Git.open(repo)) {
+            git.remoteAdd().setName("origin").setUri(new org.eclipse.jgit.transport.URIish("https://github.com/max/projekt.git")).call();
+        }
+
+        Screens.launch(RepoDetailFragment.class, arguments()).onFragment(fragment -> {
+            final FragmentRepoDetailBinding binding = FragmentRepoDetailBinding.bind(fragment.requireView());
+            Screens.await(() -> binding.toolbar.getMenu().findItem(R.id.action_open_web).isVisible());
+            assertTrue(binding.toolbar.getMenu().findItem(R.id.action_copy_link).isVisible());
+
+            binding.toolbar.getMenu().performIdentifierAction(R.id.action_open_web, 0);
+            final android.content.Intent started = shadowOf(app).getNextStartedActivity();
+            assertNotNull(started);
+            assertEquals(android.content.Intent.ACTION_VIEW, started.getAction());
+            assertEquals("https://github.com/max/projekt", started.getDataString());
+
+            binding.toolbar.getMenu().performIdentifierAction(R.id.action_copy_link, 0);
+            final android.content.ClipboardManager clipboard = app.getSystemService(android.content.ClipboardManager.class);
+            assertEquals("https://github.com/max/projekt", clipboard.getPrimaryClip().getItemAt(0).getText().toString());
+        });
+    }
+
+    @Test
+    public void aRepoWithoutAnOriginHasNoWebActions() throws Exception {
+        write("neu.txt", "neu\n");
+
+        Screens.launch(RepoDetailFragment.class, arguments()).onFragment(fragment -> {
+            final FragmentRepoDetailBinding binding = FragmentRepoDetailBinding.bind(fragment.requireView());
+            awaitRow(binding, "neu.txt");
+
+            assertFalse(binding.toolbar.getMenu().findItem(R.id.action_open_web).isVisible());
+            assertFalse(binding.toolbar.getMenu().findItem(R.id.action_copy_link).isVisible());
+        });
+    }
+
     private Bundle arguments() {
         final Bundle arguments = new Bundle();
         arguments.putString(RepoDetailFragment.ARG_DIRECTORY, repo.getAbsolutePath());

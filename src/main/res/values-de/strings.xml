@@ -940,4 +940,8 @@
     <string name="shortcut_discover_long">Repos entdecken</string>
     <string name="shortcut_activity_short">Aktivität</string>
     <string name="shortcut_activity_long">Aktivität anzeigen</string>
+    <string name="repo_menu_open_web">Im Browser öffnen</string>
+    <string name="repo_menu_copy_link">Link kopieren</string>
+    <string name="repo_link_copied">Link kopiert</string>
+    <string name="repo_web_no_browser">Keine App gefunden, die Webseiten öffnen kann.</string>
 </resources>

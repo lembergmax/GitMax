@@ -60,6 +60,16 @@
         android:visible="false"
         app:showAsAction="never" />
     <item
+        android:id="@+id/action_open_web"
+        android:title="@string/repo_menu_open_web"
+        android:visible="false"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_copy_link"
+        android:title="@string/repo_menu_copy_link"
+        android:visible="false"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_copy_path"
         android:title="@string/repo_menu_copy_path"
         app:showAsAction="never" />
