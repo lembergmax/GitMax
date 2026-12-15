@@ -934,4 +934,10 @@
     <string name="repo_ignore_extension">Jede Datei vom Typ %1$s</string>
     <string name="repo_ignored">In .gitignore eingetragen: %1$s</string>
     <string name="repo_ignore_failed">Die .gitignore ließ sich nicht schreiben.</string>
+    <string name="shortcut_update_all_short">Alle aktualisieren</string>
+    <string name="shortcut_update_all_long">Alle Repos aktualisieren</string>
+    <string name="shortcut_discover_short">Entdecken</string>
+    <string name="shortcut_discover_long">Repos entdecken</string>
+    <string name="shortcut_activity_short">Aktivität</string>
+    <string name="shortcut_activity_long">Aktivität anzeigen</string>
 </resources>

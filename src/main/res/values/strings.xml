@@ -934,4 +934,10 @@
     <string name="repo_ignore_extension">Every file of the type %1$s</string>
     <string name="repo_ignored">Added to .gitignore: %1$s</string>
     <string name="repo_ignore_failed">The .gitignore could not be written.</string>
+    <string name="shortcut_update_all_short">Update all</string>
+    <string name="shortcut_update_all_long">Update all repos</string>
+    <string name="shortcut_discover_short">Discover</string>
+    <string name="shortcut_discover_long">Discover repos</string>
+    <string name="shortcut_activity_short">Activity</string>
+    <string name="shortcut_activity_long">Show activity</string>
 </resources>

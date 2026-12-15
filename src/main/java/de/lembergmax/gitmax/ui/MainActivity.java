@@ -23,7 +23,9 @@ import de.lembergmax.gitmax.ServiceLocator;
 import de.lembergmax.gitmax.domain.RemoteUrl;
 import de.lembergmax.gitmax.domain.ShareTarget;
 import de.lembergmax.gitmax.ui.common.Appearance;
+import de.lembergmax.gitmax.ui.common.Tabs;
 import de.lembergmax.gitmax.ui.discover.DiscoverFragment;
+import de.lembergmax.gitmax.ui.local.LocalFragment;
 
 import java.util.Optional;
 
@@ -51,6 +53,7 @@ public final class MainActivity extends AppCompatActivity {
                 navigation.setVisibility(isTopLevel(destination.getId()) ? View.VISIBLE : View.GONE));
         if (savedInstanceState == null) {
             handleShare(getIntent());
+            handleShortcut(getIntent());
         }
     }
 
@@ -61,6 +64,41 @@ public final class MainActivity extends AppCompatActivity {
         super.onNewIntent(intent);
         setIntent(intent);
         handleShare(intent);
+        handleShortcut(intent);
+    }
+
+    /** Setzt einen Kurzbefehl des App-Symbols um: Bildschirm öffnen oder „Alle aktualisieren“ anstoßen. */
+    private void handleShortcut(
+            @Nullable final Intent intent
+    ) {
+        final String action = intent == null ? null : intent.getAction();
+        if (action == null) {
+            return;
+        }
+        final int tab;
+        switch (action) {
+            case ShortcutActions.UPDATE_ALL:
+                tab = R.id.localFragment;
+                break;
+            case ShortcutActions.OPEN_DISCOVER:
+                tab = R.id.discoverFragment;
+                break;
+            case ShortcutActions.OPEN_ACTIVITY:
+                tab = R.id.activityFragment;
+                break;
+            default:
+                return;
+        }
+        // Der Auftrag ist gelesen; eine Drehung oder ein Neustart der Activity soll ihn nicht wiederholen.
+        intent.setAction(Intent.ACTION_MAIN);
+        Tabs.open(this, tab);
+        if (tab == R.id.localFragment) {
+            final Fragment host = getSupportFragmentManager().findFragmentById(R.id.nav_host);
+            if (host != null) {
+                // Das Ergebnis bleibt im Fragment-Manager liegen, bis „Lokal“ darauf wartet (auch bei kaltem Start).
+                host.getChildFragmentManager().setFragmentResult(LocalFragment.RESULT_UPDATE_ALL, new Bundle());
+            }
+        }
     }
 
     /** Nimmt geteilten Text entgegen und öffnet „Entdecken“ mit dem Klon-Sheet, wenn er eine brauchbare Adresse enthält. */
