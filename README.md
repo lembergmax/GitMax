@@ -10,6 +10,7 @@ Link GitHub and GitLab, clone and update many repos into one folder, review chan
 [![Android 14+](https://img.shields.io/badge/Android-14%2B-3DDC84?logo=android&logoColor=white)](#install)
 [![Java 21](https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk&logoColor=white)](#build-and-test)
 [![JGit 7.8](https://img.shields.io/badge/engine-JGit%207.8-F05032?logo=git&logoColor=white)](https://www.eclipse.org/jgit/)
+[![CI](https://github.com/lembergmax/GitMax/actions/workflows/ci.yml/badge.svg)](https://github.com/lembergmax/GitMax/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 **English** · [Deutsch](README.de.md)
@@ -226,7 +227,7 @@ Java 21 · Android Gradle Plugin 8.13 · Material 3 with XML views (no Kotlin, n
 
 ## Contributing
 
-Issues and pull requests are welcome. Please keep `domain/` free of Android imports, add tests for engine and domain changes, and add every new user-facing text to both `values/strings.xml` and `values-de/strings.xml`.
+Issues and pull requests are welcome. Changes reach `main` only through a pull request, and the CI run (unit tests, lint, debug and release build) has to pass first. Please keep `domain/` free of Android imports, add tests for engine and domain changes, and add every new user-facing text to both `values/strings.xml` and `values-de/strings.xml`.
 
 ## License
 
