@@ -43,17 +43,27 @@ jobs:
       - name: Accept Android SDK licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
-      # Der Release-Build ist ohne Keystore unsigniert (siehe build.gradle.kts); er prüft vor allem, dass R8 die App noch schrumpft.
-      - name: Unit tests, lint and builds
-        run: ./gradlew --no-daemon --stacktrace testDebugUnitTest lintDebug assembleDebug assembleRelease
+      # Die Tests laufen mit JaCoCo; jacocoUnitTestVerification bricht ab, wenn die Abdeckung eines Pakets unter seine Untergrenze fällt
+      # (siehe coverageFloors in build.gradle.kts). Der Release-Build ist ohne Keystore unsigniert; er prüft vor allem, dass R8 die App
+      # noch schrumpft.
+      - name: Unit tests, coverage, lint and builds
+        run: >
+          ./gradlew --no-daemon --stacktrace
+          jacocoUnitTestReport jacocoUnitTestVerification lintDebug assembleDebug assembleRelease
+
+      - name: Coverage summary
+        if: always()
+        run: python3 .github/scripts/coverage_summary.py >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload reports
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: reports
           path: |
-            build/reports/
+            build/reports/jacoco/
+            build/reports/tests/
+            build/reports/lint-results-debug.html
             build/test-results/
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 14

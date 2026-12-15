@@ -6,6 +6,7 @@ import java.util.zip.ZipFile
 // die Quellen liegen unter src/ im Wurzelverzeichnis.
 plugins {
     alias(libs.plugins.android.application)
+    jacoco
 }
 
 // Release-Signierung wird aus local.properties (nicht eingecheckt) oder Umgebungsvariablen
@@ -56,6 +57,8 @@ android {
         // Build-Typen gleich (siehe TransportPolicy). Nur debug und minified setzen es; der Release-Build hat es aus.
         debug {
             buildConfigField("boolean", "TEST_BUILD", "true")
+            // Die Unit-Tests schreiben ihre JaCoCo-Messung nach build/outputs/unit_test_code_coverage (siehe jacocoUnitTestReport).
+            enableUnitTestCoverage = true
         }
         release {
             buildConfigField("boolean", "TEST_BUILD", "false")
@@ -157,6 +160,81 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
     }
+
+    testCoverage {
+        jacocoVersion = "0.8.16"
+    }
+}
+
+// Test-Abdeckung (JaCoCo) der JVM-Unit-Tests. Der Bericht (HTML und XML) liegt unter build/reports/jacoco/jacocoUnitTestReport.
+// Nicht gemessen wird, was kein App-Code ist: die von Android erzeugten Klassen (R, BuildConfig), die generierten View-Bindings,
+// die Debug-Galerie (nur im Debug-Build) und die Fixtures für die Gerätetests (src/testSupport).
+val coverageExcludes = listOf(
+    "**/R.class",
+    "**/R\$*.class",
+    "**/BuildConfig.class",
+    "de/lembergmax/gitmax/databinding/**",
+    "de/lembergmax/gitmax/debug/**",
+    "de/lembergmax/gitmax/testsupport/**"
+)
+val coverageClasses = fileTree(layout.buildDirectory.dir("intermediates/javac/debug/compileDebugJavaWithJavac/classes")) {
+    exclude(coverageExcludes)
+}
+val coverageData = layout.buildDirectory.file("outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTest.exec")
+
+val jacocoUnitTestReport = tasks.register<JacocoReport>("jacocoUnitTestReport") {
+    group = "verification"
+    description = "Erzeugt den JaCoCo-Bericht der JVM-Unit-Tests."
+    dependsOn("testDebugUnitTest")
+    executionData.setFrom(coverageData)
+    classDirectories.setFrom(coverageClasses)
+    sourceDirectories.setFrom(layout.projectDirectory.dir("src/main/java"))
+    reports {
+        xml.required.set(true)
+        html.required.set(true)
+    }
+}
+
+// Untergrenzen je Paket (Zeilen, Zweige). Sie sind der Stand der letzten Messung und wachsen mit den Tests mit: Die Abdeckung darf
+// nicht mehr sinken. Wer Tests ergänzt, hebt die Werte im selben Pull Request an.
+val coverageFloors = mapOf(
+    "de.lembergmax.gitmax.domain" to (0.98 to 0.93),
+    "de.lembergmax.gitmax.domain.model" to (0.98 to 0.87),
+    "de.lembergmax.gitmax.domain.syntax" to (0.99 to 0.94),
+    "de.lembergmax.gitmax.git" to (0.83 to 0.75),
+    "de.lembergmax.gitmax.git.ssh" to (0.92 to 0.79),
+    "de.lembergmax.gitmax.ops" to (0.42 to 0.28),
+    "de.lembergmax.gitmax.provider" to (0.92 to 0.83),
+    "de.lembergmax.gitmax.repository" to (0.88 to 0.69),
+    "de.lembergmax.gitmax.storage" to (0.84 to 0.82),
+    "org.eclipse.jgit.lib" to (0.90 to 0.91)
+)
+
+val jacocoUnitTestVerification = tasks.register<JacocoCoverageVerification>("jacocoUnitTestVerification") {
+    group = "verification"
+    description = "Bricht ab, wenn die Abdeckung eines Pakets unter seine Untergrenze fällt."
+    dependsOn("testDebugUnitTest")
+    executionData.setFrom(coverageData)
+    classDirectories.setFrom(coverageClasses)
+    sourceDirectories.setFrom(layout.projectDirectory.dir("src/main/java"))
+    violationRules {
+        coverageFloors.forEach { (pkg, floor) ->
+            rule {
+                element = "PACKAGE"
+                includes = listOf(pkg)
+                limit {
+                    counter = "LINE"
+                    value = "COVEREDRATIO"
+                    minimum = floor.first.toBigDecimal()
+                }
+                limit {
+                    counter = "BRANCH"
+                    value = "COVEREDRATIO"
+                    minimum = floor.second.toBigDecimal()
+                }
+            }
+        }
+    }
 }
 
 // JGit mit eigener InflaterCache: Androids InflaterInputStream.close() beendet einen übergebenen Inflater (anders als
@@ -218,7 +296,54 @@ fun ComponentIdentifier.isJgitCore(): Boolean =
 fun ComponentIdentifier.isSlf4jApi(): Boolean =
     this is ModuleComponentIdentifier && group == "org.slf4j" && module == "slf4j-api"
 
+// Mutationstests (PIT): ./gradlew pitest [-PpitestTargets=de.lembergmax.gitmax.domain.*] [-PpitestThreshold=90]
+// PIT ändert den Bytecode der Zielklassen und lässt die Unit-Tests dagegen laufen; ein Mutant, den kein Test bemerkt, überlebt
+// und zeigt eine Lücke in den Tests, die die Zeilenabdeckung nicht sieht. Der Klassenpfad ist der der Unit-Tests (App-Klassen,
+// Test-Klassen, Abhängigkeiten und das android.jar mit Standardwerten).
+val pitestRuntime: Configuration by configurations.creating
+
+val pitestDefaultTargets = listOf("domain", "git", "ops", "provider", "repository", "storage")
+    .joinToString(",") { "de.lembergmax.gitmax.$it.*" }
+
+afterEvaluate {
+    val unitTests = tasks.named<Test>("testDebugUnitTest")
+    tasks.register<JavaExec>("pitest") {
+        group = "verification"
+        description = "Prüft mit Mutationstests (PIT), ob die Unit-Tests Fehler im Code bemerken."
+        dependsOn(unitTests)
+        mainClass.set("org.pitest.mutationtest.commandline.MutationCoverageReport")
+        classpath = pitestRuntime
+        val targets = providers.gradleProperty("pitestTargets").getOrElse(pitestDefaultTargets)
+        val threshold = providers.gradleProperty("pitestThreshold").getOrElse("0")
+        val reportDir = layout.buildDirectory.dir("reports/pitest")
+        val appClasses = layout.buildDirectory.dir("intermediates/javac/debug/compileDebugJavaWithJavac/classes")
+        // Sehr langsame Tests (ein Klon mit Hunderten großer Dateien dauert über eine Minute) ließen die Messung ausufern; sie
+        // laufen weiter in jedem normalen Testlauf.
+        val slowTests = providers.gradleProperty("pitestExcludedTests").getOrElse("de.lembergmax.gitmax.git.JgitLargeFilesTest")
+        argumentProviders.add(CommandLineArgumentProvider {
+            listOf(
+                "--reportDir", reportDir.get().asFile.absolutePath,
+                "--targetClasses", targets,
+                // Mutiert wird nur der App-Code; ohne diese Angabe träfe das Muster auch die Test-Klassen im selben Paket.
+                "--mutableCodePaths", appClasses.get().asFile.absolutePath,
+                // Alle Tests laufen mit; PIT wählt je Mutant selbst die Tests, die die Zeile berühren.
+                "--targetTests", "de.lembergmax.gitmax.*",
+                "--excludedTestClasses", slowTests,
+                "--sourceDirs", file("src/main/java").absolutePath,
+                "--classPath", unitTests.get().classpath.files.joinToString(",") { it.absolutePath },
+                "--outputFormats", "XML,HTML",
+                "--timestampedReports", "false",
+                "--threads", providers.gradleProperty("pitestThreads").getOrElse("2"),
+                "--mutationThreshold", threshold,
+                "--jvmArgs", "-Xmx1g",
+                "--failWhenNoMutations", "false"
+            )
+        })
+    }
+}
+
 dependencies {
+    pitestRuntime(libs.pitest.command.line)
     jgitOriginal(libs.jgit)
     implementation(files(patchedJgit))
     // slf4j-api kommt über slf4j-android in der neueren Version; eine zweite Kopie bricht den Dex-Schritt.

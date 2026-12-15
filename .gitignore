@@ -31,3 +31,4 @@ local.properties
 !/docs/images/
 /.github/*
 !/.github/workflows/
+!/.github/scripts/
