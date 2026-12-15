@@ -91,7 +91,7 @@ Die meisten Git-Apps für Android verstecken deine Repos im privaten App-Speiche
 
 | Aktion | Was sie tut |
 |---|---|
-| **Klonen** | Ein oder mehrere Repos aus *Entdecken* in einen Zielordner (`Ordner/Repo`, bei Namenskollision `Ordner/Repo-besitzer`). Auch per Adresse oder über *Teilen* aus einer anderen App. Läuft in einem Vordergrunddienst weiter, wenn die App im Hintergrund ist. Flach klonen, Submodule und SSH sind Optionen. |
+| **Klonen** | Ein oder mehrere Repos aus *Entdecken* in einen Zielordner (`Ordner/Repo`, bei Namenskollision `Ordner/Repo-besitzer`). Auch per Adresse oder über *Teilen* aus einer anderen App. Läuft in einem Vordergrunddienst weiter, wenn die App im Hintergrund ist. Flach klonen, Submodule und SSH sind Optionen. Ein unterbrochener Klon bleibt liegen und lässt sich fortsetzen, auch nach dem Schließen der App. |
 | **Update** | `fetch --prune`, dann Fast-Forward, Merge oder Rebase (je Repo einstellbar). Stehen lokale Änderungen im Weg: *Zwischenspeichern und aktualisieren* oder Abbruch. *Alle aktualisieren* mit einem Tipp. Konflikte laufen nie still durch und halten einen Sammel-Update nie an. |
 | **Commit** | Dateien einzeln vormerken oder alles mitnehmen, Commit-Identität pro Repo oder Konto, Amend. *Committen und pushen* in einem Schritt. |
 | **Push** | Aktueller Branch zum Upstream. Ist der Remote inzwischen weiter, heißt es „Erst aktualisieren“, nie ein stiller Force-Push. *Push erzwingen* (Repo-Menü, nach Eintippen des Repo-Namens) gibt es für geänderten oder neu aufgesetzten Verlauf; er überschreibt nur, wenn der Remote noch dem zuletzt abgerufenen Stand entspricht. |
@@ -146,7 +146,8 @@ flowchart TD
 
 - **Engine:** [JGit](https://www.eclipse.org/jgit/) 7.8 mit Apache MINA SSHD; es wird kein `git`-Programm mitgeliefert oder gebraucht. Alles läuft hinter einer kleinen `GitEngine`-Schnittstelle und ist gegen lokale Bare-Repos, eine Fake-Anbieter-API und einen echten Apache-MINA-SSH-Testserver getestet; HTTP-Übertragungen wurden zusätzlich Ende-zu-Ende gegen `git http-backend` geprüft.
 - **Vorgänge:** ein Klon zugleich, zwei andere Vorgänge parallel, höchstens einer je Repo-Ordner. Sie laufen in einem `dataSync`-Vordergrunddienst mit Fortschritts-Benachrichtigung und Abbrechen-Aktion, mit einem Wakelock nur, solange gearbeitet wird.
-- **Eigenheiten des Telefonspeichers** nimmt GitMax dir ab: keine Symlinks, keine Hardlinks, keine Dateinamen mit `: ? * " < > | \`. Klone werden mit `core.symlinks=false` und `core.fileMode=false` ausgecheckt, halbe Klone werden aufgeräumt (auch nach einem Absturz), und ein Repo mit verbotenen Dateinamen wird gemeldet, statt Unordnung zu hinterlassen.
+- **Eigenheiten des Telefonspeichers** nimmt GitMax dir ab: keine Symlinks, keine Hardlinks, keine Dateinamen mit `: ? * " < > | \`. Klone werden mit `core.symlinks=false` und `core.fileMode=false` ausgecheckt, ein halber Klon wird aufgeräumt (auch nach einem Absturz), außer er lässt sich fortsetzen (nächster Punkt), und ein Repo mit verbotenen Dateinamen wird gemeldet, statt Unordnung zu hinterlassen.
+- **Große Repos** werden in Teilschritten geklont. GitMax holt zuerst den Verlauf und die Dateiliste, dann die Dateiinhalte in Paketen von etwa 200 MiB. Jedes fertige Paket bleibt liegen, und nach einem Verbindungsabbruch wird nur das gerade laufende Paket wiederholt. Ohne Netz wartet der Klon bis zu 30 Minuten und läuft danach von selbst weiter. Hält er trotzdem an (App geschlossen, lange Funkpause), bleibt der Ordner in *Lokal* als „Klon unvollständig“ stehen, *Aktivität* bietet *Fortsetzen* an, und alles schon Geladene wird weiterverwendet. Der Fortschritt zeigt, wie viele Daten angekommen sind. Einzelne Objekte über 2 GiB gehen ebenfalls: Das reguläre JGit lehnt sie ab, deshalb ändert der Build diese Prüfung. Ein Server, der diese schrittweisen Anfragen verweigert, bekommt einen normalen Klon in einem Zug; der lässt sich nicht fortsetzen.
 - **Zustand ist ausdrücklich:** ViewModels halten ihren Zustand nur auf dem Hauptthread; Hintergrundarbeit meldet mit vollständigen Momentaufnahmen zurück, nie mit Änderungen.
 
 ## Sicherheit und Datenschutz
@@ -161,11 +162,11 @@ flowchart TD
 
 ## Grenzen
 
-- **Git LFS** wird nicht unterstützt. LFS-Dateien bleiben kleine Zeiger-Dateien, die Oberfläche weist darauf hin.
+- **Git LFS** wird nicht unterstützt. LFS-Dateien bleiben kleine Zeiger-Dateien, die Oberfläche weist darauf hin. Der LFS-Download von JGit zeigt keinen Fortschritt, lässt sich nicht abbrechen oder fortsetzen und nutzt die Zugangsdaten der App nicht; große Dateien lägen doppelt im Speicher (der Telefonspeicher kennt keine Hardlinks), und es geht von Haus aus nur über HTTPS.
 - Keine Git-Hooks (JGit führt keine aus), keine GPG-Signierung, kein Partial Clone, kein interaktives Rebase.
 - Der Telefonspeicher verbietet Symlinks, Hardlinks und einige Zeichen in Dateinamen; ein Repo mit solchen Dateien lässt sich nicht klonen.
 - Dateien über 2 MiB öffnet der Viewer nur auf Nachfrage und langsam; der Editor bearbeitet bis etwa 1 MiB.
-- Lange Klone sind durch Telefon und Netz begrenzt; „flach“ (nur der letzte Stand) spart Zeit und Platz.
+- Lange Klone sind durch Telefon und Netz begrenzt; „flach“ (nur der letzte Stand) spart Zeit und Platz. Eine einzelne riesige Datei kommt in einer einzigen HTTP-Antwort, und Git kann nicht mitten in einem Objekt fortsetzen: Reißt die Verbindung, während diese Datei unterwegs ist, beginnt sie von vorn. Kappt ein Proxy vor deinem Server lange Antworten, erhöhe seine Zeitlimits oder klone über SSH.
 - GitMax braucht die Freigabe **Zugriff auf alle Dateien**, um Repos in einem öffentlichen Ordner abzulegen. Einen Ausweichordner im privaten App-Speicher gibt es nicht.
 
 ## Bauen und testen

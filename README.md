@@ -94,7 +94,7 @@ Most Git apps for Android either hide your repos inside private app storage or m
 
 | Action | What it does |
 |---|---|
-| **Clone** | One or many repos from *Discover* into one target folder (`Folder/Repo`; on a name clash `Folder/Repo-owner`). Also by URL, or via *Share* from another app. Continues in a foreground service when the app is in the background. Shallow clone, submodules and SSH are options. |
+| **Clone** | One or many repos from *Discover* into one target folder (`Folder/Repo`; on a name clash `Folder/Repo-owner`). Also by URL, or via *Share* from another app. Continues in a foreground service when the app is in the background. Shallow clone, submodules and SSH are options. An interrupted clone is kept and can be resumed, even after the app was closed. |
 | **Update** | `fetch --prune`, then fast-forward, merge or rebase (set per repo). If local changes are in the way: *stash and update* or stop. *Update all* in one tap. Conflicts never pass silently and never stop a batch. |
 | **Commit** | Stage files one by one or take everything along, commit identity per repo or account, amend. *Commit and push* in one step. |
 | **Push** | Current branch to its upstream. If the remote moved on you are told to update first, never a silent force push. *Force push* (repo menu, after typing the repo name) exists for amended or rebased history and only overwrites if the remote still matches what you last fetched. |
@@ -149,7 +149,8 @@ flowchart TD
 
 - **Engine:** [JGit](https://www.eclipse.org/jgit/) 7.8 with Apache MINA SSHD; no `git` binary is bundled or needed. Everything runs behind a small `GitEngine` interface and is tested against local bare repos, a fake provider API and a real Apache MINA SSH test server; HTTP transfers were also verified end to end against `git http-backend`.
 - **Operations:** one clone at a time, two other operations in parallel, one per repo folder. They run in a `dataSync` foreground service with a progress notification and a *Cancel* action, with a wake lock only while work is running.
-- **Phone storage quirks** are handled for you: no symlinks, no hard links, no file names with `: ? * " < > | \`. Clones are checked out with `core.symlinks=false` and `core.fileMode=false`, half-finished clones are cleaned up (also after a crash), and a repo with forbidden file names is reported instead of leaving a mess.
+- **Phone storage quirks** are handled for you: no symlinks, no hard links, no file names with `: ? * " < > | \`. Clones are checked out with `core.symlinks=false` and `core.fileMode=false`, a half-finished clone is cleaned up (also after a crash) unless it can be resumed (next point), and a repo with forbidden file names is reported instead of leaving a mess.
+- **Large repositories** are cloned in steps. GitMax first fetches the history and the file list, then the file contents in batches of roughly 200 MiB. Every finished batch stays on disk, and after a dropped connection only the batch in flight is repeated. Without network the clone waits for up to 30 minutes and carries on by itself. If it still stops (app closed, long outage), the folder stays as *Clone incomplete* in *Local*, *Activity* offers *Resume*, and everything already downloaded is reused. The progress shows how much data has arrived. Single objects over 2 GiB work too: stock JGit refuses them, so the build patches that check. A server that refuses these step-wise requests gets a normal one-step clone instead, and that one cannot be resumed.
 - **State is explicit:** ViewModels hold their state on the main thread only; background work reports back with complete snapshots, never deltas.
 
 ## Security and privacy
@@ -164,11 +165,11 @@ flowchart TD
 
 ## Limitations
 
-- **Git LFS** is not supported. LFS files stay small pointer files, and the interface says so.
+- **Git LFS** is not supported. LFS files stay small pointer files, and the interface says so. JGit's built-in LFS download shows no progress, cannot be cancelled or resumed and does not use the app's credentials, it would store large files twice (phone storage has no hard links), and it works out of the box over HTTPS only.
 - No Git hooks (JGit runs none), no GPG signing, no partial clone, no interactive rebase.
 - Phone storage forbids symlinks, hard links and some characters in file names; a repo containing such files cannot be cloned.
 - Files over 2 MiB open in the viewer only on request and slowly; the editor handles up to about 1 MiB.
-- Cloning is limited by phone and network; *shallow* (latest state only) saves time and space.
+- Cloning is limited by phone and network; *shallow* (latest state only) saves time and space. A single huge file arrives in one HTTP response and Git cannot resume inside one object, so if the connection breaks while that file is in flight, it starts over. If a proxy in front of your server cuts long responses, raise its timeouts or clone over SSH.
 - GitMax needs the **All files access** permission to keep repos in a public folder. There is no fallback to private app storage.
 
 ## Build and test
