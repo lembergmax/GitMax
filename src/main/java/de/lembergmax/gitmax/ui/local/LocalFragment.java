@@ -45,7 +45,11 @@ public final class LocalFragment extends Fragment {
     private LocalViewModel viewModel;
     private LocalRepoAdapter adapter;
     private NotificationGate notificationGate;
+    /** Ergebnis-Schlüssel: Der Kurzbefehl „Alle aktualisieren“ des App-Symbols bittet darum, alle Repos zu aktualisieren. */
+    public static final String RESULT_UPDATE_ALL = "update_all_requested";
+
     private OnBackPressedCallback leaveSelection;
+    private boolean updateAllPending;
     private boolean updatingChips;
 
     public LocalFragment() {
@@ -129,6 +133,10 @@ public final class LocalFragment extends Fragment {
                                 Tabs.open(requireActivity(), R.id.activityFragment))
                         .show());
 
+        getParentFragmentManager().setFragmentResultListener(RESULT_UPDATE_ALL, getViewLifecycleOwner(), (key, result) -> {
+            updateAllPending = true;
+            runPendingUpdateAll();
+        });
         getParentFragmentManager().setFragmentResultListener(RepoDetailFragment.RESULT_DELETED_KEY, getViewLifecycleOwner(),
                 (key, result) -> Snackbar.make(binding.getRoot(), R.string.repo_deleted, Snackbar.LENGTH_LONG).show());
 
@@ -332,6 +340,7 @@ public final class LocalFragment extends Fragment {
         if (phase == null || state == null) {
             return;
         }
+        runPendingUpdateAll();
         final boolean loading = phase == LocalViewModel.Phase.LOADING;
         binding.progress.setVisibility(loading ? View.VISIBLE : View.INVISIBLE);
         binding.refresh.setRefreshing(false);
@@ -376,6 +385,21 @@ public final class LocalFragment extends Fragment {
             case LIST:
             default:
                 break;
+        }
+    }
+
+    /** Führt „Alle aktualisieren“ aus, das der Kurzbefehl bestellt hat, sobald die Liste der Repos geladen ist. */
+    private void runPendingUpdateAll() {
+        if (!updateAllPending) {
+            return;
+        }
+        final LocalViewModel.Phase phase = viewModel.phase().getValue();
+        if (phase == null || phase == LocalViewModel.Phase.LOADING) {
+            return;
+        }
+        updateAllPending = false;
+        if (phase == LocalViewModel.Phase.LIST) {
+            startBatch(viewModel::updateAll);
         }
     }
 

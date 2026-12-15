@@ -51,6 +51,10 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Kurzbefehle auf dem App-Symbol: Alle aktualisieren, Entdecken, Aktivität (siehe ShortcutActions). -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
             <!-- Teilen → Klonen: nimmt nur Text entgegen; ShareTarget lässt nur streng geprüfte https-Adressen durch,
                  geklont wird erst nach Bestätigung im Klon-Sheet. -->
             <intent-filter>

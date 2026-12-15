@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kurzbefehle auf dem App-Symbol (lang drücken). Die Aktionen sind in ShortcutActions beschrieben; MainActivity setzt sie um. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="update_all"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_update"
+        android:shortcutShortLabel="@string/shortcut_update_all_short"
+        android:shortcutLongLabel="@string/shortcut_update_all_long">
+        <intent
+            android:action="de.lembergmax.gitmax.action.UPDATE_ALL"
+            android:targetClass="de.lembergmax.gitmax.ui.MainActivity"
+            android:targetPackage="de.lembergmax.gitmax" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="discover"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_discover"
+        android:shortcutShortLabel="@string/shortcut_discover_short"
+        android:shortcutLongLabel="@string/shortcut_discover_long">
+        <intent
+            android:action="de.lembergmax.gitmax.action.OPEN_DISCOVER"
+            android:targetClass="de.lembergmax.gitmax.ui.MainActivity"
+            android:targetPackage="de.lembergmax.gitmax" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="activity"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_activity"
+        android:shortcutShortLabel="@string/shortcut_activity_short"
+        android:shortcutLongLabel="@string/shortcut_activity_long">
+        <intent
+            android:action="de.lembergmax.gitmax.action.OPEN_ACTIVITY"
+            android:targetClass="de.lembergmax.gitmax.ui.MainActivity"
+            android:targetPackage="de.lembergmax.gitmax" />
+    </shortcut>
+</shortcuts>

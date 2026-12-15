@@ -927,4 +927,10 @@
     <string name="local_incomplete_discard_body">The folder “%1$s” and everything downloaded into it will be deleted. A new clone starts from the beginning.</string>
     <string name="local_incomplete_discard_failed">The folder could not be deleted completely.</string>
     <string name="op_progress_with_amount">%1$s · %2$s</string>
+    <string name="shortcut_update_all_short">Update all</string>
+    <string name="shortcut_update_all_long">Update all repos</string>
+    <string name="shortcut_discover_short">Discover</string>
+    <string name="shortcut_discover_long">Discover repos</string>
+    <string name="shortcut_activity_short">Activity</string>
+    <string name="shortcut_activity_long">Show activity</string>
 </resources>
