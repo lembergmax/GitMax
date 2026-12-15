@@ -1,0 +1,152 @@
+package de.lembergmax.gitmax.ui.settings;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Application;
+import android.widget.ListView;
+
+import androidx.appcompat.app.AlertDialog;
+import androidx.navigation.testing.TestNavHostController;
+import androidx.test.core.app.ApplicationProvider;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+
+import de.lembergmax.gitmax.BuildConfig;
+import de.lembergmax.gitmax.R;
+import de.lembergmax.gitmax.RunsOnRobolectric;
+import de.lembergmax.gitmax.ServiceLocator;
+import de.lembergmax.gitmax.databinding.FragmentSettingsBinding;
+import de.lembergmax.gitmax.storage.AppSettings;
+import de.lembergmax.gitmax.ui.FreshViewModels;
+import de.lembergmax.gitmax.ui.Screens;
+
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.experimental.categories.Category;
+import org.junit.runner.RunWith;
+import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowDialog;
+
+/** Prüft die Einstellungen: Zeilen und ihre Ziele, Design, Sprache, Systemfarben, „Nur im WLAN“ und die Zusammenfassungen. */
+@Category(RunsOnRobolectric.class)
+@RunWith(AndroidJUnit4.class)
+@Config(sdk = 35)
+public final class SettingsFragmentTest {
+
+    @Rule
+    public final FreshViewModels freshViewModels = new FreshViewModels();
+
+    private final Application app = ApplicationProvider.getApplicationContext();
+    private final AppSettings settings = ServiceLocator.from(app).settings();
+
+    @Test
+    public void everyRowLeadsToItsScreen() {
+        Screens.launch(SettingsFragment.class).onFragment(fragment -> {
+            final FragmentSettingsBinding binding = FragmentSettingsBinding.bind(fragment.requireView());
+
+            assertEquals(R.id.workspaceFragment, open(fragment, binding.rowWorkspace.getRoot()));
+            assertEquals(R.id.accountsFragment, open(fragment, binding.rowAccounts.getRoot()));
+            assertEquals(R.id.sshKeysFragment, open(fragment, binding.rowSsh.getRoot()));
+            assertEquals(R.id.aboutFragment, open(fragment, binding.rowAbout.getRoot()));
+        });
+    }
+
+    @Test
+    public void theAboutRowShowsTheVersion() {
+        Screens.launch(SettingsFragment.class).onFragment(fragment -> {
+            final FragmentSettingsBinding binding = FragmentSettingsBinding.bind(fragment.requireView());
+
+            assertEquals(fragment.getString(R.string.settings_about_summary, BuildConfig.VERSION_NAME),
+                    binding.rowAbout.summary.getText().toString());
+        });
+    }
+
+    @Test
+    public void choosingADesignSavesItAndUpdatesTheRow() {
+        Screens.launch(SettingsFragment.class).onFragment(fragment -> {
+            final FragmentSettingsBinding binding = FragmentSettingsBinding.bind(fragment.requireView());
+            assertEquals(fragment.getString(R.string.settings_theme_system), binding.rowTheme.summary.getText().toString());
+
+            binding.rowTheme.getRoot().performClick();
+            final AlertDialog dialog = (AlertDialog) ShadowDialog.getLatestDialog();
+            assertNotNull(dialog);
+            final ListView choices = dialog.getListView();
+            assertEquals(AppSettings.ThemeMode.values().length, choices.getCount());
+            choices.performItemClick(null, AppSettings.ThemeMode.DARK.ordinal(), 0L);
+
+            assertFalse(dialog.isShowing());
+            assertEquals(fragment.getString(R.string.settings_theme_dark), binding.rowTheme.summary.getText().toString());
+            Screens.await(() -> settings.themeMode() == AppSettings.ThemeMode.DARK);
+        });
+    }
+
+    @Test
+    public void theLanguageDialogOffersEveryChoiceAndClosesOnSelection() {
+        Screens.launch(SettingsFragment.class).onFragment(fragment -> {
+            final FragmentSettingsBinding binding = FragmentSettingsBinding.bind(fragment.requireView());
+
+            binding.rowLanguage.getRoot().performClick();
+            final AlertDialog dialog = (AlertDialog) ShadowDialog.getLatestDialog();
+            assertTrue(dialog.isShowing());
+            assertEquals(de.lembergmax.gitmax.ui.common.Languages.Choice.values().length, dialog.getListView().getCount());
+            dialog.getListView().performItemClick(null, de.lembergmax.gitmax.ui.common.Languages.Choice.GERMAN.ordinal(), 0L);
+
+            assertFalse(dialog.isShowing());
+        });
+    }
+
+    @Test
+    public void theWifiOnlySwitchIsSaved() {
+        Screens.launch(SettingsFragment.class).onFragment(fragment -> {
+            final FragmentSettingsBinding binding = FragmentSettingsBinding.bind(fragment.requireView());
+            assertFalse(binding.switchWifiOnly.isChecked());
+
+            binding.switchWifiOnly.setChecked(true);
+
+            Screens.await(settings::wifiOnly);
+        });
+    }
+
+    @Test
+    public void theWifiOnlySwitchShowsTheSavedState() {
+        settings.setWifiOnly(true);
+
+        Screens.launch(SettingsFragment.class).onFragment(fragment ->
+                assertTrue(FragmentSettingsBinding.bind(fragment.requireView()).switchWifiOnly.isChecked()));
+    }
+
+    @Test
+    public void theSystemColorsSwitchIsSaved() {
+        Screens.launch(SettingsFragment.class).onFragment(fragment -> {
+            final FragmentSettingsBinding binding = FragmentSettingsBinding.bind(fragment.requireView());
+            assertTrue(binding.switchSystemColors.isEnabled());
+            assertFalse(binding.switchSystemColors.isChecked());
+
+            binding.switchSystemColors.setChecked(true);
+
+            Screens.await(settings::systemColors);
+        });
+    }
+
+    @Test
+    public void theSummariesCountAccountsFoldersAndKeysAfterResume() {
+        Screens.launch(SettingsFragment.class).onFragment(fragment -> {
+            final FragmentSettingsBinding binding = FragmentSettingsBinding.bind(fragment.requireView());
+
+            Screens.await(() -> binding.rowAccounts.summary.getText().toString().equals(fragment.getString(R.string.settings_accounts_none)));
+            assertEquals(fragment.getString(R.string.settings_ssh_none), binding.rowSsh.summary.getText().toString());
+            assertEquals(fragment.getString(R.string.workspace_summary_none), binding.rowWorkspace.summary.getText().toString());
+        });
+    }
+
+    private static int open(
+            final SettingsFragment fragment,
+            final android.view.View row
+    ) {
+        final TestNavHostController navigation = Screens.navigation(fragment, R.id.settingsFragment);
+        row.performClick();
+        return navigation.getCurrentDestination().getId();
+    }
+}

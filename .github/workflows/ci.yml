@@ -1,0 +1,69 @@
+name: CI
+
+# Läuft für jeden Pull Request auf main und nach jedem Merge. Der Job „Build and test“ ist als Pflichtprüfung für main eingetragen:
+# Ohne grünen Lauf lässt sich ein Pull Request nicht mergen.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Ein neuer Push auf denselben Pull Request ersetzt den noch laufenden Lauf.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      # Ein Pull Request könnte sonst eine veränderte gradle-wrapper.jar mitbringen, die im Lauf ausgeführt wird.
+      - name: Validate the Gradle wrapper
+        uses: gradle/actions/wrapper-validation@v4
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      # Das Android-SDK ist auf dem Runner vorinstalliert; für nachgeladene Teile (Build-Tools, Plattform) braucht AGP die Lizenzen.
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      # Die Tests laufen mit JaCoCo; jacocoUnitTestVerification bricht ab, wenn die Abdeckung eines Pakets unter seine Untergrenze fällt
+      # (siehe coverageFloors in build.gradle.kts). Der Release-Build ist ohne Keystore unsigniert; er prüft vor allem, dass R8 die App
+      # noch schrumpft.
+      - name: Unit tests, coverage, lint and builds
+        run: >
+          ./gradlew --no-daemon --stacktrace
+          jacocoUnitTestReport jacocoUnitTestVerification lintDebug assembleDebug assembleRelease
+
+      - name: Coverage summary
+        if: always()
+        run: python3 .github/scripts/coverage_summary.py >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports
+          path: |
+            build/reports/jacoco/
+            build/reports/tests/
+            build/reports/lint-results-debug.html
+            build/test-results/
+          if-no-files-found: ignore
+          retention-days: 14

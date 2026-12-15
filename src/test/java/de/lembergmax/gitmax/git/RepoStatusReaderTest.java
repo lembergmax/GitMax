@@ -9,7 +9,9 @@ import de.lembergmax.gitmax.domain.model.RepoStatus;
 
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.api.MergeResult;
+import org.eclipse.jgit.lib.Constants;
 import org.eclipse.jgit.lib.PersonIdent;
+import org.eclipse.jgit.lib.RefUpdate;
 import org.eclipse.jgit.revwalk.RevCommit;
 import org.junit.Before;
 import org.junit.Rule;
@@ -216,6 +218,10 @@ public final class RepoStatusReaderTest {
     ) throws Exception {
         final File work = new File(folder.getRoot(), name);
         try (Git git = Git.cloneRepository().setURI(remote.toURI().toString()).setDirectory(work).call()) {
+            // Ein leeres Remote gibt dem Klon keinen Branch vor: Er heißt dann wie „init.defaultBranch“ der Maschine, auf einem
+            // frischen CI-Rechner also „master“. Die Tests sollen von der Git-Konfiguration des Rechners nicht abhängen.
+            final RefUpdate head = git.getRepository().updateRef(Constants.HEAD);
+            head.link("refs/heads/main");
             git.getRepository().getConfig().setString("user", null, "name", "Test");
             git.getRepository().getConfig().setString("user", null, "email", "test@example.invalid");
             git.getRepository().getConfig().save();
