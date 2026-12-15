@@ -2,6 +2,7 @@ package de.lembergmax.gitmax.ui.repo;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.graphics.drawable.Drawable;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -11,6 +12,7 @@ import androidx.annotation.ColorInt;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.core.graphics.ColorUtils;
+import androidx.core.view.ViewCompat;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
@@ -35,6 +37,7 @@ import de.lembergmax.gitmax.ui.common.PebbleView;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /** Zeigt Kopf, Abschnitte und Dateien eines Repos in einer Liste. */
 final class RepoDetailAdapter extends ListAdapter<RepoDetailAdapter.Item, RecyclerView.ViewHolder> {
@@ -82,8 +85,18 @@ final class RepoDetailAdapter extends ListAdapter<RepoDetailAdapter.Item, Recycl
         }
     }
 
-    /** Eine geänderte Datei. */
-    record FileItem(@NonNull Section section, @NonNull ChangedFile file) implements Item {
+    /**
+     * Eine geänderte Datei.
+     *
+     * @param selecting die Auswahl ist aktiv (Tippen wählt aus, statt vorzumerken)
+     * @param selected  diese Datei ist ausgewählt
+     */
+    record FileItem(
+            @NonNull Section section,
+            @NonNull ChangedFile file,
+            boolean selecting,
+            boolean selected
+    ) implements Item {
 
         @NonNull
         @Override
@@ -100,6 +113,29 @@ final class RepoDetailAdapter extends ListAdapter<RepoDetailAdapter.Item, Recycl
         public String id() {
             return "clean";
         }
+    }
+
+    /** Schlüssel einer Zeile in der Auswahl: dieselbe Datei kann vorgemerkt und zugleich weiter verändert in zwei Abschnitten stehen. */
+    @NonNull
+    static String keyOf(
+            @NonNull final Section section,
+            @NonNull final ChangedFile file
+    ) {
+        return section.name() + ":" + file.path();
+    }
+
+    /** {@code true}, wenn die Auswahl mindestens eine Datei des Abschnitts enthält. */
+    static boolean selectionIncludes(
+            @NonNull final Set<String> selection,
+            @NonNull final Section section
+    ) {
+        final String prefix = section.name() + ":";
+        for (final String key : selection) {
+            if (key.startsWith(prefix)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Reaktionen auf Bedienung. */
@@ -120,6 +156,11 @@ final class RepoDetailAdapter extends ListAdapter<RepoDetailAdapter.Item, Recycl
                 @NonNull ChangedFile file
         );
 
+        void onFileClick(
+                @NonNull Section section,
+                @NonNull ChangedFile file
+        );
+
         void onFileMenu(
                 @NonNull View anchor,
                 @NonNull Section section,
@@ -130,6 +171,12 @@ final class RepoDetailAdapter extends ListAdapter<RepoDetailAdapter.Item, Recycl
                 @NonNull Section section,
                 @NonNull List<ChangedFile> files
         );
+
+        void onSectionMenu(
+                @NonNull View anchor,
+                @NonNull Section section,
+                @NonNull List<ChangedFile> files
+        );
     }
 
     private static final int TYPE_HEADER = 0;
@@ -137,6 +184,8 @@ final class RepoDetailAdapter extends ListAdapter<RepoDetailAdapter.Item, Recycl
     private static final int TYPE_FILE = 2;
     private static final int TYPE_CLEAN = 3;
     private static final int PERCENT = 100;
+    private static final int ICON_OPAQUE = 255;
+    private static final int ICON_HIDDEN = 0;
     // Material 3: 12 % für den Untergrund und 38 % für Text und Symbol eines nicht bedienbaren Knopfs.
     private static final int DISABLED_BACKGROUND_ALPHA = 31;
     private static final int DISABLED_CONTENT_ALPHA = 97;
@@ -226,10 +275,10 @@ final class RepoDetailAdapter extends ListAdapter<RepoDetailAdapter.Item, Recycl
         if (state.tree() == null) {
             return items;
         }
-        addSection(items, Section.CONFLICTS, state.tree().conflicts());
-        addSection(items, Section.STAGED, state.tree().staged());
-        addSection(items, Section.UNSTAGED, state.tree().unstaged());
-        addSection(items, Section.UNTRACKED, state.tree().untracked());
+        addSection(items, Section.CONFLICTS, state.tree().conflicts(), state.selection());
+        addSection(items, Section.STAGED, state.tree().staged(), state.selection());
+        addSection(items, Section.UNSTAGED, state.tree().unstaged(), state.selection());
+        addSection(items, Section.UNTRACKED, state.tree().untracked(), state.selection());
         if (state.tree().isClean() && !state.unreadable()) {
             items.add(new CleanItem());
         }
@@ -239,14 +288,15 @@ final class RepoDetailAdapter extends ListAdapter<RepoDetailAdapter.Item, Recycl
     private static void addSection(
             final List<Item> items,
             final Section section,
-            final List<ChangedFile> files
+            final List<ChangedFile> files,
+            final Set<String> selection
     ) {
         if (files.isEmpty()) {
             return;
         }
         items.add(new SectionItem(section, files));
         for (final ChangedFile file : files) {
-            items.add(new FileItem(section, file));
+            items.add(new FileItem(section, file, !selection.isEmpty(), selection.contains(keyOf(section, file))));
         }
     }
 
@@ -298,18 +348,22 @@ final class RepoDetailAdapter extends ListAdapter<RepoDetailAdapter.Item, Recycl
             binding.action.setText(item.section() == Section.CONFLICTS ? R.string.conflicts_open
                     : item.section() == Section.STAGED ? R.string.repo_unstage_all : R.string.repo_stage_all);
             binding.action.setOnClickListener(button -> listener.onSectionAction(item.section(), item.files()));
+            binding.more.setVisibility(item.section() == Section.CONFLICTS ? View.GONE : View.VISIBLE);
+            binding.more.setOnClickListener(button -> listener.onSectionMenu(button, item.section(), item.files()));
         }
     }
 
     private static final class FileHolder extends RecyclerView.ViewHolder {
 
         private final ItemChangeFileBinding binding;
+        private final Drawable defaultBackground;
 
         private FileHolder(
                 @NonNull final ItemChangeFileBinding binding
         ) {
             super(binding.getRoot());
             this.binding = binding;
+            this.defaultBackground = binding.getRoot().getBackground();
         }
 
         private void bind(
@@ -336,15 +390,32 @@ final class RepoDetailAdapter extends ListAdapter<RepoDetailAdapter.Item, Recycl
             } else {
                 final boolean staged = item.section() == Section.STAGED;
                 binding.toggle.setVisibility(View.VISIBLE);
-                binding.toggle.setImageResource(staged ? R.drawable.ic_remove : R.drawable.ic_add_circle);
-                binding.toggle.setContentDescription(context.getString(staged ? R.string.repo_unstage : R.string.repo_stage));
-                binding.toggle.setOnClickListener(button -> listener.onToggle(item.section(), file));
-                binding.getRoot().setOnClickListener(view -> listener.onToggle(item.section(), file));
+                if (item.selecting()) {
+                    // Mit aktiver Auswahl wählt jedes Tippen aus; das Zeichen rechts zeigt nur, ob die Datei dabei ist.
+                    binding.toggle.setImageResource(R.drawable.ic_check_circle);
+                    binding.toggle.setImageAlpha(item.selected() ? ICON_OPAQUE : ICON_HIDDEN);
+                    binding.toggle.setContentDescription(null);
+                    binding.toggle.setOnClickListener(button -> listener.onFileClick(item.section(), file));
+                } else {
+                    binding.toggle.setImageResource(staged ? R.drawable.ic_remove : R.drawable.ic_add_circle);
+                    binding.toggle.setImageAlpha(ICON_OPAQUE);
+                    binding.toggle.setContentDescription(context.getString(staged ? R.string.repo_unstage : R.string.repo_stage));
+                    binding.toggle.setOnClickListener(button -> listener.onToggle(item.section(), file));
+                }
+                binding.getRoot().setOnClickListener(view -> listener.onFileClick(item.section(), file));
             }
             binding.getRoot().setOnLongClickListener(view -> {
                 listener.onFileMenu(view, item.section(), file);
                 return true;
             });
+            if (item.selected()) {
+                binding.getRoot().setBackgroundColor(
+                        MaterialColors.getColor(binding.getRoot(), com.google.android.material.R.attr.colorSecondaryContainer));
+            } else {
+                binding.getRoot().setBackground(defaultBackground);
+            }
+            ViewCompat.setStateDescription(binding.getRoot(),
+                    item.selected() ? context.getString(R.string.discover_row_selected) : null);
         }
 
         @DrawableRes

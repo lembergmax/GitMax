@@ -3,10 +3,12 @@ package de.lembergmax.gitmax.ui.repo;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.os.Bundle;
+import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
 
 import androidx.annotation.NonNull;
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.Nullable;
 import androidx.appcompat.widget.PopupMenu;
 import androidx.fragment.app.Fragment;
@@ -21,6 +23,7 @@ import com.google.android.material.transition.MaterialSharedAxis;
 import de.lembergmax.gitmax.R;
 import de.lembergmax.gitmax.databinding.FragmentRepoDetailBinding;
 import de.lembergmax.gitmax.domain.model.ChangedFile;
+import de.lembergmax.gitmax.domain.model.DiscardOutcome;
 import de.lembergmax.gitmax.domain.model.GitFailureKind;
 import de.lembergmax.gitmax.ops.OperationEntry;
 import de.lembergmax.gitmax.ui.common.Event;
@@ -34,6 +37,7 @@ import de.lembergmax.gitmax.ui.advanced.DiffFragment;
 import de.lembergmax.gitmax.ui.advanced.DiffViewModel;
 import de.lembergmax.gitmax.ui.files.FilesFragment;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -54,9 +58,17 @@ public final class RepoDetailFragment extends Fragment {
     /** Im Ergebnis von {@link #REQUEST_COMMIT_KEY}: die gerade gespeicherte Datei, die vorgemerkt und committet werden soll. */
     public static final String REQUEST_COMMIT_PATH = "path";
 
+    /** So lange bleibt „Rückgängig“ nach dem Verwerfen in der Snackbar stehen. */
+    private static final int UNDO_SNACKBAR_MS = 10_000;
+
+    /** So viele Dateinamen nennt die Rückfrage für Dateien ohne Sicherung. */
+    private static final int LISTED_UNSAVED_NAMES = 3;
+
     private FragmentRepoDetailBinding binding;
     private RepoDetailViewModel viewModel;
     private RepoDetailAdapter adapter;
+    private OnBackPressedCallback leaveSelection;
+    private boolean selecting;
 
     public RepoDetailFragment() {
         super(R.layout.fragment_repo_detail);
@@ -88,7 +100,22 @@ public final class RepoDetailFragment extends Fragment {
         viewModel.init(directory);
 
         Toolbars.setupBack(this, binding.toolbar);
+        // Mit aktiver Auswahl hebt der Pfeil links sie auf, sonst führt er zurück.
+        binding.toolbar.setNavigationOnClickListener(button -> {
+            if (selecting) {
+                viewModel.clearSelection();
+            } else {
+                NavHostFragment.findNavController(this).navigateUp();
+            }
+        });
         binding.toolbar.setOnMenuItemClickListener(this::onMenuItem);
+        leaveSelection = new OnBackPressedCallback(false) {
+            @Override
+            public void handleOnBackPressed() {
+                viewModel.clearSelection();
+            }
+        };
+        requireActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(), leaveSelection);
 
         adapter = new RepoDetailAdapter(new Actions());
         binding.list.setLayoutManager(new LinearLayoutManager(requireContext()));
@@ -118,6 +145,13 @@ public final class RepoDetailFragment extends Fragment {
 
         viewModel.state().observe(getViewLifecycleOwner(), this::render);
         viewModel.messages().observe(getViewLifecycleOwner(), this::showMessage);
+        viewModel.discardPrompts().observe(getViewLifecycleOwner(), event -> {
+            final RepoDetailViewModel.DiscardPrompt prompt = event == null ? null : event.consume();
+            if (prompt != null) {
+                showDiscardPrompt(prompt);
+            }
+        });
+        viewModel.discardOutcomes().observe(getViewLifecycleOwner(), this::showDiscardOutcome);
         viewModel.deletions().observe(getViewLifecycleOwner(), event -> {
             if (event != null && event.consume() != null) {
                 getParentFragmentManager().setFragmentResult(RESULT_DELETED_KEY, new Bundle());
@@ -136,22 +170,50 @@ public final class RepoDetailFragment extends Fragment {
     public void onDestroyView() {
         binding = null;
         adapter = null;
+        leaveSelection = null;
         super.onDestroyView();
     }
 
     private void render(
             @NonNull final RepoDetailViewModel.UiState state
     ) {
-        binding.toolbar.setTitle(state.name());
+        selecting = !state.selection().isEmpty();
+        leaveSelection.setEnabled(selecting);
+        binding.toolbar.setTitle(selecting ? getString(R.string.repo_selected_count, state.selection().size()) : state.name());
+        binding.toolbar.setNavigationIcon(selecting ? R.drawable.ic_close : R.drawable.ic_arrow_back);
+        binding.toolbar.setNavigationContentDescription(selecting ? R.string.repo_selection_clear : R.string.navigate_back);
         binding.progress.setVisibility(state.loading() ? View.VISIBLE : View.INVISIBLE);
         binding.unreadable.setVisibility(state.unreadable() ? View.VISIBLE : View.GONE);
         binding.list.setVisibility(state.unreadable() ? View.GONE : View.VISIBLE);
-        final boolean inProgress = state.tree() != null && state.tree().inProgress();
-        binding.toolbar.getMenu().findItem(R.id.action_resolve_conflicts).setVisible(inProgress);
-        binding.toolbar.getMenu().findItem(R.id.action_abort_merge).setVisible(inProgress);
+        renderMenu(state);
         if (!state.unreadable()) {
             adapter.submitList(RepoDetailAdapter.itemsFor(state));
         }
+    }
+
+    /** Zeigt die Einträge der Kopfleiste: mit Auswahl nur deren Aktionen, sonst die des Repos. */
+    private void renderMenu(
+            @NonNull final RepoDetailViewModel.UiState state
+    ) {
+        final Menu menu = binding.toolbar.getMenu();
+        final boolean inProgress = state.tree() != null && state.tree().inProgress();
+        menu.findItem(R.id.action_stage_selected).setVisible(selecting
+                && (RepoDetailAdapter.selectionIncludes(state.selection(), RepoDetailAdapter.Section.UNSTAGED)
+                || RepoDetailAdapter.selectionIncludes(state.selection(), RepoDetailAdapter.Section.UNTRACKED)));
+        menu.findItem(R.id.action_unstage_selected).setVisible(selecting
+                && RepoDetailAdapter.selectionIncludes(state.selection(), RepoDetailAdapter.Section.STAGED));
+        menu.findItem(R.id.action_discard_selected).setVisible(selecting);
+        menu.findItem(R.id.action_select_all_changes).setVisible(selecting);
+        menu.findItem(R.id.action_files).setVisible(!selecting);
+        menu.findItem(R.id.action_fetch).setVisible(!selecting);
+        menu.findItem(R.id.action_advanced).setVisible(!selecting);
+        menu.findItem(R.id.action_copy_path).setVisible(!selecting);
+        menu.findItem(R.id.action_force_push).setVisible(!selecting);
+        menu.findItem(R.id.action_delete_repo).setVisible(!selecting);
+        menu.findItem(R.id.action_resolve_conflicts).setVisible(!selecting && inProgress);
+        menu.findItem(R.id.action_abort_merge).setVisible(!selecting && inProgress);
+        menu.findItem(R.id.action_discard_all).setVisible(!selecting && !allChanges(state).isEmpty());
+        menu.findItem(R.id.action_undo_discard).setVisible(!selecting && state.canUndoDiscard());
     }
 
     private boolean onMenuItem(
@@ -172,6 +234,18 @@ public final class RepoDetailFragment extends Fragment {
             openConflicts();
         } else if (id == R.id.action_abort_merge) {
             confirmAbort();
+        } else if (id == R.id.action_stage_selected) {
+            viewModel.stageSelected();
+        } else if (id == R.id.action_unstage_selected) {
+            viewModel.unstageSelected();
+        } else if (id == R.id.action_discard_selected) {
+            viewModel.requestDiscardSelected();
+        } else if (id == R.id.action_select_all_changes) {
+            viewModel.selectAllChanges();
+        } else if (id == R.id.action_discard_all) {
+            viewModel.requestDiscard(allChanges(viewModel.state().getValue()));
+        } else if (id == R.id.action_undo_discard) {
+            viewModel.undoDiscard();
         } else if (id == R.id.action_force_push) {
             confirmForcePush();
         } else if (id == R.id.action_delete_repo) {
@@ -231,15 +305,66 @@ public final class RepoDetailFragment extends Fragment {
                 getString(R.string.repo_delete_body, name), name, R.string.repo_delete_confirm, viewModel::deleteFromDevice);
     }
 
-    private void confirmDiscard(
-            @NonNull final ChangedFile file
+    /** Alle Änderungen, die sich verwerfen lassen: vorgemerkt, verändert und neu (Konflikte nicht). */
+    private static List<ChangedFile> allChanges(
+            @Nullable final RepoDetailViewModel.UiState state
     ) {
+        final List<ChangedFile> all = new ArrayList<>();
+        if (state != null && state.tree() != null) {
+            all.addAll(state.tree().staged());
+            all.addAll(state.tree().unstaged());
+            all.addAll(state.tree().untracked());
+        }
+        return all;
+    }
+
+    private void showDiscardPrompt(
+            @NonNull final RepoDetailViewModel.DiscardPrompt prompt
+    ) {
+        final int count = prompt.paths().size();
         new MaterialAlertDialogBuilder(requireContext())
-                .setTitle(R.string.repo_discard_title)
-                .setMessage(getString(R.string.repo_discard_body_one, file.path()))
-                .setPositiveButton(R.string.repo_discard_confirm, (dialog, which) -> viewModel.discard(List.of(file.path())))
+                .setTitle(getResources().getQuantityString(R.plurals.repo_discard_title_count, count, count))
+                .setMessage(discardMessage(prompt))
+                .setPositiveButton(R.string.repo_discard_confirm, (dialog, which) -> viewModel.discard(prompt.paths()))
                 .setNegativeButton(R.string.activity_cancel, null)
                 .show();
+    }
+
+    private String discardMessage(
+            @NonNull final RepoDetailViewModel.DiscardPrompt prompt
+    ) {
+        final List<String> lines = new ArrayList<>();
+        if (prompt.changed() > 0) {
+            lines.add(getResources().getQuantityString(R.plurals.repo_discard_body_changed, prompt.changed(), prompt.changed()));
+        }
+        if (prompt.created() > 0) {
+            lines.add(getResources().getQuantityString(R.plurals.repo_discard_body_created, prompt.created(), prompt.created()));
+        }
+        if (prompt.unsaved().size() < prompt.paths().size()) {
+            lines.add(getString(R.string.repo_discard_body_undo));
+        }
+        if (!prompt.unsaved().isEmpty()) {
+            final List<String> unsaved = prompt.unsaved();
+            final String names = String.join(", ", unsaved.subList(0, Math.min(unsaved.size(), LISTED_UNSAVED_NAMES)))
+                    + (unsaved.size() > LISTED_UNSAVED_NAMES ? " …" : "");
+            lines.add(getResources().getQuantityString(R.plurals.repo_discard_body_unsaved, unsaved.size(), unsaved.size(), names));
+        }
+        return String.join("\n\n", lines);
+    }
+
+    private void showDiscardOutcome(
+            @Nullable final Event<DiscardOutcome> event
+    ) {
+        final DiscardOutcome outcome = event == null ? null : event.consume();
+        if (outcome == null) {
+            return;
+        }
+        final Snackbar bar = Snackbar.make(binding.getRoot(),
+                getResources().getQuantityString(R.plurals.repo_discarded, outcome.discarded(), outcome.discarded()), UNDO_SNACKBAR_MS);
+        if (outcome.saved() > 0) {
+            bar.setAction(R.string.repo_discard_undo, view -> viewModel.undoDiscard());
+        }
+        bar.show();
     }
 
     private void showMessage(
@@ -313,6 +438,18 @@ public final class RepoDetailFragment extends Fragment {
         }
 
         @Override
+        public void onFileClick(
+                @NonNull final RepoDetailAdapter.Section section,
+                @NonNull final ChangedFile file
+        ) {
+            if (selecting) {
+                viewModel.toggleSelection(RepoDetailAdapter.keyOf(section, file));
+            } else {
+                viewModel.toggle(file, section == RepoDetailAdapter.Section.STAGED);
+            }
+        }
+
+        @Override
         public void onToggle(
                 @NonNull final RepoDetailAdapter.Section section,
                 @NonNull final ChangedFile file
@@ -330,13 +467,31 @@ public final class RepoDetailFragment extends Fragment {
             menu.getMenu().add(0, 1, 0, R.string.repo_file_diff);
             if (section != RepoDetailAdapter.Section.CONFLICTS) {
                 menu.getMenu().add(0, 2, 1, R.string.repo_discard);
+                menu.getMenu().add(0, 3, 2, R.string.repo_file_select);
             }
             menu.setOnMenuItemClickListener(item -> {
                 if (item.getItemId() == 1) {
                     openDiff(section, file);
+                } else if (item.getItemId() == 2) {
+                    viewModel.requestDiscard(List.of(file));
                 } else {
-                    confirmDiscard(file);
+                    viewModel.toggleSelection(RepoDetailAdapter.keyOf(section, file));
                 }
+                return true;
+            });
+            menu.show();
+        }
+
+        @Override
+        public void onSectionMenu(
+                @NonNull final View anchor,
+                @NonNull final RepoDetailAdapter.Section section,
+                @NonNull final List<ChangedFile> files
+        ) {
+            final PopupMenu menu = new PopupMenu(requireContext(), anchor);
+            menu.getMenu().add(0, 1, 0, R.string.repo_discard_section);
+            menu.setOnMenuItemClickListener(item -> {
+                viewModel.requestDiscard(files);
                 return true;
             });
             menu.show();

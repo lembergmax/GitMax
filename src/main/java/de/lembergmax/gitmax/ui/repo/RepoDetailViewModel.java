@@ -18,6 +18,8 @@ import de.lembergmax.gitmax.domain.GitLfs;
 import de.lembergmax.gitmax.domain.model.ChangedFile;
 import de.lembergmax.gitmax.domain.model.CommitIdentity;
 import de.lembergmax.gitmax.domain.model.CommitRequest;
+import de.lembergmax.gitmax.domain.model.DiscardOutcome;
+import de.lembergmax.gitmax.domain.model.DiscardUndo;
 import de.lembergmax.gitmax.domain.model.GitFailureKind;
 import de.lembergmax.gitmax.domain.model.LocalRepo;
 import de.lembergmax.gitmax.domain.model.PushRequest;
@@ -39,8 +41,12 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Zustand und Aktionen eines einzelnen Repos: Status, Änderungen, Vormerken, Committen, Aktualisieren und
@@ -60,6 +66,8 @@ public final class RepoDetailViewModel extends AndroidViewModel {
      * @param active     wartender oder laufender Vorgang dieses Repos
      * @param failure    zuletzt gescheiterter Vorgang dieses Repos, solange er nicht ausgeblendet wurde
      * @param usesLfs    {@code .gitattributes} bindet Dateien an Git LFS, das GitMax nicht unterstützt
+     * @param canUndoDiscard ein Verwerfen lässt sich noch zurückholen
+     * @param selection  die ausgewählten Zeilen der Änderungsliste (Schlüssel aus {@link RepoDetailAdapter#keyOf}), leer ohne Auswahl
      */
     public record UiState(
             @NonNull String name,
@@ -70,7 +78,9 @@ public final class RepoDetailViewModel extends AndroidViewModel {
             @Nullable WorkingTree tree,
             @Nullable OperationEntry active,
             @Nullable OperationEntry failure,
-            boolean usesLfs
+            boolean usesLfs,
+            boolean canUndoDiscard,
+            @NonNull Set<String> selection
     ) {
     }
 
@@ -83,6 +93,22 @@ public final class RepoDetailViewModel extends AndroidViewModel {
     public record CommitResult(
             @Nullable String shortId,
             @Nullable String error
+    ) {
+    }
+
+    /**
+     * Was die Rückfrage vor dem Verwerfen zeigt.
+     *
+     * @param paths   die Dateien, die verworfen würden
+     * @param changed davon geänderte oder gelöschte Dateien, die auf den letzten Commit zurückgehen
+     * @param created davon neue Dateien, die gelöscht werden
+     * @param unsaved Dateien, die sich nicht sichern lassen und danach weg sind
+     */
+    public record DiscardPrompt(
+            @NonNull List<String> paths,
+            int changed,
+            int created,
+            @NonNull List<String> unsaved
     ) {
     }
 
@@ -101,6 +127,8 @@ public final class RepoDetailViewModel extends AndroidViewModel {
     private final MutableLiveData<Event<String>> messages = new MutableLiveData<>();
     private final MutableLiveData<Event<CommitResult>> commitResults = new MutableLiveData<>();
     private final MutableLiveData<Event<Boolean>> deletions = new MutableLiveData<>();
+    private final MutableLiveData<Event<DiscardPrompt>> discardPrompts = new MutableLiveData<>();
+    private final MutableLiveData<Event<DiscardOutcome>> discardOutcomes = new MutableLiveData<>();
     private final Observer<List<OperationEntry>> operationObserver = this::onOperations;
 
     private File directory;
@@ -112,6 +140,8 @@ public final class RepoDetailViewModel extends AndroidViewModel {
     private OperationEntry active;
     private OperationEntry failure;
     private boolean usesLfs;
+    private boolean canUndoDiscard;
+    private final Set<String> selection = new LinkedHashSet<>();
     private long dismissedFailureId;
     private int loadGeneration;
 
@@ -158,6 +188,18 @@ public final class RepoDetailViewModel extends AndroidViewModel {
         return deletions;
     }
 
+    /** Meldet einmal, dass die Rückfrage vor dem Verwerfen gezeigt werden soll. */
+    @NonNull
+    public LiveData<Event<DiscardPrompt>> discardPrompts() {
+        return discardPrompts;
+    }
+
+    /** Meldet einmal, was ein Verwerfen getan hat; die Oberfläche bietet dann „Rückgängig“ an. */
+    @NonNull
+    public LiveData<Event<DiscardOutcome>> discardOutcomes() {
+        return discardOutcomes;
+    }
+
     @NonNull
     public File directory() {
         return directory;
@@ -177,16 +219,19 @@ public final class RepoDetailViewModel extends AndroidViewModel {
         services.io().execute(() -> {
             RepoStatus newStatus = null;
             WorkingTree newTree = null;
+            boolean undoable = false;
             boolean failed = false;
             final boolean lfs = readUsesLfs();
             try {
                 newStatus = services.localRepos().fullStatus(repo);
                 newTree = services.engine().status(directory);
+                undoable = services.engine().canUndoDiscard(directory);
             } catch (final IOException | GitAPIException | GitFailureException | RuntimeException unreadableRepo) {
                 failed = true;
             }
             final RepoStatus loadedStatus = newStatus;
             final WorkingTree loadedTree = newTree;
+            final boolean loadUndoable = undoable;
             final boolean loadFailed = failed;
             main.post(() -> {
                 // Ein neueres Laden hat Vorrang; dieses Ergebnis ist dann schon veraltet.
@@ -196,6 +241,11 @@ public final class RepoDetailViewModel extends AndroidViewModel {
                 status = loadedStatus;
                 tree = loadedTree;
                 usesLfs = lfs;
+                canUndoDiscard = loadUndoable;
+                if (loadedTree != null) {
+                    // Was inzwischen nicht mehr geändert ist (committet, verworfen, von außen), fällt aus der Auswahl.
+                    selection.retainAll(selectableKeys(loadedTree));
+                }
                 unreadable = loadFailed;
                 loading = false;
                 publish();
@@ -234,10 +284,166 @@ public final class RepoDetailViewModel extends AndroidViewModel {
         run(() -> services.engine().unstage(directory, paths(files)));
     }
 
+    /**
+     * Bereitet das Verwerfen vor: Die Oberfläche zeigt die Rückfrage mit den Zahlen und dem Hinweis auf Dateien ohne Sicherung.
+     * Mehrfach genannte Pfade (vorgemerkt und zugleich weiter verändert) zählen einmal.
+     */
+    public void requestDiscard(
+            @NonNull final List<ChangedFile> files
+    ) {
+        final Map<String, Boolean> created = new LinkedHashMap<>();
+        for (final ChangedFile file : files) {
+            final boolean isNew = file.kind() == ChangedFile.Kind.UNTRACKED || file.kind() == ChangedFile.Kind.ADDED;
+            created.merge(file.path(), isNew, Boolean::logicalOr);
+        }
+        if (created.isEmpty()) {
+            return;
+        }
+        final List<String> paths = new ArrayList<>(created.keySet());
+        final int createdCount = (int) created.values().stream().filter(Boolean::booleanValue).count();
+        services.io().execute(() -> {
+            try {
+                final List<String> unsaved = services.engine().unsavedByDiscard(directory, paths);
+                final DiscardPrompt prompt = new DiscardPrompt(paths, paths.size() - createdCount, createdCount, unsaved);
+                main.post(() -> discardPrompts.setValue(new Event<>(prompt)));
+            } catch (final GitFailureException failed) {
+                main.post(() -> messages.setValue(new Event<>(describe(failed))));
+            }
+        });
+    }
+
+    /** Wählt die Zeile aus oder nimmt sie aus der Auswahl. */
+    public void toggleSelection(
+            @NonNull final String key
+    ) {
+        if (!selection.remove(key)) {
+            selection.add(key);
+        }
+        publish();
+    }
+
+    public void clearSelection() {
+        if (!selection.isEmpty()) {
+            selection.clear();
+            publish();
+        }
+    }
+
+    /** Wählt alle Dateien aus, die sich vormerken, zurücknehmen oder verwerfen lassen (Konflikte nicht). */
+    public void selectAllChanges() {
+        if (tree == null) {
+            return;
+        }
+        selection.addAll(selectableKeys(tree));
+        publish();
+    }
+
+    /** Merkt die ausgewählten, noch nicht vorgemerkten Dateien vor und hebt die Auswahl auf. */
+    public void stageSelected() {
+        if (tree == null) {
+            return;
+        }
+        final List<ChangedFile> files = new ArrayList<>(selectedIn(RepoDetailAdapter.Section.UNSTAGED, tree.unstaged()));
+        files.addAll(selectedIn(RepoDetailAdapter.Section.UNTRACKED, tree.untracked()));
+        clearSelection();
+        if (!files.isEmpty()) {
+            stageAll(files);
+        }
+    }
+
+    /** Nimmt die ausgewählten vorgemerkten Dateien zurück und hebt die Auswahl auf. */
+    public void unstageSelected() {
+        if (tree == null) {
+            return;
+        }
+        final List<ChangedFile> files = selectedIn(RepoDetailAdapter.Section.STAGED, tree.staged());
+        clearSelection();
+        if (!files.isEmpty()) {
+            unstageAll(files);
+        }
+    }
+
+    /** Fragt vor dem Verwerfen der ausgewählten Dateien nach; die Auswahl bleibt, bis verworfen wird. */
+    public void requestDiscardSelected() {
+        if (tree == null) {
+            return;
+        }
+        final List<ChangedFile> files = new ArrayList<>(selectedIn(RepoDetailAdapter.Section.STAGED, tree.staged()));
+        files.addAll(selectedIn(RepoDetailAdapter.Section.UNSTAGED, tree.unstaged()));
+        files.addAll(selectedIn(RepoDetailAdapter.Section.UNTRACKED, tree.untracked()));
+        requestDiscard(files);
+    }
+
+    private List<ChangedFile> selectedIn(
+            final RepoDetailAdapter.Section section,
+            final List<ChangedFile> files
+    ) {
+        final List<ChangedFile> picked = new ArrayList<>();
+        for (final ChangedFile file : files) {
+            if (selection.contains(RepoDetailAdapter.keyOf(section, file))) {
+                picked.add(file);
+            }
+        }
+        return picked;
+    }
+
+    private static Set<String> selectableKeys(
+            final WorkingTree working
+    ) {
+        final Set<String> keys = new LinkedHashSet<>();
+        for (final ChangedFile file : working.staged()) {
+            keys.add(RepoDetailAdapter.keyOf(RepoDetailAdapter.Section.STAGED, file));
+        }
+        for (final ChangedFile file : working.unstaged()) {
+            keys.add(RepoDetailAdapter.keyOf(RepoDetailAdapter.Section.UNSTAGED, file));
+        }
+        for (final ChangedFile file : working.untracked()) {
+            keys.add(RepoDetailAdapter.keyOf(RepoDetailAdapter.Section.UNTRACKED, file));
+        }
+        return keys;
+    }
+
+    /** Verwirft die Dateien (nach der Rückfrage); die Sicherung dafür legt die Engine an. */
     public void discard(
             @NonNull final List<String> paths
     ) {
-        run(() -> services.engine().discard(directory, paths));
+        clearSelection();
+        services.io().execute(() -> {
+            try {
+                final DiscardOutcome outcome = services.engine().discard(directory, paths);
+                main.post(() -> discardOutcomes.setValue(new Event<>(outcome)));
+            } catch (final GitFailureException failed) {
+                main.post(() -> messages.setValue(new Event<>(describe(failed))));
+            }
+            reloadFromBackground();
+        });
+    }
+
+    /** Holt das jüngste Verwerfen zurück und meldet, was zurückkam und was übersprungen wurde. */
+    public void undoDiscard() {
+        services.io().execute(() -> {
+            try {
+                final DiscardUndo undo = services.engine().undoDiscard(directory);
+                final String text = undoText(undo);
+                main.post(() -> messages.setValue(new Event<>(text)));
+            } catch (final GitFailureException failed) {
+                main.post(() -> messages.setValue(new Event<>(describe(failed))));
+            }
+            reloadFromBackground();
+        });
+    }
+
+    private String undoText(
+            final DiscardUndo undo
+    ) {
+        final Application app = getApplication();
+        if (undo.restored() == 0 && undo.skipped().isEmpty()) {
+            return app.getString(R.string.repo_discard_undo_empty);
+        }
+        if (undo.skipped().isEmpty()) {
+            return app.getResources().getQuantityString(R.plurals.repo_discard_undone, undo.restored(), undo.restored());
+        }
+        return app.getString(R.string.repo_discard_undone_skipped, undo.restored(), undo.skipped().size());
     }
 
     /** Aktualisiert das Repo; Konflikte bleiben im Repo stehen, damit man sie lösen kann. */
@@ -482,6 +688,6 @@ public final class RepoDetailViewModel extends AndroidViewModel {
 
     private void publish() {
         state.setValue(new UiState(directory.getName(), directory.getAbsolutePath(), loading, unreadable,
-                status, tree, active, visibleFailure(), usesLfs));
+                status, tree, active, visibleFailure(), usesLfs, canUndoDiscard, Set.copyOf(selection)));
     }
 }
