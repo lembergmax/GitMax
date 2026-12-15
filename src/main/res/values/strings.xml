@@ -927,10 +927,21 @@
     <string name="local_incomplete_discard_body">The folder “%1$s” and everything downloaded into it will be deleted. A new clone starts from the beginning.</string>
     <string name="local_incomplete_discard_failed">The folder could not be deleted completely.</string>
     <string name="op_progress_with_amount">%1$s · %2$s</string>
+    <string name="repo_ignore">Ignore …</string>
+    <string name="repo_ignore_title">Ignore</string>
+    <string name="repo_ignore_file">This file: %1$s</string>
+    <string name="repo_ignore_folder">The whole folder: %1$s</string>
+    <string name="repo_ignore_extension">Every file of the type %1$s</string>
+    <string name="repo_ignored">Added to .gitignore: %1$s</string>
+    <string name="repo_ignore_failed">The .gitignore could not be written.</string>
     <string name="shortcut_update_all_short">Update all</string>
     <string name="shortcut_update_all_long">Update all repos</string>
     <string name="shortcut_discover_short">Discover</string>
     <string name="shortcut_discover_long">Discover repos</string>
     <string name="shortcut_activity_short">Activity</string>
     <string name="shortcut_activity_long">Show activity</string>
+    <string name="repo_menu_open_web">Open in browser</string>
+    <string name="repo_menu_copy_link">Copy link</string>
+    <string name="repo_link_copied">Link copied</string>
+    <string name="repo_web_no_browser">No app found that can open web pages.</string>
 </resources>

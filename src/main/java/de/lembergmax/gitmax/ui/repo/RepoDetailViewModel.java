@@ -15,6 +15,12 @@ import de.lembergmax.gitmax.R;
 import de.lembergmax.gitmax.ServiceLocator;
 import de.lembergmax.gitmax.domain.GitFailureException;
 import de.lembergmax.gitmax.domain.GitLfs;
+import de.lembergmax.gitmax.domain.IgnoreRules;
+import de.lembergmax.gitmax.domain.RemoteUrl;
+import de.lembergmax.gitmax.domain.TransportPolicy;
+import de.lembergmax.gitmax.domain.WebLinks;
+import de.lembergmax.gitmax.domain.model.Account;
+import de.lembergmax.gitmax.domain.model.AccountEndpoint;
 import de.lembergmax.gitmax.domain.model.ChangedFile;
 import de.lembergmax.gitmax.domain.model.CommitIdentity;
 import de.lembergmax.gitmax.domain.model.CommitRequest;
@@ -67,6 +73,7 @@ public final class RepoDetailViewModel extends AndroidViewModel {
      * @param failure    zuletzt gescheiterter Vorgang dieses Repos, solange er nicht ausgeblendet wurde
      * @param usesLfs    {@code .gitattributes} bindet Dateien an Git LFS, das GitMax nicht unterstützt
      * @param canUndoDiscard ein Verwerfen lässt sich noch zurückholen
+     * @param webUrl     die Seite des Repos beim Anbieter, {@code null} ohne Remote
      * @param selection  die ausgewählten Zeilen der Änderungsliste (Schlüssel aus {@link RepoDetailAdapter#keyOf}), leer ohne Auswahl
      */
     public record UiState(
@@ -80,6 +87,7 @@ public final class RepoDetailViewModel extends AndroidViewModel {
             @Nullable OperationEntry failure,
             boolean usesLfs,
             boolean canUndoDiscard,
+            @Nullable String webUrl,
             @NonNull Set<String> selection
     ) {
     }
@@ -141,6 +149,7 @@ public final class RepoDetailViewModel extends AndroidViewModel {
     private OperationEntry failure;
     private boolean usesLfs;
     private boolean canUndoDiscard;
+    private String webUrl;
     private final Set<String> selection = new LinkedHashSet<>();
     private long dismissedFailureId;
     private int loadGeneration;
@@ -220,6 +229,7 @@ public final class RepoDetailViewModel extends AndroidViewModel {
             RepoStatus newStatus = null;
             WorkingTree newTree = null;
             boolean undoable = false;
+            final String page = readWebUrl();
             boolean failed = false;
             final boolean lfs = readUsesLfs();
             try {
@@ -242,6 +252,7 @@ public final class RepoDetailViewModel extends AndroidViewModel {
                 tree = loadedTree;
                 usesLfs = lfs;
                 canUndoDiscard = loadUndoable;
+                webUrl = page;
                 if (loadedTree != null) {
                     // Was inzwischen nicht mehr geändert ist (committet, verworfen, von außen), fällt aus der Auswahl.
                     selection.retainAll(selectableKeys(loadedTree));
@@ -414,6 +425,29 @@ public final class RepoDetailViewModel extends AndroidViewModel {
                 main.post(() -> discardOutcomes.setValue(new Event<>(outcome)));
             } catch (final GitFailureException failed) {
                 main.post(() -> messages.setValue(new Event<>(describe(failed))));
+            }
+            reloadFromBackground();
+        });
+    }
+
+    /**
+     * Trägt das Muster in die {@code .gitignore} im Wurzelordner des Repos ein (sie wird bei Bedarf angelegt) und liest danach den
+     * Stand neu: Die ignorierten Dateien verschwinden aus der Liste. Ein Muster, das schon drinsteht, ändert nichts.
+     */
+    public void ignore(
+            @NonNull final String pattern
+    ) {
+        services.io().execute(() -> {
+            final File file = new File(directory, ".gitignore");
+            try {
+                final String existing = file.isFile() ? new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8) : "";
+                final String updated = IgnoreRules.append(existing, pattern);
+                if (!updated.equals(existing)) {
+                    Files.write(file.toPath(), updated.getBytes(StandardCharsets.UTF_8));
+                }
+                main.post(() -> messages.setValue(new Event<>(getApplication().getString(R.string.repo_ignored, pattern))));
+            } catch (final IOException unwritable) {
+                main.post(() -> messages.setValue(new Event<>(getApplication().getString(R.string.repo_ignore_failed))));
             }
             reloadFromBackground();
         });
@@ -604,6 +638,16 @@ public final class RepoDetailViewModel extends AndroidViewModel {
         });
     }
 
+    /** Die Seite des Repos beim Anbieter, aus dem Remote {@code origin}; {@code null}, wenn es keinen gibt. */
+    private String readWebUrl() {
+        final Optional<RemoteUrl> origin = services.localRepos().origin(repo);
+        if (origin.isEmpty()) {
+            return null;
+        }
+        final List<AccountEndpoint> endpoints = services.accounts().all().stream().map(Account::endpoint).toList();
+        return WebLinks.repo(origin.get(), !TransportPolicy.isInsecureHost(endpoints, origin.get().host()));
+    }
+
     /** Ob {@code .gitattributes} im Wurzelordner irgendein Muster an den LFS-Filter bindet. */
     private boolean readUsesLfs() {
         final File attributes = new File(directory, ".gitattributes");
@@ -688,6 +732,6 @@ public final class RepoDetailViewModel extends AndroidViewModel {
 
     private void publish() {
         state.setValue(new UiState(directory.getName(), directory.getAbsolutePath(), loading, unreadable,
-                status, tree, active, visibleFailure(), usesLfs, canUndoDiscard, Set.copyOf(selection)));
+                status, tree, active, visibleFailure(), usesLfs, canUndoDiscard, webUrl, Set.copyOf(selection)));
     }
 }

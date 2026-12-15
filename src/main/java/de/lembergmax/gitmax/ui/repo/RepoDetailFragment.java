@@ -1,7 +1,10 @@
 package de.lembergmax.gitmax.ui.repo;
 
+import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.Menu;
 import android.view.MenuItem;
@@ -22,6 +25,7 @@ import com.google.android.material.transition.MaterialSharedAxis;
 
 import de.lembergmax.gitmax.R;
 import de.lembergmax.gitmax.databinding.FragmentRepoDetailBinding;
+import de.lembergmax.gitmax.domain.IgnoreRules;
 import de.lembergmax.gitmax.domain.model.ChangedFile;
 import de.lembergmax.gitmax.domain.model.DiscardOutcome;
 import de.lembergmax.gitmax.domain.model.GitFailureKind;
@@ -208,6 +212,8 @@ public final class RepoDetailFragment extends Fragment {
         menu.findItem(R.id.action_fetch).setVisible(!selecting);
         menu.findItem(R.id.action_advanced).setVisible(!selecting);
         menu.findItem(R.id.action_copy_path).setVisible(!selecting);
+        menu.findItem(R.id.action_open_web).setVisible(!selecting && state.webUrl() != null);
+        menu.findItem(R.id.action_copy_link).setVisible(!selecting && state.webUrl() != null);
         menu.findItem(R.id.action_force_push).setVisible(!selecting);
         menu.findItem(R.id.action_delete_repo).setVisible(!selecting);
         menu.findItem(R.id.action_resolve_conflicts).setVisible(!selecting && inProgress);
@@ -250,6 +256,10 @@ public final class RepoDetailFragment extends Fragment {
             confirmForcePush();
         } else if (id == R.id.action_delete_repo) {
             confirmDelete();
+        } else if (id == R.id.action_open_web) {
+            openWebPage();
+        } else if (id == R.id.action_copy_link) {
+            copyWebLink();
         } else if (id == R.id.action_copy_path) {
             final ClipboardManager clipboard = requireContext().getSystemService(ClipboardManager.class);
             clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.repo_menu_copy_path),
@@ -259,6 +269,29 @@ public final class RepoDetailFragment extends Fragment {
             return false;
         }
         return true;
+    }
+
+    /** Öffnet die Seite des Repos beim Anbieter im Browser. */
+    private void openWebPage() {
+        final RepoDetailViewModel.UiState state = viewModel.state().getValue();
+        if (state == null || state.webUrl() == null) {
+            return;
+        }
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(state.webUrl())));
+        } catch (final ActivityNotFoundException noBrowser) {
+            Snackbar.make(binding.getRoot(), R.string.repo_web_no_browser, Snackbar.LENGTH_LONG).show();
+        }
+    }
+
+    private void copyWebLink() {
+        final RepoDetailViewModel.UiState state = viewModel.state().getValue();
+        if (state == null || state.webUrl() == null) {
+            return;
+        }
+        final ClipboardManager clipboard = requireContext().getSystemService(ClipboardManager.class);
+        clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.repo_menu_copy_link), state.webUrl()));
+        Snackbar.make(binding.getRoot(), R.string.repo_link_copied, Snackbar.LENGTH_SHORT).show();
     }
 
     private void openConflicts() {
@@ -350,6 +383,34 @@ public final class RepoDetailFragment extends Fragment {
             lines.add(getResources().getQuantityString(R.plurals.repo_discard_body_unsaved, unsaved.size(), unsaved.size(), names));
         }
         return String.join("\n\n", lines);
+    }
+
+    /** Fragt, was ignoriert werden soll: die Datei, ihr Ordner oder alle Dateien mit ihrer Endung. */
+    private void chooseIgnore(
+            @NonNull final ChangedFile file
+    ) {
+        final List<IgnoreRules.Choice> choices = IgnoreRules.choices(file.path());
+        final String[] labels = new String[choices.size()];
+        for (int index = 0; index < labels.length; index += 1) {
+            final IgnoreRules.Choice choice = choices.get(index);
+            switch (choice.scope()) {
+                case FOLDER:
+                    labels[index] = getString(R.string.repo_ignore_folder, choice.label());
+                    break;
+                case EXTENSION:
+                    labels[index] = getString(R.string.repo_ignore_extension, choice.label());
+                    break;
+                case FILE:
+                default:
+                    labels[index] = getString(R.string.repo_ignore_file, choice.label());
+                    break;
+            }
+        }
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.repo_ignore_title)
+                .setItems(labels, (dialog, which) -> viewModel.ignore(choices.get(which).pattern()))
+                .setNegativeButton(R.string.activity_cancel, null)
+                .show();
     }
 
     private void showDiscardOutcome(
@@ -469,11 +530,16 @@ public final class RepoDetailFragment extends Fragment {
                 menu.getMenu().add(0, 2, 1, R.string.repo_discard);
                 menu.getMenu().add(0, 3, 2, R.string.repo_file_select);
             }
+            if (section == RepoDetailAdapter.Section.UNTRACKED) {
+                menu.getMenu().add(0, 4, 3, R.string.repo_ignore);
+            }
             menu.setOnMenuItemClickListener(item -> {
                 if (item.getItemId() == 1) {
                     openDiff(section, file);
                 } else if (item.getItemId() == 2) {
                     viewModel.requestDiscard(List.of(file));
+                } else if (item.getItemId() == 4) {
+                    chooseIgnore(file);
                 } else {
                     viewModel.toggleSelection(RepoDetailAdapter.keyOf(section, file));
                 }

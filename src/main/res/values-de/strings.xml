@@ -927,10 +927,21 @@
     <string name="local_incomplete_discard_body">Der Ordner „%1$s“ und alles, was dort hinein geladen wurde, werden gelöscht. Ein neuer Klon beginnt von vorn.</string>
     <string name="local_incomplete_discard_failed">Der Ordner ließ sich nicht vollständig löschen.</string>
     <string name="op_progress_with_amount">%1$s · %2$s</string>
+    <string name="repo_ignore">Ignorieren …</string>
+    <string name="repo_ignore_title">Ignorieren</string>
+    <string name="repo_ignore_file">Diese Datei: %1$s</string>
+    <string name="repo_ignore_folder">Den ganzen Ordner: %1$s</string>
+    <string name="repo_ignore_extension">Jede Datei vom Typ %1$s</string>
+    <string name="repo_ignored">In .gitignore eingetragen: %1$s</string>
+    <string name="repo_ignore_failed">Die .gitignore ließ sich nicht schreiben.</string>
     <string name="shortcut_update_all_short">Alle aktualisieren</string>
     <string name="shortcut_update_all_long">Alle Repos aktualisieren</string>
     <string name="shortcut_discover_short">Entdecken</string>
     <string name="shortcut_discover_long">Repos entdecken</string>
     <string name="shortcut_activity_short">Aktivität</string>
     <string name="shortcut_activity_long">Aktivität anzeigen</string>
+    <string name="repo_menu_open_web">Im Browser öffnen</string>
+    <string name="repo_menu_copy_link">Link kopieren</string>
+    <string name="repo_link_copied">Link kopiert</string>
+    <string name="repo_web_no_browser">Keine App gefunden, die Webseiten öffnen kann.</string>
 </resources>
