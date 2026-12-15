@@ -236,18 +236,23 @@ val jacocoUnitTestReport = tasks.register<JacocoReport>("jacocoUnitTestReport") 
 }
 
 // Untergrenzen je Paket (Zeilen, Zweige). Sie sind der Stand der letzten Messung und wachsen mit den Tests mit: Die Abdeckung darf
-// nicht mehr sinken. Wer Tests ergänzt, hebt die Werte im selben Pull Request an.
+// nicht mehr sinken. Wer Tests ergänzt, hebt die Werte im selben Pull Request an. Pakete ohne Eintrag sind noch ohne Test.
 val coverageFloors = mapOf(
     "de.lembergmax.gitmax.domain" to (0.98 to 0.93),
     "de.lembergmax.gitmax.domain.model" to (0.98 to 0.88),
     "de.lembergmax.gitmax.domain.syntax" to (0.99 to 0.94),
-    "de.lembergmax.gitmax.git" to (0.88 to 0.77),
+    "de.lembergmax.gitmax.git" to (0.89 to 0.78),
     "de.lembergmax.gitmax.git.ssh" to (0.92 to 0.79),
-    "de.lembergmax.gitmax.ops" to (0.86 to 0.73),
+    "de.lembergmax.gitmax.ops" to (0.89 to 0.76),
     "de.lembergmax.gitmax.provider" to (0.92 to 0.83),
     "de.lembergmax.gitmax.repository" to (0.94 to 0.79),
     "de.lembergmax.gitmax.storage" to (0.86 to 0.83),
+    "de.lembergmax.gitmax.ui.accounts" to (0.09 to 0.01),
+    "de.lembergmax.gitmax.ui.activity" to (0.85 to 0.73),
+    "de.lembergmax.gitmax.ui.common" to (0.42 to 0.22),
+    "de.lembergmax.gitmax.ui.settings" to (0.92 to 0.75),
     "org.eclipse.jgit.lib" to (0.90 to 0.91)
+)
 )
 
 val jacocoUnitTestVerification = tasks.register<JacocoCoverageVerification>("jacocoUnitTestVerification") {
@@ -342,6 +347,14 @@ fun ComponentIdentifier.isSlf4jApi(): Boolean =
 // Test-Klassen, Abhängigkeiten und das android.jar mit Standardwerten).
 val pitestRuntime: Configuration by configurations.creating
 
+// Die Eintragungen des Klassenpfads der Unit-Tests, die den App-Code enthalten (AGP legt ihn je nach Version als Jar oder als Ordner ab).
+fun appCodePaths(
+    classpath: Set<File>
+): String = classpath
+    .filter { it.path.contains("runtime_app_classes_jar") || it.path.contains("compileDebugJavaWithJavac") }
+    .joinToString(",") { it.absolutePath }
+    .ifEmpty { throw GradleException("The unit test classpath holds no app classes") }
+
 val pitestDefaultTargets = listOf("domain", "git", "ops", "provider", "repository", "storage")
     .joinToString(",") { "de.lembergmax.gitmax.$it.*" }
 
@@ -356,7 +369,6 @@ afterEvaluate {
         val targets = providers.gradleProperty("pitestTargets").getOrElse(pitestDefaultTargets)
         val threshold = providers.gradleProperty("pitestThreshold").getOrElse("0")
         val reportDir = layout.buildDirectory.dir("reports/pitest")
-        val appClasses = layout.buildDirectory.dir("intermediates/javac/debug/compileDebugJavaWithJavac/classes")
         // Sehr langsame Tests (ein Klon mit Hunderten großer Dateien dauert über eine Minute) ließen die Messung ausufern; sie
         // laufen weiter in jedem normalen Testlauf.
         val slowTests = providers.gradleProperty("pitestExcludedTests").getOrElse("de.lembergmax.gitmax.git.JgitLargeFilesTest")
@@ -365,7 +377,7 @@ afterEvaluate {
                 "--reportDir", reportDir.get().asFile.absolutePath,
                 "--targetClasses", targets,
                 // Mutiert wird nur der App-Code; ohne diese Angabe träfe das Muster auch die Test-Klassen im selben Paket.
-                "--mutableCodePaths", appClasses.get().asFile.absolutePath,
+                "--mutableCodePaths", appCodePaths(unitTests.get().classpath.files),
                 // Alle Tests laufen mit; PIT wählt je Mutant selbst die Tests, die die Zeile berühren.
                 "--targetTests", "de.lembergmax.gitmax.*",
                 "--excludedTestClasses", slowTests,
