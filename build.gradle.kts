@@ -253,7 +253,6 @@ val coverageFloors = mapOf(
     "de.lembergmax.gitmax.ui.settings" to (0.92 to 0.75),
     "org.eclipse.jgit.lib" to (0.90 to 0.91)
 )
-)
 
 val jacocoUnitTestVerification = tasks.register<JacocoCoverageVerification>("jacocoUnitTestVerification") {
     group = "verification"
