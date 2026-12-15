@@ -159,6 +159,8 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        // Robolectric (Oberflächen-Tests auf der JVM) braucht die Ressourcen der App.
+        unitTests.isIncludeAndroidResources = true
     }
 
     testCoverage {
@@ -377,6 +379,11 @@ dependencies {
     // parsen). Das legt eine echte Implementierung ausschließlich auf den Unit-Test-Klassenpfad –
     // die App selbst nutzt weiter die Plattform-Kopie.
     testImplementation(libs.json)
+    // Oberfläche und Android-Hülle auf der JVM: Robolectric führt Fragmente, Dienste und Ressourcen aus.
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.test.ext.junit)
+    testImplementation(libs.androidx.fragment.testing)
 
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
