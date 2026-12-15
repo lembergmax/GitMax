@@ -825,6 +825,101 @@ public final class JgitEngineTest {
     }
 
     /* ------------------------------------------------------------------------------------------ */
+    /* Randfälle: leere Eingaben, Tiefe, Speicher des Telefons, Submodule, angefangene Vorgänge     */
+    /* ------------------------------------------------------------------------------------------ */
+
+    @Test
+    public void stagingUnstagingAndDiscardingNothingChangesNothing() throws Exception {
+        final File work = engineClone("work");
+        write(work, "neu.txt", "x");
+
+        engine.stage(work, List.of());
+        engine.unstage(work, List.of());
+        engine.discard(work, List.of());
+
+        assertEquals(List.of(new ChangedFile("neu.txt", ChangedFile.Kind.UNTRACKED)), engine.status(work).untracked());
+        assertTrue(engine.status(work).staged().isEmpty());
+    }
+
+    @Test
+    public void shallowCloneKeepsOnlyTheLatestCommit() throws Exception {
+        pushFromOther("zweite.txt", "zwei", "Zweiter Commit");
+        final File target = new File(folder.getRoot(), "flach");
+
+        engine.cloneRepository(new CloneRequest(url, target, null, true, false), GitProgress.NONE);
+
+        assertTrue(new File(target, ".git/shallow").isFile());
+        try (Git git = Git.open(target)) {
+            int commits = 0;
+            for (final RevCommit ignored : git.log().call()) {
+                commits += 1;
+            }
+            assertEquals(1, commits);
+        }
+    }
+
+    @Test
+    public void cloneOnPhoneStorageSwitchesSymlinksAndFileModeOff() throws Exception {
+        final JgitEngine onPhone = new JgitEngine(GitCredentials.NONE, file -> true, CloneJournal.NONE, IdentitySource.NONE,
+                ignored -> remote.getAbsolutePath());
+        final File target = new File(folder.getRoot(), "telefon");
+
+        onPhone.cloneRepository(new CloneRequest(url, target, null, false, false), GitProgress.NONE);
+
+        try (Git git = Git.open(target)) {
+            assertFalse(git.getRepository().getConfig().getBoolean("core", "symlinks", true));
+            assertFalse(git.getRepository().getConfig().getBoolean("core", "filemode", true));
+        }
+    }
+
+    @Test
+    public void updateRefusesWhileAnotherMergeIsStillOpen() throws Exception {
+        final File work = engineClone("work");
+        commit(work, "datei.txt", "lokal\n", "Lokal ändert");
+        pushFromOther("datei.txt", "remote\n", "Remote ändert");
+        final UpdateRequest leave = new UpdateRequest(work, UpdateRequest.Strategy.MERGE, UpdateRequest.ConflictPolicy.LEAVE, false);
+        assertThrows(GitFailureException.class, () -> engine.update(leave, GitProgress.NONE));
+        assertEquals(RepositoryState.MERGING, stateOf(work));
+
+        final GitFailureException failure = assertThrows(GitFailureException.class, () -> engine.update(leave, GitProgress.NONE));
+
+        assertEquals(GitFailureKind.CONFLICT, failure.kind());
+    }
+
+    @Test
+    public void rebaseWithLocalChangesFailsAsDirtyTree() throws Exception {
+        final File work = engineClone("work");
+        commit(work, "lokal.txt", "lokal\n", "Lokal");
+        pushFromOther("remote.txt", "remote\n", "Remote");
+        write(work, "datei.txt", "ungespeichert\n");
+        final UpdateRequest rebase = new UpdateRequest(work, UpdateRequest.Strategy.REBASE, UpdateRequest.ConflictPolicy.ABORT, false);
+
+        final GitFailureException failure = assertThrows(GitFailureException.class, () -> engine.update(rebase, GitProgress.NONE));
+
+        assertEquals(GitFailureKind.DIRTY_TREE, failure.kind());
+    }
+
+    @Test
+    public void cloneWithSubmodulesChecksThemOutAndUpdateSubmodulesFindsThemUpToDate() throws Exception {
+        final File library = new File(folder.getRoot(), "bibliothek");
+        Git.init().setInitialBranch("main").setDirectory(library).call().close();
+        commit(library, "lib.txt", "lib\n", "Bibliothek");
+        final File seed = new File(folder.getRoot(), "seed");
+        try (Git git = Git.open(seed)) {
+            git.submoduleAdd().setURI(library.getAbsolutePath()).setPath("lib").call().close();
+            git.commit().setMessage("Submodul").setAuthor(IDENT).setCommitter(IDENT).call();
+            git.push().setRemote(remote.getAbsolutePath()).add("main").call();
+        }
+        final File target = new File(folder.getRoot(), "mit-submodul");
+
+        engine.cloneRepository(new CloneRequest(url, target, null, false, true), GitProgress.NONE);
+
+        assertEquals("lib\n", read(target, "lib/lib.txt"));
+        engine.updateSubmodules(target, GitProgress.NONE);
+        assertEquals("lib\n", read(target, "lib/lib.txt"));
+    }
+
+    /* ------------------------------------------------------------------------------------------ */
     /* Hilfen                                                                                     */
     /* ------------------------------------------------------------------------------------------ */
 
