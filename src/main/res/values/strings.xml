@@ -927,4 +927,11 @@
     <string name="local_incomplete_discard_body">The folder “%1$s” and everything downloaded into it will be deleted. A new clone starts from the beginning.</string>
     <string name="local_incomplete_discard_failed">The folder could not be deleted completely.</string>
     <string name="op_progress_with_amount">%1$s · %2$s</string>
+    <string name="repo_ignore">Ignore …</string>
+    <string name="repo_ignore_title">Ignore</string>
+    <string name="repo_ignore_file">This file: %1$s</string>
+    <string name="repo_ignore_folder">The whole folder: %1$s</string>
+    <string name="repo_ignore_extension">Every file of the type %1$s</string>
+    <string name="repo_ignored">Added to .gitignore: %1$s</string>
+    <string name="repo_ignore_failed">The .gitignore could not be written.</string>
 </resources>

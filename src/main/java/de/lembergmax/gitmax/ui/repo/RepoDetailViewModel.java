@@ -15,6 +15,7 @@ import de.lembergmax.gitmax.R;
 import de.lembergmax.gitmax.ServiceLocator;
 import de.lembergmax.gitmax.domain.GitFailureException;
 import de.lembergmax.gitmax.domain.GitLfs;
+import de.lembergmax.gitmax.domain.IgnoreRules;
 import de.lembergmax.gitmax.domain.model.ChangedFile;
 import de.lembergmax.gitmax.domain.model.CommitIdentity;
 import de.lembergmax.gitmax.domain.model.CommitRequest;
@@ -414,6 +415,29 @@ public final class RepoDetailViewModel extends AndroidViewModel {
                 main.post(() -> discardOutcomes.setValue(new Event<>(outcome)));
             } catch (final GitFailureException failed) {
                 main.post(() -> messages.setValue(new Event<>(describe(failed))));
+            }
+            reloadFromBackground();
+        });
+    }
+
+    /**
+     * Trägt das Muster in die {@code .gitignore} im Wurzelordner des Repos ein (sie wird bei Bedarf angelegt) und liest danach den
+     * Stand neu: Die ignorierten Dateien verschwinden aus der Liste. Ein Muster, das schon drinsteht, ändert nichts.
+     */
+    public void ignore(
+            @NonNull final String pattern
+    ) {
+        services.io().execute(() -> {
+            final File file = new File(directory, ".gitignore");
+            try {
+                final String existing = file.isFile() ? new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8) : "";
+                final String updated = IgnoreRules.append(existing, pattern);
+                if (!updated.equals(existing)) {
+                    Files.write(file.toPath(), updated.getBytes(StandardCharsets.UTF_8));
+                }
+                main.post(() -> messages.setValue(new Event<>(getApplication().getString(R.string.repo_ignored, pattern))));
+            } catch (final IOException unwritable) {
+                main.post(() -> messages.setValue(new Event<>(getApplication().getString(R.string.repo_ignore_failed))));
             }
             reloadFromBackground();
         });

@@ -22,6 +22,7 @@ import com.google.android.material.transition.MaterialSharedAxis;
 
 import de.lembergmax.gitmax.R;
 import de.lembergmax.gitmax.databinding.FragmentRepoDetailBinding;
+import de.lembergmax.gitmax.domain.IgnoreRules;
 import de.lembergmax.gitmax.domain.model.ChangedFile;
 import de.lembergmax.gitmax.domain.model.DiscardOutcome;
 import de.lembergmax.gitmax.domain.model.GitFailureKind;
@@ -352,6 +353,34 @@ public final class RepoDetailFragment extends Fragment {
         return String.join("\n\n", lines);
     }
 
+    /** Fragt, was ignoriert werden soll: die Datei, ihr Ordner oder alle Dateien mit ihrer Endung. */
+    private void chooseIgnore(
+            @NonNull final ChangedFile file
+    ) {
+        final List<IgnoreRules.Choice> choices = IgnoreRules.choices(file.path());
+        final String[] labels = new String[choices.size()];
+        for (int index = 0; index < labels.length; index += 1) {
+            final IgnoreRules.Choice choice = choices.get(index);
+            switch (choice.scope()) {
+                case FOLDER:
+                    labels[index] = getString(R.string.repo_ignore_folder, choice.label());
+                    break;
+                case EXTENSION:
+                    labels[index] = getString(R.string.repo_ignore_extension, choice.label());
+                    break;
+                case FILE:
+                default:
+                    labels[index] = getString(R.string.repo_ignore_file, choice.label());
+                    break;
+            }
+        }
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.repo_ignore_title)
+                .setItems(labels, (dialog, which) -> viewModel.ignore(choices.get(which).pattern()))
+                .setNegativeButton(R.string.activity_cancel, null)
+                .show();
+    }
+
     private void showDiscardOutcome(
             @Nullable final Event<DiscardOutcome> event
     ) {
@@ -469,11 +498,16 @@ public final class RepoDetailFragment extends Fragment {
                 menu.getMenu().add(0, 2, 1, R.string.repo_discard);
                 menu.getMenu().add(0, 3, 2, R.string.repo_file_select);
             }
+            if (section == RepoDetailAdapter.Section.UNTRACKED) {
+                menu.getMenu().add(0, 4, 3, R.string.repo_ignore);
+            }
             menu.setOnMenuItemClickListener(item -> {
                 if (item.getItemId() == 1) {
                     openDiff(section, file);
                 } else if (item.getItemId() == 2) {
                     viewModel.requestDiscard(List.of(file));
+                } else if (item.getItemId() == 4) {
+                    chooseIgnore(file);
                 } else {
                     viewModel.toggleSelection(RepoDetailAdapter.keyOf(section, file));
                 }
