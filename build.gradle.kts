@@ -1,4 +1,5 @@
 import java.util.Properties
+import java.util.zip.ZipFile
 
 // Single-Modul-Projekt (wie RechenMax): Das Application-Plugin wird auf das Wurzelprojekt angewendet,
 // es gibt kein ":app"-Unterprojekt, Gradle-Aufgaben sind unpräfixiert (./gradlew assembleDebug) und
@@ -162,14 +163,48 @@ android {
 // die JDK-Version). JGit gibt ihn danach in den Cache zurück, dort scheitert reset() mit „Inflater has been closed“
 // (siehe src/main/java/org/eclipse/jgit/lib/InflaterCache.java). Die Original-Klasse wird deshalb aus dem JGit-Jar entfernt.
 val jgitOriginal: Configuration by configurations.creating
+val jgitCoreJar = jgitOriginal.incoming.artifactView { componentFilter { it.isJgitCore() } }.files
+
+// JGit lehnt beim Empfang jedes Objekt über Integer.MAX_VALUE - 8 Bytes ab (PackParser.checkIfTooLarge), auch Dateiinhalte,
+// die es nur durchreicht und nie als Array im Speicher hält: Ein Repo mit einer 4-GiB-Datei ließ sich nie klonen
+// („Object too large … Max object size limit is 2147483639 bytes“). Die Grenze steht als einzige long-Konstante 2147483639 im
+// Konstantenpool der Klasse; sie wird auf Long.MAX_VALUE gesetzt. Größere Bäume, Commits oder Deltas scheitern dann erst beim
+// Anlegen ihres Arrays, was in der Praxis nicht vorkommt. Findet sich die Konstante nicht genau einmal (andere JGit-Version),
+// bricht der Build ab, statt eine ungeprüfte Klasse auszuliefern.
+val packParserClass = "org/eclipse/jgit/transport/PackParser.class"
+val patchedPackParser = tasks.register("patchedPackParser") {
+    val output = layout.buildDirectory.dir("patched/pack-parser")
+    inputs.files(jgitCoreJar)
+    outputs.dir(output)
+    doLast {
+        val bytes = ZipFile(jgitCoreJar.singleFile).use { zip ->
+            zip.getInputStream(zip.getEntry(packParserClass)).readBytes()
+        }
+        val limit = byteArrayOf(5, 0, 0, 0, 0, 0x7F, -1, -1, -9)
+        val unlimited = byteArrayOf(5, 0x7F, -1, -1, -1, -1, -1, -1, -1)
+        val positions = (0..bytes.size - limit.size).filter { start ->
+            limit.indices.all { offset -> bytes[start + offset] == limit[offset] }
+        }
+        check(positions.size == 1) {
+            "PackParser: expected the object size limit 2147483639 exactly once, found ${positions.size} times"
+        }
+        unlimited.copyInto(bytes, positions.single())
+        val target = output.get().file(packParserClass).asFile
+        target.parentFile.mkdirs()
+        target.writeBytes(bytes)
+    }
+}
+
 val patchedJgit = tasks.register<Jar>("patchedJgit") {
     archiveFileName.set("jgit-patched.jar")
     destinationDirectory.set(layout.buildDirectory.dir("patched"))
-    from({ jgitOriginal.incoming.artifactView { componentFilter { it.isJgitCore() } }.files.map { zipTree(it) } }) {
+    from({ jgitCoreJar.map { zipTree(it) } }) {
         exclude("org/eclipse/jgit/lib/InflaterCache.class")
+        exclude(packParserClass)
         // Die Signatur gilt nur für das unveränderte Jar.
         exclude("META-INF/*.SF", "META-INF/*.RSA", "META-INF/*.DSA")
     }
+    from(patchedPackParser)
 }
 configurations.configureEach {
     if (name != jgitOriginal.name) {

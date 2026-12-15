@@ -50,6 +50,16 @@ public interface GitProgress {
             float fraction
     );
 
+    /**
+     * Wie viele Bytes der Vorgang bisher geladen hat, auch während einer einzelnen großen Datei, bei der sich der Anteil nicht
+     * bewegt. Nur der Klon in Teilschritten meldet das; Standard: nichts tun.
+     */
+    default void onBytes(
+            final long received
+    ) {
+        // Wer keine Datenmenge anzeigt, braucht sie nicht.
+    }
+
     /** {@code true}, wenn der Nutzer abbrechen will; die Engine bricht dann so bald wie möglich ab. */
     boolean isCancelled();
 }

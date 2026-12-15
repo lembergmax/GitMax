@@ -50,6 +50,13 @@ final class ProgressAdapter implements ProgressMonitor {
         progress.onProgress(phase, total > 0 ? Math.min(1f, (float) done / total) : GitProgress.UNKNOWN);
     }
 
+    /** Meldet die bisher geladene Datenmenge (darf von einem anderen Thread kommen). */
+    void showBytes(
+            final long received
+    ) {
+        progress.onBytes(received);
+    }
+
     /** Meldet, dass der Vorgang auf das Netz wartet; der Stand des Abschnitts bleibt erhalten. */
     void showWaiting() {
         progress.onProgress(GitProgress.Phase.WAITING, GitProgress.UNKNOWN);
