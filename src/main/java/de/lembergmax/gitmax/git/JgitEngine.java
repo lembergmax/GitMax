@@ -11,6 +11,8 @@ import de.lembergmax.gitmax.domain.RemoteUrl;
 import de.lembergmax.gitmax.domain.model.ChangedFile;
 import de.lembergmax.gitmax.domain.model.CloneRequest;
 import de.lembergmax.gitmax.domain.model.CommitRequest;
+import de.lembergmax.gitmax.domain.model.DiscardOutcome;
+import de.lembergmax.gitmax.domain.model.DiscardUndo;
 import de.lembergmax.gitmax.domain.model.GitFailureKind;
 import de.lembergmax.gitmax.domain.model.PushRequest;
 import de.lembergmax.gitmax.domain.model.UpdateOutcome;
@@ -55,6 +57,7 @@ import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -772,51 +775,127 @@ public final class JgitEngine implements GitEngine {
         }
     }
 
+    @NonNull
     @Override
-    public void discard(
+    public DiscardOutcome discard(
             @NonNull final File repo,
             @NonNull final Collection<String> paths
     ) throws GitFailureException {
         if (paths.isEmpty()) {
-            return;
+            return DiscardOutcome.NOTHING;
         }
         try (Git git = open(repo)) {
-            final Status status = git.status().call();
-            final List<String> restore = new ArrayList<>();
-            final List<String> delete = new ArrayList<>();
-            for (final String path : paths) {
-                if (isNestedRepo(repo, path)) {
-                    // Ein eigenes Repo im Ordner (nicht verfolgt) hätte das Löschen samt .git und ungepushten Commits entfernt;
-                    // git clean verweigert das ebenso. Es bleibt stehen.
-                    continue;
-                }
-                if (status.getUntracked().contains(path)) {
-                    delete.add(path);
-                } else if (status.getAdded().contains(path)) {
-                    delete.add(path);
-                    restore.add(path);
-                } else {
-                    restore.add(path);
-                }
+            final DiscardWork work = planDiscard(repo, git.status().call(), paths);
+            // Erst sichern, dann löschen: Scheitert das Sichern, ist noch nichts verloren.
+            DiscardBackup.save(git.getRepository(), work.plan());
+            if (!work.restore().isEmpty()) {
+                unstage(repo, work.restore());
             }
-            if (!restore.isEmpty()) {
-                unstage(repo, restore);
-            }
-            for (final String path : delete) {
+            for (final String path : work.delete()) {
                 FileUtils.delete(new File(repo, path), FileUtils.RECURSIVE | FileUtils.SKIP_MISSING);
             }
-            final List<String> tracked = new ArrayList<>(restore);
-            tracked.removeAll(delete);
+            final List<String> tracked = new ArrayList<>(work.restore());
+            tracked.removeAll(work.delete());
             if (!tracked.isEmpty()) {
                 final var checkout = git.checkout();
                 tracked.forEach(checkout::addPath);
                 checkout.call();
             }
+            return new DiscardOutcome(work.paths(), work.plan().saved().size(), work.plan().unsaved());
         } catch (final GitFailureException failure) {
             throw failure;
         } catch (final Exception failure) {
             throw GitErrorMapper.map(failure, false);
         }
+    }
+
+    @NonNull
+    @Override
+    public List<String> unsavedByDiscard(
+            @NonNull final File repo,
+            @NonNull final Collection<String> paths
+    ) throws GitFailureException {
+        if (paths.isEmpty()) {
+            return List.of();
+        }
+        try (Git git = open(repo)) {
+            return planDiscard(repo, git.status().call(), paths).plan().unsaved();
+        } catch (final GitFailureException failure) {
+            throw failure;
+        } catch (final Exception failure) {
+            throw GitErrorMapper.map(failure, false);
+        }
+    }
+
+    @NonNull
+    @Override
+    public DiscardUndo undoDiscard(
+            @NonNull final File repo
+    ) throws GitFailureException {
+        try (Git git = open(repo)) {
+            return DiscardBackup.restoreLatest(git);
+        } catch (final GitFailureException failure) {
+            throw failure;
+        } catch (final Exception failure) {
+            throw GitErrorMapper.map(failure, false);
+        }
+    }
+
+    @Override
+    public boolean canUndoDiscard(
+            @NonNull final File repo
+    ) throws GitFailureException {
+        try (Git git = open(repo)) {
+            return DiscardBackup.exists(git.getRepository());
+        } catch (final GitFailureException failure) {
+            throw failure;
+        } catch (final Exception failure) {
+            throw GitErrorMapper.map(failure, false);
+        }
+    }
+
+    /**
+     * Was beim Verwerfen geschieht.
+     *
+     * @param paths   Zahl der betroffenen Dateien
+     * @param restore Pfade, die auf den letzten Commit zurückgesetzt werden
+     * @param delete  Pfade, die gelöscht werden (neue Dateien)
+     * @param plan    was davon eine Sicherung bekommt
+     */
+    private record DiscardWork(
+            int paths,
+            List<String> restore,
+            List<String> delete,
+            DiscardBackup.Plan plan
+    ) {
+    }
+
+    private static DiscardWork planDiscard(
+            final File repo,
+            final Status status,
+            final Collection<String> paths
+    ) {
+        final List<String> restore = new ArrayList<>();
+        final List<String> delete = new ArrayList<>();
+        final Set<String> acted = new LinkedHashSet<>();
+        for (final String path : new LinkedHashSet<>(paths)) {
+            if (isNestedRepo(repo, path)) {
+                // Ein eigenes Repo im Ordner (nicht verfolgt) hätte das Löschen samt .git und ungepushten Commits entfernt;
+                // git clean verweigert das ebenso. Es bleibt stehen.
+                continue;
+            }
+            acted.add(path);
+            if (status.getUntracked().contains(path)) {
+                delete.add(path);
+            } else if (status.getAdded().contains(path)) {
+                delete.add(path);
+                restore.add(path);
+            } else {
+                restore.add(path);
+            }
+        }
+        final DiscardBackup.Plan plan = DiscardBackup.plan(repo, DiscardBackup.candidates(repo, status, acted));
+        return new DiscardWork(acted.size(), restore, delete, plan);
     }
 
     @NonNull

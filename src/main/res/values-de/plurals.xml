@@ -30,5 +30,29 @@
         <item quantity="one">%1$d Zeile</item>
         <item quantity="other">%1$d Zeilen</item>
     </plurals>
+    <plurals name="repo_discard_title_count">
+        <item quantity="one">Änderungen an dieser Datei verwerfen?</item>
+        <item quantity="other">Änderungen an %1$d Dateien verwerfen?</item>
+    </plurals>
+    <plurals name="repo_discard_body_changed">
+        <item quantity="one">%1$d Datei geht auf den letzten Commit zurück.</item>
+        <item quantity="other">%1$d Dateien gehen auf den letzten Commit zurück.</item>
+    </plurals>
+    <plurals name="repo_discard_body_created">
+        <item quantity="one">%1$d neue Datei wird gelöscht.</item>
+        <item quantity="other">%1$d neue Dateien werden gelöscht.</item>
+    </plurals>
+    <plurals name="repo_discard_body_unsaved">
+        <item quantity="one">%2$s ist für eine Sicherung zu groß und lässt sich danach nicht zurückholen.</item>
+        <item quantity="other">%1$d Dateien sind für eine Sicherung zu groß und lassen sich danach nicht zurückholen: %2$s</item>
+    </plurals>
+    <plurals name="repo_discarded">
+        <item quantity="one">%1$d Datei verworfen</item>
+        <item quantity="other">%1$d Dateien verworfen</item>
+    </plurals>
+    <plurals name="repo_discard_undone">
+        <item quantity="one">%1$d Datei zurückgeholt</item>
+        <item quantity="other">%1$d Dateien zurückgeholt</item>
+    </plurals>
 
 </resources>
