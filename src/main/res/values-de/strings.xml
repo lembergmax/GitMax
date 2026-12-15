@@ -917,4 +917,10 @@
     <string name="local_incomplete_discard_body">Der Ordner „%1$s“ und alles, was dort hinein geladen wurde, werden gelöscht. Ein neuer Klon beginnt von vorn.</string>
     <string name="local_incomplete_discard_failed">Der Ordner ließ sich nicht vollständig löschen.</string>
     <string name="op_progress_with_amount">%1$s · %2$s</string>
+    <string name="shortcut_update_all_short">Alle aktualisieren</string>
+    <string name="shortcut_update_all_long">Alle Repos aktualisieren</string>
+    <string name="shortcut_discover_short">Entdecken</string>
+    <string name="shortcut_discover_long">Repos entdecken</string>
+    <string name="shortcut_activity_short">Aktivität</string>
+    <string name="shortcut_activity_long">Aktivität anzeigen</string>
 </resources>
