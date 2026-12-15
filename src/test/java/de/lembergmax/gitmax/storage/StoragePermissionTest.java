@@ -9,11 +9,15 @@ import android.provider.Settings;
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
+import de.lembergmax.gitmax.RunsOnRobolectric;
+
 import org.junit.Test;
+import org.junit.experimental.categories.Category;
 import org.junit.runner.RunWith;
 import org.robolectric.annotation.Config;
 
 /** Prüft die Freigabe „Zugriff auf alle Dateien“. */
+@Category(RunsOnRobolectric.class)
 @RunWith(AndroidJUnit4.class)
 @Config(sdk = 35)
 public final class StoragePermissionTest {

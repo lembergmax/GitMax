@@ -12,12 +12,14 @@ import android.net.NetworkCapabilities;
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
+import de.lembergmax.gitmax.RunsOnRobolectric;
 import de.lembergmax.gitmax.storage.AppSettings;
 import de.lembergmax.gitmax.storage.KeyValueStore;
 import de.lembergmax.gitmax.storage.SharedPreferencesKeyValueStore;
 
 import org.junit.Before;
 import org.junit.Test;
+import org.junit.experimental.categories.Category;
 import org.junit.runner.RunWith;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadow.api.Shadow;
@@ -25,6 +27,7 @@ import org.robolectric.shadows.ShadowConnectivityManager;
 import org.robolectric.shadows.ShadowNetworkCapabilities;
 
 /** Prüft „Nur im WLAN“: Gesperrt ist nur, wenn die Einstellung an ist und das aktive Netz gemessen wird. */
+@Category(RunsOnRobolectric.class)
 @RunWith(AndroidJUnit4.class)
 @Config(sdk = 35)
 public final class AndroidNetworkPolicyTest {
