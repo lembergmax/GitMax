@@ -424,6 +424,9 @@ dependencies {
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(libs.androidx.fragment.testing)
+    testImplementation(libs.androidx.navigation.testing)
+    // Die Test-Activity für FragmentScenario steht nur im Debug-Build (und damit nur in den Unit-Tests), nie im Release.
+    debugImplementation(libs.androidx.fragment.testing.manifest)
 
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
