@@ -159,6 +159,8 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        // Robolectric (Oberflächen-Tests auf der JVM) braucht die Ressourcen der App.
+        unitTests.isIncludeAndroidResources = true
     }
 
     testCoverage {
@@ -180,12 +182,50 @@ val coverageExcludes = listOf(
 val coverageClasses = fileTree(layout.buildDirectory.dir("intermediates/javac/debug/compileDebugJavaWithJavac/classes")) {
     exclude(coverageExcludes)
 }
-val coverageData = layout.buildDirectory.file("outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTest.exec")
+val coverageData = files(
+    layout.buildDirectory.file("outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTest.exec"),
+    layout.buildDirectory.file("outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTestRobolectric.exec")
+)
+
+jacoco {
+    toolVersion = "0.8.16"
+}
+
+// Robolectric trägt beim Start eigene Sicherheits-Anbieter in die JVM ein; Tests, die danach in derselben JVM mit javax.crypto
+// arbeiten, scheitern (siehe RunsOnRobolectric). Deshalb läuft testDebugUnitTest ohne die Robolectric-Tests und
+// testDebugUnitTestRobolectric nur mit ihnen, jedes in einer eigenen JVM.
+val robolectricCategory = "de.lembergmax.gitmax.RunsOnRobolectric"
+afterEvaluate {
+    val unitTests = tasks.named<Test>("testDebugUnitTest")
+    unitTests.configure {
+        useJUnit {
+            excludeCategories(robolectricCategory)
+        }
+    }
+    tasks.register<Test>("testDebugUnitTestRobolectric") {
+        group = "verification"
+        description = "Führt die Unit-Tests aus, die Robolectric brauchen (Oberfläche und Android-Hülle)."
+        val source = unitTests.get()
+        testClassesDirs = source.testClassesDirs
+        classpath = source.classpath
+        useJUnit {
+            includeCategories(robolectricCategory)
+        }
+        extensions.configure<JacocoTaskExtension> {
+            // Robolectric lädt Klassen über eigene Klassenlader; ohne diese Angaben fehlen sie im Bericht.
+            isIncludeNoLocationClasses = true
+            excludes = listOf("jdk.internal.*")
+            setDestinationFile(
+                layout.buildDirectory.file("outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTestRobolectric.exec").get().asFile
+            )
+        }
+    }
+}
 
 val jacocoUnitTestReport = tasks.register<JacocoReport>("jacocoUnitTestReport") {
     group = "verification"
     description = "Erzeugt den JaCoCo-Bericht der JVM-Unit-Tests."
-    dependsOn("testDebugUnitTest")
+    dependsOn("testDebugUnitTest", "testDebugUnitTestRobolectric")
     executionData.setFrom(coverageData)
     classDirectories.setFrom(coverageClasses)
     sourceDirectories.setFrom(layout.projectDirectory.dir("src/main/java"))
@@ -199,21 +239,21 @@ val jacocoUnitTestReport = tasks.register<JacocoReport>("jacocoUnitTestReport") 
 // nicht mehr sinken. Wer Tests ergänzt, hebt die Werte im selben Pull Request an.
 val coverageFloors = mapOf(
     "de.lembergmax.gitmax.domain" to (0.98 to 0.93),
-    "de.lembergmax.gitmax.domain.model" to (0.98 to 0.87),
+    "de.lembergmax.gitmax.domain.model" to (0.98 to 0.88),
     "de.lembergmax.gitmax.domain.syntax" to (0.99 to 0.94),
-    "de.lembergmax.gitmax.git" to (0.83 to 0.75),
+    "de.lembergmax.gitmax.git" to (0.88 to 0.77),
     "de.lembergmax.gitmax.git.ssh" to (0.92 to 0.79),
-    "de.lembergmax.gitmax.ops" to (0.42 to 0.28),
+    "de.lembergmax.gitmax.ops" to (0.86 to 0.73),
     "de.lembergmax.gitmax.provider" to (0.92 to 0.83),
-    "de.lembergmax.gitmax.repository" to (0.88 to 0.69),
-    "de.lembergmax.gitmax.storage" to (0.84 to 0.82),
+    "de.lembergmax.gitmax.repository" to (0.94 to 0.79),
+    "de.lembergmax.gitmax.storage" to (0.86 to 0.83),
     "org.eclipse.jgit.lib" to (0.90 to 0.91)
 )
 
 val jacocoUnitTestVerification = tasks.register<JacocoCoverageVerification>("jacocoUnitTestVerification") {
     group = "verification"
     description = "Bricht ab, wenn die Abdeckung eines Pakets unter seine Untergrenze fällt."
-    dependsOn("testDebugUnitTest")
+    dependsOn("testDebugUnitTest", "testDebugUnitTestRobolectric")
     executionData.setFrom(coverageData)
     classDirectories.setFrom(coverageClasses)
     sourceDirectories.setFrom(layout.projectDirectory.dir("src/main/java"))
@@ -329,6 +369,8 @@ afterEvaluate {
                 // Alle Tests laufen mit; PIT wählt je Mutant selbst die Tests, die die Zeile berühren.
                 "--targetTests", "de.lembergmax.gitmax.*",
                 "--excludedTestClasses", slowTests,
+                // Tests unter Robolectric laufen nicht in den Minions von PIT (eigene Klassenlader, eigene Sicherheits-Anbieter).
+                "--excludedGroups", robolectricCategory,
                 "--sourceDirs", file("src/main/java").absolutePath,
                 "--classPath", unitTests.get().classpath.files.joinToString(",") { it.absolutePath },
                 "--outputFormats", "XML,HTML",
@@ -377,6 +419,11 @@ dependencies {
     // parsen). Das legt eine echte Implementierung ausschließlich auf den Unit-Test-Klassenpfad –
     // die App selbst nutzt weiter die Plattform-Kopie.
     testImplementation(libs.json)
+    // Oberfläche und Android-Hülle auf der JVM: Robolectric führt Fragmente, Dienste und Ressourcen aus.
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.test.ext.junit)
+    testImplementation(libs.androidx.fragment.testing)
 
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
