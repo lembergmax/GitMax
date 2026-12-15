@@ -126,6 +126,9 @@ public final class JgitFailureInjectionTest {
         calls.add(new Named("stage", () -> engine.stage(repo, List.of("datei.txt"))));
         calls.add(new Named("unstage", () -> engine.unstage(repo, List.of("datei.txt"))));
         calls.add(new Named("discard", () -> engine.discard(repo, List.of("datei.txt"))));
+        calls.add(new Named("unsavedByDiscard", () -> engine.unsavedByDiscard(repo, List.of("datei.txt"))));
+        calls.add(new Named("undoDiscard", () -> engine.undoDiscard(repo)));
+        calls.add(new Named("canUndoDiscard", () -> engine.canUndoDiscard(repo)));
         calls.add(new Named("commit", () -> engine.commit(new CommitRequest(repo, "Test", IDENTITY, false))));
         calls.add(new Named("amend", () -> engine.commit(new CommitRequest(repo, "Test", IDENTITY, true))));
         calls.add(new Named("abortMerge", () -> engine.abortMerge(repo)));
