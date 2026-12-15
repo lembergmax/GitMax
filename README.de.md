@@ -10,6 +10,7 @@ GitHub und GitLab verknüpfen, viele Repos in einen Ordner klonen und aktualisie
 [![Android 14+](https://img.shields.io/badge/Android-14%2B-3DDC84?logo=android&logoColor=white)](#installieren)
 [![Java 21](https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk&logoColor=white)](#bauen-und-testen)
 [![JGit 7.8](https://img.shields.io/badge/Engine-JGit%207.8-F05032?logo=git&logoColor=white)](https://www.eclipse.org/jgit/)
+[![CI](https://github.com/lembergmax/GitMax/actions/workflows/ci.yml/badge.svg)](https://github.com/lembergmax/GitMax/actions/workflows/ci.yml)
 [![Lizenz: MIT](https://img.shields.io/badge/Lizenz-MIT-blue)](LICENSE)
 
 [English](README.md) · **Deutsch**
@@ -223,7 +224,7 @@ Java 21 · Android Gradle Plugin 8.13 · Material 3 mit XML-Views (kein Kotlin, 
 
 ## Mitwirken
 
-Issues und Pull Requests sind willkommen. Bitte halte `domain/` frei von Android-Importen, ergänze Tests für Änderungen an Engine und Domäne und trage jeden neuen Oberflächentext sowohl in `values/strings.xml` als auch in `values-de/strings.xml` ein.
+Issues und Pull Requests sind willkommen. Änderungen kommen nur über einen Pull Request auf `main`, und vorher muss der CI-Lauf (Unit-Tests, Lint, Debug- und Release-Build) grün sein. Bitte halte `domain/` frei von Android-Importen, ergänze Tests für Änderungen an Engine und Domäne und trage jeden neuen Oberflächentext sowohl in `values/strings.xml` als auch in `values-de/strings.xml` ein.
 
 ## Lizenz
 

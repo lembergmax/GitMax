@@ -29,4 +29,5 @@ local.properties
 /SECURITY.md
 /docs/*
 !/docs/images/
-/.github/
+/.github/*
+!/.github/workflows/
