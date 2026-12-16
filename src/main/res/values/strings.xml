@@ -1108,6 +1108,9 @@
     <string name="diff_stage_file">Stage whole file</string>
     <string name="diff_unstage_file">Unstage whole file</string>
     <string name="diff_no_newline">no newline</string>
+    <string name="diff_ending_lf" translatable="false">LF</string>
+    <string name="diff_ending_crlf" translatable="false">CRLF</string>
+    <string name="diff_ending_bom" translatable="false">BOM</string>
     <string name="diff_stage_outdated">The file has changed in the meantime, so nothing was written. This is the current state.</string>
     <string name="diff_whole_whitespace">Turn off “Ignore whitespace” to pick single lines or hunks.</string>
     <string name="diff_whole_deleted">The file was deleted, so it only works as a whole.</string>

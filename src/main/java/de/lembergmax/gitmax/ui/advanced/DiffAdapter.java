@@ -290,16 +290,32 @@ final class DiffAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         if (!showEndings || !line.isSelectable()) {
             return line.line().text();
         }
-        final String ending = line.ending() == LineEnding.NONE
-                ? view.getContext().getString(R.string.diff_no_newline)
-                : line.ending().name();
         final SpannableStringBuilder text = new SpannableStringBuilder(line.line().text());
         final int start = text.length();
-        text.append("  ").append(line.byteOrderMark() ? "BOM " : "").append(ending);
+        text.append("  ");
+        if (line.byteOrderMark()) {
+            text.append(view.getContext().getString(R.string.diff_ending_bom)).append(' ');
+        }
+        text.append(view.getContext().getString(endingLabel(line.ending())));
         text.setSpan(new ForegroundColorSpan(
                         MaterialColors.getColor(view, com.google.android.material.R.attr.colorOnSurfaceVariant)),
                 start, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         return text;
+    }
+
+    @StringRes
+    private static int endingLabel(
+            final LineEnding ending
+    ) {
+        switch (ending) {
+            case CRLF:
+                return R.string.diff_ending_crlf;
+            case LF:
+                return R.string.diff_ending_lf;
+            case NONE:
+            default:
+                return R.string.diff_no_newline;
+        }
     }
 
     /** Grün bzw. Rot je nach Art; eine ausgewählte Zeile bekommt den kräftigeren Ton. */
