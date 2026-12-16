@@ -112,9 +112,9 @@ History with filters and diff · branches (switch, create, rename, delete, merge
 
 **Background fetch** (Settings, off by default): hourly, every six hours or daily, on unmetered networks unless you allow mobile data. A notification names the repos that got new commits; nothing is merged. Single repos can be left out.
 
-**Files:** file tree with Git markers, viewer and a simple editor (line numbers, find and replace, syntax colouring, line endings and BOM are preserved, atomic saves) and *Save and commit*.
+**Files:** file tree with Git markers, viewer and a simple editor (line numbers, find and replace, syntax colouring, line endings and BOM are preserved, atomic saves) and *Save and commit*. Markdown files open as a preview (no images are loaded, no HTML runs), *Search in files* finds text across the whole repo, and *History of this file* lists the commits that touched it.
 
-**Settings:** workspace folders, accounts, SSH keys, theme (system, light, dark), system colours, language (system, English, Deutsch), *Wi-Fi only* for transfers, background fetch, updates, licences.
+**Settings:** workspace folders, accounts, SSH keys, theme (system, light, dark), system colours, language (system, English, Deutsch), *Wi-Fi only* for transfers, background fetch, updates, licences. If the app crashed, *Last crash* shows the report.
 
 ## Install
 
@@ -133,7 +133,7 @@ adb install -r build/outputs/apk/debug/GitMax-debug.apk
 
 Requirements: JDK 21 and the Android SDK (platform 36, build-tools 36.1.0); put the SDK path into `local.properties` (`sdk.dir=…`). On Windows use `gradlew.bat`. A signed release build needs your own keystore, see [Build and test](#build-and-test).
 
-> **Status:** GitMax 0.5.0 is an early release. It was developed and tested on an Android 15 emulator against local test servers (HTTP and SSH). Real GitHub and GitLab accounts and physical devices are still being tested, so expect rough edges and please report what you find.
+> **Status:** GitMax 0.6.0 is an early release. It was developed and tested on an Android 15 emulator against local test servers (HTTP and SSH). Real GitHub and GitLab accounts and physical devices are still being tested, so expect rough edges and please report what you find.
 
 ## First steps
 
@@ -171,7 +171,7 @@ flowchart TD
 - Tokens and SSH keys live **only** in the `SecretVault`, encrypted with an Android Keystore key (AES-256-GCM, the secret's name is bound as associated data). They never appear in logs, remote URLs, `.git/config`, backups or error messages; remote URLs are stripped of credentials.
 - Credentials are only handed to the host of the account they belong to, so a redirect to a foreign host cannot receive your token. HTTP redirects are followed only for `GET` and only on the same host.
 - Cloud backup and device-to-device transfer are switched off completely (`allowBackup=false`, empty extraction rules). SSH passphrase prompts block screenshots.
-- No analytics, no crash reporting, no ads. Network traffic goes only to your Git hosts, the providers' APIs and, for the update check of a released build, to GitHub (`api.github.com` and its download hosts, without any account or data of yours; it can be turned off).
+- No analytics, no ads. If GitMax crashes it keeps a report on the phone (tokens and keys blacked out where recognised); it is never sent and leaves the app only if you copy it. Network traffic goes only to your Git hosts, the providers' APIs and, for the update check of a released build, to GitHub (`api.github.com` and its download hosts, without any account or data of yours; it can be turned off).
 - **HTTPS is the default and the rule.** Plain `http://` exists only for a self-hosted server that offers no HTTPS: you enter it as `http://address` when connecting, GitMax asks you to confirm the unencrypted connection, and the account shows a warning. It is never possible for github.com or gitlab.com, and your token is never sent over HTTP to any server that you did not connect that way.
 - Destructive actions ask first and say what is lost; the irreversible ones (force push, delete from device) ask you to type the repo name.
 - *Wi-Fi only* (Settings) stops transfers on mobile data until you choose *Try anyway*.
