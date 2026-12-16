@@ -105,6 +105,10 @@ public final class JgitLfsDeviceTest {
         engine.discard(work, List.of("video.bin"));
         assertArrayEquals(video, Files.readAllBytes(new File(work, "video.bin").toPath()));
         assertTrue("Nach dem Verwerfen sauber", engine.status(work).isClean());
+        // Sonst läse JGit die Datei bei jeder Statusabfrage ganz; hängt daran, dass sich hier Zeitstempel setzen lassen.
+        assertEquals(video.length, GitFixtures.indexedLength(work, "video.bin"));
+        assertTrue(engine.status(work).isClean());
+        assertEquals(video.length, GitFixtures.indexedLength(work, "video.bin"));
 
         final byte[] fresh = "ein neuer Film\n".repeat(100_000).getBytes(StandardCharsets.UTF_8);
         Files.write(new File(work, "neu.bin").toPath(), fresh);

@@ -1413,6 +1413,7 @@ public final class JgitEngine implements GitEngine {
             final Git git = Git.open(repo);
             // Was ein abgestürzter Vorgang gesperrt zurückließ, blockierte sonst jeden weiteren Vorgang in diesem Repo.
             StaleLocks.removeOnce(git.getRepository().getDirectory());
+            LfsContent.settle(git.getRepository());
             return git;
         } catch (final IOException notARepo) {
             throw new GitFailureException(GitFailureKind.NOT_A_REPO,

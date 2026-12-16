@@ -12,6 +12,7 @@ import org.eclipse.jgit.attributes.Attribute;
 import org.eclipse.jgit.dircache.DirCache;
 import org.eclipse.jgit.dircache.DirCacheEntry;
 import org.eclipse.jgit.dircache.DirCacheIterator;
+import org.eclipse.jgit.errors.LockFailedException;
 import org.eclipse.jgit.lib.AnyObjectId;
 import org.eclipse.jgit.lib.Constants;
 import org.eclipse.jgit.lib.FileMode;
@@ -30,9 +31,12 @@ import org.eclipse.jgit.treewalk.filter.TreeFilter;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.security.MessageDigest;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -59,6 +63,14 @@ public final class LfsContent {
     private record Found(
             String path,
             GitLfs.Pointer pointer
+    ) {
+    }
+
+    private record Stale(
+            String path,
+            ObjectId pointer,
+            long size,
+            Instant modified
     ) {
     }
 
@@ -171,6 +183,133 @@ public final class LfsContent {
                 meter.finished(pointer.size());
             }
         }
+    }
+
+    /**
+     * Bringt Index-Einträge geladener LFS-Dateien in Ordnung, deren Größe oder Zeit nicht zur Datei passt, obwohl der Inhalt
+     * stimmt, etwa nach Branch-Wechsel oder Verwerfen. JGit schreibt diesen Befund anders als Git am PC nie zurück und läse die
+     * ganze Datei sonst bei jeder Statusabfrage.
+     *
+     * <p>Nur eine Beschleunigung: Gelingt es nicht, bleibt alles, wie es war.</p>
+     */
+    public static void settle(
+            @NonNull final Repository repository
+    ) {
+        try {
+            final List<Stale> stale = stale(repository);
+            if (!stale.isEmpty()) {
+                record(repository, stale);
+            }
+        } catch (final IOException unreadable) {
+            // Der eigentliche Vorgang meldet, was mit dem Repo nicht stimmt.
+        }
+    }
+
+    /** Dateien, deren Inhalt der Zeiger im Index beschreibt, deren Eintrag aber nicht zur Datei passt. */
+    private static List<Stale> stale(
+            final Repository repository
+    ) throws IOException {
+        final List<Stale> stale = new ArrayList<>();
+        if (repository.isBare()) {
+            return stale;
+        }
+        final DirCache index = repository.readDirCache();
+        if (!usesLfs(repository, index)) {
+            return stale;
+        }
+        try (TreeWalk walk = new TreeWalk(repository)) {
+            walk.setOperationType(TreeWalk.OperationType.CHECKOUT_OP);
+            walk.addTree(new DirCacheIterator(index));
+            walk.setRecursive(true);
+            while (walk.next()) {
+                final DirCacheEntry entry = walk.getTree(0, DirCacheIterator.class).getDirCacheEntry();
+                if (entry == null || entry.getStage() != DirCacheEntry.STAGE_0 || !isFile(entry.getFileMode())) {
+                    continue;
+                }
+                final File file = new File(repository.getWorkTree(), entry.getPathString());
+                // Die billigen Prüfungen zuerst: Passt der Eintrag zur Datei, ist nichts zu tun.
+                if (!file.isFile() || file.length() <= GitLfs.MAX_POINTER_BYTES || matches(repository, entry, file)
+                        || !isLfsTracked(walk)) {
+                    continue;
+                }
+                final Optional<GitLfs.Pointer> pointer = pointerAt(walk.getObjectReader(), entry.getObjectId());
+                if (pointer.isEmpty() || file.length() != pointer.get().size()) {
+                    continue;
+                }
+                final Instant seen = repository.getFS().lastModifiedInstant(file);
+                if (sha256(file).equals(pointer.get().oid())) {
+                    stale.add(new Stale(entry.getPathString(), entry.getObjectId(), file.length(), seen));
+                }
+            }
+        }
+        return stale;
+    }
+
+    private static void record(
+            final Repository repository,
+            final List<Stale> stale
+    ) throws IOException {
+        final DirCache index;
+        try {
+            index = repository.lockDirCache();
+        } catch (final LockFailedException busy) {
+            // Ein laufender Vorgang arbeitet am Index; beim nächsten Öffnen ist wieder Gelegenheit.
+            return;
+        }
+        try {
+            for (final Stale file : stale) {
+                final DirCacheEntry entry = index.getEntry(file.path());
+                final File content = new File(repository.getWorkTree(), file.path());
+                // Seit der Prüfung kann sich beides geändert haben.
+                if (entry != null && entry.getObjectId().equals(file.pointer()) && content.length() == file.size()
+                        && repository.getFS().lastModifiedInstant(content).equals(file.modified())) {
+                    record(repository, entry, content);
+                }
+            }
+            index.write();
+            if (!index.commit()) {
+                throw new IOException("The index could not be written");
+            }
+        } finally {
+            index.unlock();
+        }
+    }
+
+    /** Trägt Größe und Zeit der Datei in ihren Eintrag ein; die Kennung des Zeigers bleibt. */
+    private static void record(
+            final Repository repository,
+            final DirCacheEntry entry,
+            final File file
+    ) throws IOException {
+        if (file.lastModified() > System.currentTimeMillis() - RACY_MARGIN_MS) {
+            backdate(file);
+        }
+        entry.setLength(file.length());
+        entry.setLastModified(repository.getFS().lastModifiedInstant(file));
+    }
+
+    private static boolean matches(
+            final Repository repository,
+            final DirCacheEntry entry,
+            final File file
+    ) throws IOException {
+        // Der Index hält nur die unteren 32 Bit der Größe.
+        return entry.getLength() == (int) file.length()
+                && entry.getLastModifiedInstant().equals(repository.getFS().lastModifiedInstant(file));
+    }
+
+    private static String sha256(
+            final File file
+    ) throws IOException {
+        final MessageDigest digest = Sha256.digest();
+        try (InputStream source = Files.newInputStream(file.toPath())) {
+            final byte[] buffer = new byte[64 * 1024];
+            int count;
+            while ((count = source.read(buffer)) >= 0) {
+                digest.update(buffer, 0, count);
+            }
+        }
+        return Sha256.hex(digest);
     }
 
     /* ------------------------------------------------------------------------------------------ */
@@ -319,9 +458,7 @@ public final class LfsContent {
             for (final String path : paths) {
                 final DirCacheEntry entry = index.getEntry(path);
                 if (entry != null) {
-                    final File file = new File(repository.getWorkTree(), path);
-                    entry.setLength(file.length());
-                    entry.setLastModified(repository.getFS().lastModifiedInstant(file));
+                    record(repository, entry, new File(repository.getWorkTree(), path));
                 }
             }
             index.write();

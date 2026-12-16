@@ -128,6 +128,16 @@ public final class GitFixtures {
         return url -> new UsernamePasswordCredentialsProvider(login, token);
     }
 
+    /** Die im Index vermerkte Größe einer Datei; {@code 0}, solange Git ihren Stand für unsicher hält. */
+    public static long indexedLength(
+            @NonNull final File repo,
+            @NonNull final String path
+    ) throws Exception {
+        try (Git git = Git.open(repo)) {
+            return git.getRepository().readDirCache().getEntry(path).getLength();
+        }
+    }
+
     /** Commit-Kennung des Branches im Bare-Repo. */
     @NonNull
     public static String branchHead(

@@ -16,6 +16,8 @@ import de.lembergmax.gitmax.domain.model.PushRequest;
 import de.lembergmax.gitmax.domain.model.UpdateRequest;
 
 import org.eclipse.jgit.api.Git;
+import org.eclipse.jgit.attributes.FilterCommandFactory;
+import org.eclipse.jgit.attributes.FilterCommandRegistry;
 import org.eclipse.jgit.transport.CredentialsProvider;
 import org.eclipse.jgit.transport.RefSpec;
 import org.eclipse.jgit.transport.URIish;
@@ -257,6 +259,56 @@ public final class JgitLfsTest {
         }
         assertArrayEquals(VIDEO, read("video.bin"));
         assertEquals(requests, server.requests().size());
+    }
+
+    @Test
+    public void afterSwitchingAndDiscardingAStatusReadsNoLfsContent() throws Exception {
+        engine.downloadLfs(work, GitProgress.NONE);
+        try (Git git = Git.open(work)) {
+            git.checkout().setCreateBranch(true).setName("ohne").call();
+            git.rm().addFilepattern("video.bin").call();
+            commit(git, "Ohne Video");
+            git.checkout().setName("main").call();
+        }
+        assertStatusReadsNothing("switch");
+
+        write(work, "video.bin", "kaputt");
+        engine.discard(work, java.util.List.of("video.bin"));
+        assertStatusReadsNothing("discard");
+
+        assertTrue(new File(work, "video.bin").setLastModified(System.currentTimeMillis() - 100_000));
+        assertStatusReadsNothing("touched");
+    }
+
+    @Test
+    public void aChangeOfTheSameSizeStaysVisible() throws Exception {
+        engine.downloadLfs(work, GitProgress.NONE);
+        final byte[] other = VIDEO.clone();
+        other[0] ^= 1;
+        Files.write(new File(work, "video.bin").toPath(), other);
+
+        assertEquals("video.bin", engine.status(work).unstaged().get(0).path());
+        assertEquals("video.bin", engine.status(work).unstaged().get(0).path());
+    }
+
+    /** Nach einem Status der Engine liest ein weiterer keine LFS-Datei mehr durch den Filter. */
+    private void assertStatusReadsNothing(
+            final String after
+    ) throws Exception {
+        engine.status(work);
+        final String command = "jgit://builtin/lfs/clean";
+        final java.util.concurrent.atomic.AtomicInteger runs = new java.util.concurrent.atomic.AtomicInteger();
+        final FilterCommandFactory[] original = new FilterCommandFactory[1];
+        original[0] = FilterCommandRegistry.register(command, (repository, in, out) -> {
+            runs.incrementAndGet();
+            return original[0].create(repository, in, out);
+        });
+        try (Git git = Git.open(work)) {
+            assertTrue(after, git.status().call().isClean());
+            assertEquals(after, 0, runs.get());
+        } finally {
+            FilterCommandRegistry.register(command, original[0]);
+        }
     }
 
     @Test
