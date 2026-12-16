@@ -99,6 +99,10 @@
                 android:text="@string/settings_update_auto_hint" />
 
             <include
+                android:id="@+id/row_crash"
+                layout="@layout/item_setting" />
+
+            <include
                 android:id="@+id/row_about"
                 layout="@layout/item_setting" />
         </LinearLayout>

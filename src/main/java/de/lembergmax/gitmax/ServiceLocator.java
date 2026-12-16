@@ -5,6 +5,8 @@ import android.content.Context;
 import androidx.annotation.NonNull;
 import androidx.annotation.VisibleForTesting;
 
+import de.lembergmax.gitmax.crash.CrashRecorder;
+import de.lembergmax.gitmax.crash.CrashReportStore;
 import de.lembergmax.gitmax.domain.RemoteUrl;
 import de.lembergmax.gitmax.git.AccountCredentials;
 import de.lembergmax.gitmax.git.GitAdvanced;
@@ -80,13 +82,17 @@ public final class ServiceLocator {
     private final SshKeyStore sshKeys;
     private final KnownHostsStore knownHosts;
     private final IdentityResolver identities;
+    private final CrashReportStore crashReports;
 
     ServiceLocator(
-            @NonNull final Context context
+            @NonNull final Context context,
+            @NonNull final CrashRecorder crashes
     ) {
         Objects.requireNonNull(context, "context");
+        Objects.requireNonNull(crashes, "crashes");
         final Context app = context.getApplicationContext();
-        this.io = Executors.newFixedThreadPool(3, WorkerThreads.named("gitmax-io"));
+        this.crashReports = crashes.reports();
+        this.io = Executors.newFixedThreadPool(3, WorkerThreads.named("gitmax-io", crashes::recordBackground));
         final SecretVault vault = new SecretVault(
                 new SharedPreferencesKeyValueStore(app, SECRETS_FILE),
                 new KeystoreSecretCipher()
@@ -121,7 +127,8 @@ public final class ServiceLocator {
         this.advanced = new JgitAdvanced(identities::resolve);
         // Ein Klon, dazu zwei andere Vorgänge: so viele Threads braucht die Warteschlange gleichzeitig.
         final ExecutorService workers = Executors.newFixedThreadPool(
-                OperationQueue.MAX_CLONES + OperationQueue.MAX_OTHERS, WorkerThreads.named("gitmax-git"));
+                OperationQueue.MAX_CLONES + OperationQueue.MAX_OTHERS,
+                WorkerThreads.named("gitmax-git", crashes::recordBackground));
         final OperationQueue queue = new OperationQueue(
                 engine,
                 workers,
@@ -272,5 +279,11 @@ public final class ServiceLocator {
     @NonNull
     public AppSettings settings() {
         return settings;
+    }
+
+    /** Das letzte Absturzprotokoll. */
+    @NonNull
+    public CrashReportStore crashReports() {
+        return crashReports;
     }
 }

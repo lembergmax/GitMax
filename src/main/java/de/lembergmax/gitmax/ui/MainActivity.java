@@ -24,6 +24,7 @@ import de.lembergmax.gitmax.domain.RemoteUrl;
 import de.lembergmax.gitmax.domain.ShareTarget;
 import de.lembergmax.gitmax.ui.common.Appearance;
 import de.lembergmax.gitmax.ui.common.Tabs;
+import de.lembergmax.gitmax.ui.crash.CrashHintDialogFragment;
 import de.lembergmax.gitmax.ui.discover.DiscoverFragment;
 import de.lembergmax.gitmax.ui.local.LocalFragment;
 import de.lembergmax.gitmax.ui.update.UpdateDialogFragment;
@@ -57,6 +58,8 @@ public final class MainActivity extends AppCompatActivity {
             handleShortcut(getIntent());
             searchForUpdate();
         }
+        // Auch bei gemerktem Zustand: Android kann die Activity nach einem Absturz mit ihm wiederherstellen.
+        announceCrash();
     }
 
     @Override
@@ -67,6 +70,13 @@ public final class MainActivity extends AppCompatActivity {
         setIntent(intent);
         handleShare(intent);
         handleShortcut(intent);
+    }
+
+    /** Sagt einmal je Absturz, dass GitMax zuletzt unerwartet beendet wurde. */
+    private void announceCrash() {
+        if (ServiceLocator.from(this).crashReports().claimAnnouncement()) {
+            CrashHintDialogFragment.show(getSupportFragmentManager());
+        }
     }
 
     /** Sucht höchstens einmal am Tag nach einer neuen Version und bietet sie an. */
