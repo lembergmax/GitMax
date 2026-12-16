@@ -55,4 +55,8 @@
         <item quantity="other">%1$d Dateien zurückgeholt</item>
     </plurals>
 
+    <plurals name="notification_news_title">
+        <item quantity="one">%d Repo hat neue Commits</item>
+        <item quantity="other">%d Repos haben neue Commits</item>
+    </plurals>
 </resources>

@@ -20,6 +20,7 @@ public final class RepoSettingsStore {
 
     private static final String IDENTITY_PREFIX = "repo.identity.";
     private static final String STRATEGY_PREFIX = "repo.strategy.";
+    private static final String NO_BACKGROUND_PREFIX = "repo.no_background_fetch.";
 
     private final KeyValueStore store;
 
@@ -83,11 +84,30 @@ public final class RepoSettingsStore {
         store.put(STRATEGY_PREFIX + repo.getAbsolutePath(), strategy.name());
     }
 
+    /** Ob der Abruf im Hintergrund dieses Repo mitnimmt; ohne Wahl ja. */
+    public boolean backgroundFetch(
+            @NonNull final File repo
+    ) {
+        return store.get(NO_BACKGROUND_PREFIX + repo.getAbsolutePath()).isEmpty();
+    }
+
+    public void setBackgroundFetch(
+            @NonNull final File repo,
+            final boolean enabled
+    ) {
+        if (enabled) {
+            store.remove(NO_BACKGROUND_PREFIX + repo.getAbsolutePath());
+        } else {
+            store.put(NO_BACKGROUND_PREFIX + repo.getAbsolutePath(), "1");
+        }
+    }
+
     /** Vergisst alles, was für dieses Repo gemerkt ist (nach dem Löschen vom Gerät); ein neuer Klon am selben Pfad beginnt frisch. */
     public void forget(
             @NonNull final File repo
     ) {
         store.remove(IDENTITY_PREFIX + repo.getAbsolutePath());
+        store.remove(NO_BACKGROUND_PREFIX + repo.getAbsolutePath());
         store.remove(STRATEGY_PREFIX + repo.getAbsolutePath());
     }
 }

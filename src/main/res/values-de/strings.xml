@@ -968,4 +968,21 @@
     <string name="reflog_action_checkout">Branch gewechselt</string>
     <string name="reflog_action_branch_created">Branch angelegt</string>
     <string name="reflog_action_before">Davor</string>
+    <string name="notification_channel_news">Neue Commits</string>
+    <string name="notification_channel_news_description">Repos, die neue Commits bekommen haben, während die App zu war</string>
+    <string name="settings_background_fetch">Im Hintergrund abrufen</string>
+    <string name="settings_background_off">Aus</string>
+    <string name="settings_background_hourly">Stündlich</string>
+    <string name="settings_background_six_hours">Alle 6 Stunden</string>
+    <string name="settings_background_daily">Täglich</string>
+    <string name="settings_background_last">%1$s · zuletzt %2$s</string>
+    <string name="settings_background_no_notifications">%1$s · Benachrichtigungen sind aus</string>
+    <string name="settings_background_mobile">Auch über mobile Daten</string>
+    <string name="settings_background_mobile_hint">Aus: nur im WLAN.</string>
+    <string name="settings_background_mobile_overridden">„Nur im WLAN“ ist an und gilt auch hier.</string>
+    <string name="tools_background">Im Hintergrund abrufen</string>
+    <string name="tools_background_on">Dieses Repo wird mit abgerufen</string>
+    <string name="tools_background_off">Dieses Repo ist ausgenommen</string>
+    <string name="tools_background_disabled">In den Einstellungen ist der Abruf aus</string>
+    <string name="tools_background_toggle">Dieses Repo mit abrufen</string>
 </resources>

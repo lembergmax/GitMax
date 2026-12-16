@@ -968,4 +968,21 @@
     <string name="reflog_action_checkout">Branch switched</string>
     <string name="reflog_action_branch_created">Branch created</string>
     <string name="reflog_action_before">Before that</string>
+    <string name="notification_channel_news">New commits</string>
+    <string name="notification_channel_news_description">Repos that got new commits while the app was closed</string>
+    <string name="settings_background_fetch">Fetch in the background</string>
+    <string name="settings_background_off">Off</string>
+    <string name="settings_background_hourly">Every hour</string>
+    <string name="settings_background_six_hours">Every 6 hours</string>
+    <string name="settings_background_daily">Once a day</string>
+    <string name="settings_background_last">%1$s · last run %2$s</string>
+    <string name="settings_background_no_notifications">%1$s · notifications are off</string>
+    <string name="settings_background_mobile">Also over mobile data</string>
+    <string name="settings_background_mobile_hint">Off: only on Wi-Fi.</string>
+    <string name="settings_background_mobile_overridden">“Wi-Fi only” is on and applies here too.</string>
+    <string name="tools_background">Fetch in the background</string>
+    <string name="tools_background_on">This repo is included</string>
+    <string name="tools_background_off">This repo is left out</string>
+    <string name="tools_background_disabled">Background fetch is off in Settings</string>
+    <string name="tools_background_toggle">Include this repo</string>
 </resources>

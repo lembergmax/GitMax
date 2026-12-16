@@ -19,6 +19,7 @@ import de.lembergmax.gitmax.domain.model.CommitIdentity;
 import de.lembergmax.gitmax.domain.model.RepoStats;
 import de.lembergmax.gitmax.domain.model.SubmoduleInfo;
 import de.lembergmax.gitmax.domain.model.UpdateRequest;
+import de.lembergmax.gitmax.storage.AppSettings;
 import de.lembergmax.gitmax.git.GitProgress;
 import de.lembergmax.gitmax.ops.OperationEntry;
 import de.lembergmax.gitmax.ops.OperationTexts;
@@ -50,6 +51,8 @@ public final class RepoToolsViewModel extends AndroidViewModel {
             boolean identityChosen,
             @NonNull UpdateRequest.Strategy strategy,
             boolean prune,
+            boolean backgroundFetch,
+            boolean backgroundFetchOn,
             @NonNull RepoStats stats,
             @NonNull List<SubmoduleInfo> submodules
     ) {
@@ -157,6 +160,8 @@ public final class RepoToolsViewModel extends AndroidViewModel {
                         services.repoSettings().identity(repo).isPresent(),
                         services.repoSettings().updateStrategy(repo),
                         services.advanced().pruneOnFetch(repo),
+                        services.repoSettings().backgroundFetch(repo),
+                        services.settings().backgroundFetch() != AppSettings.FetchInterval.OFF,
                         services.advanced().stats(repo),
                         services.advanced().submodules(repo));
             } catch (final GitFailureException failed) {
@@ -196,6 +201,13 @@ public final class RepoToolsViewModel extends AndroidViewModel {
             final boolean prune
     ) {
         act(R.string.tools_saved, () -> services.advanced().setPruneOnFetch(repo, prune));
+    }
+
+    /** Ob der Abruf im Hintergrund dieses Repo mitnimmt. */
+    public void setBackgroundFetch(
+            final boolean enabled
+    ) {
+        act(R.string.tools_saved, () -> services.repoSettings().setBackgroundFetch(repo, enabled));
     }
 
     /** Liest die persönlichen Ausschlüsse und meldet sie über {@link #excludeText()}. */

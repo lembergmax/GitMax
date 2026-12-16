@@ -43,6 +43,7 @@ public final class RepoToolsFragment extends Fragment {
     private static final String IDENTITY = "identity";
     private static final String STRATEGY = "strategy";
     private static final String PRUNE = "prune";
+    private static final String BACKGROUND = "background";
     private static final String GITIGNORE = "gitignore";
     private static final String EXCLUDE = "exclude";
     private static final String CLEAN = "clean";
@@ -142,6 +143,9 @@ public final class RepoToolsFragment extends Fragment {
                 R.drawable.ic_merge_type, update));
         rows.add(row(PRUNE, R.string.tools_prune, getString(data.prune() ? R.string.tools_prune_on : R.string.tools_prune_off),
                 R.drawable.ic_cloud_download, update));
+        final int background = !data.backgroundFetchOn() ? R.string.tools_background_disabled
+                : data.backgroundFetch() ? R.string.tools_background_on : R.string.tools_background_off;
+        rows.add(row(BACKGROUND, R.string.tools_background, getString(background), R.drawable.ic_history, update));
         rows.add(row(GITIGNORE, R.string.tools_gitignore, getString(R.string.tools_gitignore_hint),
                 R.drawable.ic_visibility_off, files));
         rows.add(row(EXCLUDE, R.string.tools_exclude, getString(R.string.tools_exclude_hint),
@@ -236,6 +240,12 @@ public final class RepoToolsFragment extends Fragment {
                 PromptDialog.show(requireContext(), getLayoutInflater(), new ListSource.Prompt(R.string.tools_prune, R.string.identity_save,
                         List.of(), List.of(new ListSource.Toggle(R.string.tools_prune_toggle, state.data().prune()))),
                         values -> viewModel.setPrune(values.toggle(0)));
+                break;
+            case BACKGROUND:
+                PromptDialog.show(requireContext(), getLayoutInflater(), new ListSource.Prompt(R.string.tools_background,
+                        R.string.identity_save, List.of(),
+                        List.of(new ListSource.Toggle(R.string.tools_background_toggle, state.data().backgroundFetch()))),
+                        values -> viewModel.setBackgroundFetch(values.toggle(0)));
                 break;
             case GITIGNORE:
                 viewModel.ensureGitignore();

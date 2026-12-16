@@ -393,6 +393,32 @@ public final class OperationQueueTest {
         assertEquals(last, stored.get(stored.size() - 1).id());
     }
 
+    @Test
+    public void anOperationForAReservedFolderWaitsUntilItIsReleased() throws Exception {
+        assertTrue(queue.tryReserve(new File("alpha")));
+        assertFalse(queue.tryReserve(new File("alpha")));
+
+        final long id = queue.enqueue(Operations.update(update("alpha")));
+        final long other = queue.enqueue(Operations.update(update("beta")));
+
+        awaitState(other, OperationState.SUCCEEDED);
+        assertEquals(OperationState.QUEUED, entry(id).state());
+        queue.release(new File("alpha"));
+        awaitState(id, OperationState.SUCCEEDED);
+    }
+
+    @Test
+    public void aFolderWithAnOperationCannotBeReserved() throws Exception {
+        engine.hold("alpha");
+        final long id = queue.enqueue(Operations.update(update("alpha")));
+
+        assertFalse(queue.tryReserve(new File("alpha")));
+
+        engine.open("alpha");
+        awaitState(id, OperationState.SUCCEEDED);
+        assertTrue(queue.tryReserve(new File("alpha")));
+    }
+
     /* ------------------------------------------------------------------------------------------ */
 
     private OperationQueue newQueue(

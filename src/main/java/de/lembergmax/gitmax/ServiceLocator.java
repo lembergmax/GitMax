@@ -17,6 +17,7 @@ import de.lembergmax.gitmax.git.ssh.SshKeyStore;
 import de.lembergmax.gitmax.git.ssh.SshTransports;
 import de.lembergmax.gitmax.ops.OperationHistory;
 import de.lembergmax.gitmax.ops.AndroidNetworkPolicy;
+import de.lembergmax.gitmax.ops.BackgroundFetch;
 import de.lembergmax.gitmax.ops.OperationQueue;
 import de.lembergmax.gitmax.ops.OperationRepository;
 import de.lembergmax.gitmax.provider.ProviderClients;
@@ -61,6 +62,7 @@ public final class ServiceLocator {
     private final GitEngine engine;
     private final GitAdvanced advanced;
     private final OperationRepository operations;
+    private final BackgroundFetch backgroundFetch;
     private final RepoSettingsStore repoSettings;
     private final AppSettings settings;
     private final RepoCreator repoCreator;
@@ -118,6 +120,8 @@ public final class ServiceLocator {
                 new AndroidNetworkPolicy(app, settings)
         );
         this.operations = new OperationRepository(app, queue, cloneJournal, io);
+        this.backgroundFetch = new BackgroundFetch(localRepos, repoSettings, engine, advanced, queue,
+                new SharedPreferencesKeyValueStore(app, STATE_FILE));
     }
 
     /**
@@ -178,6 +182,12 @@ public final class ServiceLocator {
     @NonNull
     public OperationRepository operations() {
         return operations;
+    }
+
+    /** Ein Durchgang „Abruf im Hintergrund“. */
+    @NonNull
+    public BackgroundFetch backgroundFetch() {
+        return backgroundFetch;
     }
 
     /** Bestimmt die Commit-Identität je Repo. */

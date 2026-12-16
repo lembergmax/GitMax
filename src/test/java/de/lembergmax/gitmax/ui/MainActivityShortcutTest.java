@@ -45,6 +45,17 @@ public final class MainActivityShortcutTest {
     private final Application app = ApplicationProvider.getApplicationContext();
 
     @Test
+    public void tappingTheNewsNotificationShowsTheReposThatAreBehind() {
+        try (ActivityScenario<MainActivity> scenario = launch(ShortcutActions.SHOW_BEHIND)) {
+            scenario.onActivity(activity -> {
+                Screens.await(() -> activity.findViewById(R.id.filter_behind) != null
+                        && ((android.widget.Checkable) activity.findViewById(R.id.filter_behind)).isChecked());
+                assertEquals(R.id.localFragment, selectedTab(activity));
+            });
+        }
+    }
+
+    @Test
     public void theDiscoverShortcutOpensTheDiscoverTab() {
         try (ActivityScenario<MainActivity> scenario = launch(ShortcutActions.OPEN_DISCOVER)) {
             scenario.onActivity(activity -> assertEquals(R.id.discoverFragment, selectedTab(activity)));

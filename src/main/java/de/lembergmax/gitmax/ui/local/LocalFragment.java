@@ -48,6 +48,9 @@ public final class LocalFragment extends Fragment {
     /** Ergebnis-Schlüssel: Der Kurzbefehl „Alle aktualisieren“ des App-Symbols bittet darum, alle Repos zu aktualisieren. */
     public static final String RESULT_UPDATE_ALL = "update_all_requested";
 
+    /** Ergebnis-Schlüssel: die Liste auf die Repos filtern, die hinterherhängen. */
+    public static final String RESULT_SHOW_BEHIND = "show_behind_requested";
+
     private OnBackPressedCallback leaveSelection;
     private boolean updateAllPending;
     private boolean updatingChips;
@@ -137,6 +140,8 @@ public final class LocalFragment extends Fragment {
             updateAllPending = true;
             runPendingUpdateAll();
         });
+        getParentFragmentManager().setFragmentResultListener(RESULT_SHOW_BEHIND, getViewLifecycleOwner(),
+                (key, result) -> viewModel.setFilter(LocalViewModel.Filter.BEHIND));
         getParentFragmentManager().setFragmentResultListener(RepoDetailFragment.RESULT_DELETED_KEY, getViewLifecycleOwner(),
                 (key, result) -> Snackbar.make(binding.getRoot(), R.string.repo_deleted, Snackbar.LENGTH_LONG).show());
 

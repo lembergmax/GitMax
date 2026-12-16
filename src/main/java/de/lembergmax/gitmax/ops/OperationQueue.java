@@ -9,11 +9,14 @@ import de.lembergmax.gitmax.git.GitEngine;
 import de.lembergmax.gitmax.git.GitErrorMapper;
 import de.lembergmax.gitmax.git.GitProgress;
 
+import java.io.File;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
 import java.util.OptionalLong;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
 import java.util.function.LongSupplier;
@@ -58,6 +61,8 @@ public final class OperationQueue {
     private final List<Listener> listeners = new CopyOnWriteArrayList<>();
     private final List<Slot> slots = new ArrayList<>();
     private final Object lock = new Object();
+    /** Ordner, in denen gerade außerhalb der Warteschlange gearbeitet wird; Vorgänge dafür warten. */
+    private final Set<String> reserved = new HashSet<>();
     private long nextId;
     private long meteredAllowedUntil;
 
@@ -237,6 +242,33 @@ public final class OperationQueue {
         }
     }
 
+    /**
+     * Hält den Ordner für Arbeit außerhalb der Warteschlange (Abruf im Hintergrund): Vorgänge dafür warten, bis er wieder frei
+     * ist. Gibt {@code false} zurück, wenn dort schon etwas wartet, läuft oder reserviert ist.
+     */
+    public boolean tryReserve(
+            @NonNull final File directory
+    ) {
+        final String path = directory.getAbsolutePath();
+        synchronized (lock) {
+            for (final Slot slot : slots) {
+                if (!slot.entry.state().isFinished() && slot.entry.directory().equals(path)) {
+                    return false;
+                }
+            }
+            return reserved.add(path);
+        }
+    }
+
+    public void release(
+            @NonNull final File directory
+    ) {
+        synchronized (lock) {
+            reserved.remove(directory.getAbsolutePath());
+            startPossible();
+        }
+    }
+
     /* ------------------------------------------------------------------------------------------ */
 
     private void cancelSlot(
@@ -268,6 +300,9 @@ public final class OperationQueue {
     private boolean mayStart(
             final Slot candidate
     ) {
+        if (reserved.contains(candidate.entry.directory())) {
+            return false;
+        }
         int clones = 0;
         int others = 0;
         for (final Slot slot : slots) {

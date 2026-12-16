@@ -18,7 +18,32 @@ public final class AppSettings {
         DARK
     }
 
+    /** Wie oft die App im Hintergrund abruft. */
+    public enum FetchInterval {
+        /** Gar nicht (Standard). */
+        OFF(0),
+        HOURLY(1),
+        SIX_HOURS(6),
+        DAILY(24);
+
+        private final int hours;
+
+        FetchInterval(
+                final int hours
+        ) {
+            this.hours = hours;
+        }
+
+        /** Abstand in Stunden, 0 bei {@link #OFF}. */
+        public int hours() {
+            return hours;
+        }
+    }
+
     private static final String KEY_THEME = "settings.theme";
+    private static final String KEY_BACKGROUND_FETCH = "settings.background_fetch";
+    private static final String KEY_BACKGROUND_MOBILE = "settings.background_fetch_mobile";
+    private static final String KEY_BACKGROUND_LAST = "settings.background_fetch_last";
     private static final String KEY_SYSTEM_COLORS = "settings.system_colors";
     private static final String KEY_WIFI_ONLY = "settings.wifi_only";
     private static final String TRUE = "true";
@@ -47,6 +72,49 @@ public final class AppSettings {
             @NonNull final ThemeMode mode
     ) {
         store.put(KEY_THEME, Objects.requireNonNull(mode, "mode").name());
+    }
+
+    @NonNull
+    public FetchInterval backgroundFetch() {
+        final String raw = store.get(KEY_BACKGROUND_FETCH).orElse("");
+        for (final FetchInterval interval : FetchInterval.values()) {
+            if (interval.name().equals(raw)) {
+                return interval;
+            }
+        }
+        return FetchInterval.OFF;
+    }
+
+    public void setBackgroundFetch(
+            @NonNull final FetchInterval interval
+    ) {
+        store.put(KEY_BACKGROUND_FETCH, Objects.requireNonNull(interval, "interval").name());
+    }
+
+    /** {@code true}, wenn der Abruf im Hintergrund auch mobile Daten benutzen darf; standardmäßig aus. */
+    public boolean backgroundFetchOnMobileData() {
+        return TRUE.equals(store.get(KEY_BACKGROUND_MOBILE).orElse(FALSE));
+    }
+
+    public void setBackgroundFetchOnMobileData(
+            final boolean enabled
+    ) {
+        store.put(KEY_BACKGROUND_MOBILE, enabled ? TRUE : FALSE);
+    }
+
+    /** Wann der Abruf im Hintergrund zuletzt lief, in Millisekunden; 0, wenn noch nie. */
+    public long lastBackgroundFetchMillis() {
+        try {
+            return Long.parseLong(store.get(KEY_BACKGROUND_LAST).orElse("0"));
+        } catch (final NumberFormatException unreadable) {
+            return 0L;
+        }
+    }
+
+    public void setLastBackgroundFetchMillis(
+            final long millis
+    ) {
+        store.put(KEY_BACKGROUND_LAST, Long.toString(millis));
     }
 
     /** {@code true}, wenn die Farben vom Hintergrundbild kommen (Android 12 und neuer); standardmäßig aus. */
