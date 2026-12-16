@@ -5,6 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import de.lembergmax.gitmax.domain.model.AccountEndpoint;
+import de.lembergmax.gitmax.domain.model.CiRun;
 import de.lembergmax.gitmax.domain.model.ProviderType;
 import de.lembergmax.gitmax.git.RepoStatusReader;
 import de.lembergmax.gitmax.provider.FakeServer;
@@ -120,6 +121,23 @@ public final class CiAlertsTest {
         assertEquals(1, found.get(0).runs().size());
         assertEquals(2L, found.get(0).runs().get(0).id());
         assertEquals(repo, found.get(0).repo());
+    }
+
+    @Test
+    public void withTheStateAtSwitchingOnTheClocksDoNotMatter() {
+        serve(run(1, "failure", "2026-12-16T11:00:00Z"));
+        alerts.enable(repo);
+        alerts.recordPresent(repo);
+        // Lauf 2 scheitert nach der Uhr des Servers vor dem Einschalten, Lauf 3 nennt gar keine Zeit.
+        serve(run(2, "failure", "2026-12-16T11:59:00Z"),
+                "{\"id\":3,\"status\":\"completed\",\"conclusion\":\"failure\"}", run(1, "failure", "2026-12-16T11:00:00Z"));
+
+        final List<CiAlert> found = alerts.check(() -> false);
+        alerts.markReported(found.get(0));
+
+        assertEquals(List.of(2L, 3L), found.get(0).runs().stream().map(CiRun::id).toList());
+        assertEquals(SWITCHED_ON, found.get(0).since());
+        assertTrue(alerts.check(() -> false).isEmpty());
     }
 
     @Test

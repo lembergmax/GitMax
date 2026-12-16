@@ -28,6 +28,7 @@ public final class RepoSettingsStore {
     private static final String NO_BACKGROUND_PREFIX = "repo.no_background_fetch.";
     private static final String CI_ALERT_PREFIX = "repo.ci_alert.";
     private static final String CI_SEEN_PREFIX = "repo.ci_seen.";
+    private static final String CI_BASELINE_PREFIX = "repo.ci_baseline.";
 
     private final KeyValueStore store;
 
@@ -131,6 +132,7 @@ public final class RepoSettingsStore {
             final long since
     ) {
         store.remove(CI_SEEN_PREFIX + repo.getAbsolutePath());
+        store.remove(CI_BASELINE_PREFIX + repo.getAbsolutePath());
         store.put(CI_ALERT_PREFIX + repo.getAbsolutePath(), Long.toString(since));
     }
 
@@ -139,6 +141,20 @@ public final class RepoSettingsStore {
     ) {
         store.remove(CI_ALERT_PREFIX + repo.getAbsolutePath());
         store.remove(CI_SEEN_PREFIX + repo.getAbsolutePath());
+        store.remove(CI_BASELINE_PREFIX + repo.getAbsolutePath());
+    }
+
+    /** Ob die beim Einschalten schon gescheiterten Läufe unter {@link #seenCiRuns} festgehalten sind. */
+    public boolean hasCiBaseline(
+            @NonNull final File repo
+    ) {
+        return store.get(CI_BASELINE_PREFIX + repo.getAbsolutePath()).isPresent();
+    }
+
+    public void setCiBaseline(
+            @NonNull final File repo
+    ) {
+        store.put(CI_BASELINE_PREFIX + repo.getAbsolutePath(), "1");
     }
 
     /** Kennungen der CI-Läufe, die nicht (mehr) gemeldet werden, älteste zuerst. */

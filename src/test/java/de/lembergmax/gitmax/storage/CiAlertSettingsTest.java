@@ -45,9 +45,25 @@ public final class CiAlertSettingsTest {
     }
 
     @Test
+    public void theRecordedStateLastsOnlyAsLongAsThisSwitchingOn() {
+        settings.enableCiAlert(repo, 1L);
+        assertFalse(settings.hasCiBaseline(repo));
+        settings.setCiBaseline(repo);
+        assertTrue(settings.hasCiBaseline(repo));
+
+        settings.enableCiAlert(repo, 2L);
+        assertFalse(settings.hasCiBaseline(repo));
+
+        settings.setCiBaseline(repo);
+        settings.disableCiAlert(repo);
+        assertFalse(settings.hasCiBaseline(repo));
+    }
+
+    @Test
     public void forgettingARepoSwitchesItsAlertOff() {
         settings.enableCiAlert(repo, 1L);
         settings.setSeenCiRuns(repo, List.of(5L));
+        settings.setCiBaseline(repo);
 
         settings.forget(repo);
 

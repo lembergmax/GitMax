@@ -26,7 +26,8 @@ public final class CiAlertRule {
 
     /**
      * @param runs    die zuletzt beendeten Läufe des Repos
-     * @param since   wann die Meldung eingeschaltet wurde, in Millisekunden
+     * @param since   nur später geänderte Läufe zählen, in Millisekunden; {@link Long#MIN_VALUE}, wenn {@code seen} schon alles
+     *                Alte enthält und allein die Kennung entscheidet
      * @param seen    Kennungen der schon gemeldeten (oder beim Einschalten vorhandenen) Läufe
      * @return die neu gescheiterten Läufe, in der Reihenfolge von {@code runs}
      */

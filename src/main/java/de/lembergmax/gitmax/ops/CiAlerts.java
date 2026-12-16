@@ -70,8 +70,9 @@ public final class CiAlerts {
     }
 
     /**
-     * Merkt die jetzt schon gescheiterten Läufe, damit nichts Altes gemeldet wird, auch wenn die Uhr des Geräts von der des
-     * Servers abweicht. Scheitert die Abfrage, schützt der Zeitpunkt des Einschaltens. Blockiert.
+     * Merkt die jetzt schon gescheiterten Läufe, damit nichts Altes gemeldet wird. Danach entscheiden nur noch die Kennungen:
+     * Weicht die Uhr des Geräts von der des Servers ab, geht so kein neuer Lauf verloren. Scheitert die Abfrage, schützt
+     * ersatzweise der Zeitpunkt des Einschaltens. Blockiert.
      */
     public void recordPresent(
             @NonNull final File repo
@@ -83,7 +84,8 @@ public final class CiAlerts {
         try {
             final Optional<CiRepository.Target> target = ci.get().target(repo);
             if (target.isPresent()) {
-                remember(repo, since.getAsLong(), ci.get().failedRuns(target.get()));
+                final List<CiRun> present = ci.get().failedRuns(target.get());
+                recordBaseline(repo, since.getAsLong(), present);
             }
         } catch (final ProviderException | RuntimeException unavailable) {
             Log.w(LOG_TAG, "Present CI runs unknown: " + unavailable.getClass().getSimpleName());
@@ -136,7 +138,9 @@ public final class CiAlerts {
             }
             final List<CiRun> news;
             try {
-                news = CiAlertRule.newFailures(ci.get().failedRuns(target.get()), since, settings.seenCiRuns(directory));
+                // Ohne festgehaltenen Stand trennt nur der Zeitpunkt des Einschaltens Altes von Neuem.
+                final long after = settings.hasCiBaseline(directory) ? Long.MIN_VALUE : since;
+                news = CiAlertRule.newFailures(ci.get().failedRuns(target.get()), after, settings.seenCiRuns(directory));
             } catch (final ProviderException failure) {
                 if (failure.kind() == ProviderException.Kind.NETWORK) {
                     unreachable.add(target.get().accountId());
@@ -148,6 +152,17 @@ public final class CiAlerts {
             // Ein einzelnes Repo darf weder die übrigen noch den Abruf danach verhindern.
             Log.w(LOG_TAG, "CI check failed: " + broken.getClass().getSimpleName());
             return Optional.empty();
+        }
+    }
+
+    private synchronized void recordBaseline(
+            final File repo,
+            final long since,
+            final List<CiRun> present
+    ) {
+        if (settings.ciAlertSince(repo).equals(OptionalLong.of(since))) {
+            remember(repo, since, present);
+            settings.setCiBaseline(repo);
         }
     }
 
