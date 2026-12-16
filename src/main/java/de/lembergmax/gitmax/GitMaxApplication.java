@@ -1,9 +1,15 @@
 package de.lembergmax.gitmax;
 
 import android.app.Application;
+import android.os.Build;
 
+import de.lembergmax.gitmax.crash.CrashEnvironment;
+import de.lembergmax.gitmax.crash.CrashRecorder;
 import de.lembergmax.gitmax.git.JgitEnvironment;
 import de.lembergmax.gitmax.ui.common.Appearance;
+
+import java.io.File;
+import java.time.ZoneId;
 
 /**
  * Einstiegspunkt der App. Richtet vor jeder Git-Nutzung die JGit-Umgebung ein und baut die
@@ -11,13 +17,21 @@ import de.lembergmax.gitmax.ui.common.Appearance;
  */
 public final class GitMaxApplication extends Application {
 
+    private static final String CRASH_DIRECTORY = "crash";
+
     private ServiceLocator services;
 
     @Override
     public void onCreate() {
         super.onCreate();
+        // Zuerst, damit auch ein Absturz beim Start im Protokoll steht.
+        final CrashRecorder crashes = new CrashRecorder(new File(getFilesDir(), CRASH_DIRECTORY),
+                new CrashEnvironment(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, Build.VERSION.RELEASE,
+                        Build.VERSION.SDK_INT, Build.MANUFACTURER, Build.MODEL),
+                ZoneId.systemDefault(), System::currentTimeMillis);
+        crashes.install();
         JgitEnvironment.install(this);
-        services = new ServiceLocator(this);
+        services = new ServiceLocator(this, crashes);
         Appearance.applyNightMode(services.settings().themeMode());
         // Vor dem ersten neuen Vorgang aufräumen, damit kein halber Klon einem neuen im Weg steht.
         services.io().execute(services::cleanUpInterruptedClones);

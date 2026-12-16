@@ -1050,4 +1050,18 @@
     <string name="forge_checkout_confirm">Check out</string>
     <string name="forge_checkout_started">Started</string>
     <string name="forge_checkout_not_cloned">Clone this repo to check out the branch.</string>
+    <!-- Crash report -->
+    <string name="crash_title">Last crash</string>
+    <string name="crash_hint_title">GitMax closed unexpectedly last time</string>
+    <string name="crash_hint_body">A report is kept on this phone only. Nothing is sent.</string>
+    <string name="crash_view">View</string>
+    <string name="crash_summary_fatal">%1$s · the app closed</string>
+    <string name="crash_summary_background">%1$s · background error</string>
+    <string name="crash_kind_fatal">This error closed GitMax.</string>
+    <string name="crash_kind_background">Background error. GitMax kept running.</string>
+    <string name="crash_privacy">Stays on this phone until you copy it. Tokens, passwords in addresses and private keys are blacked out where they are recognised, so read it before you pass it on.</string>
+    <string name="crash_none">There is no report.</string>
+    <string name="crash_copy">Copy</string>
+    <string name="crash_delete">Delete</string>
+    <string name="crash_copied">Report copied</string>
 </resources>

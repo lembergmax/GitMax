@@ -97,6 +97,11 @@
         android:label="@string/ssh_keys_title" />
 
     <fragment
+        android:id="@+id/crashReportFragment"
+        android:name="de.lembergmax.gitmax.ui.crash.CrashReportFragment"
+        android:label="@string/crash_title" />
+
+    <fragment
         android:id="@+id/aboutFragment"
         android:name="de.lembergmax.gitmax.ui.settings.AboutFragment"
         android:label="@string/about_title" />
