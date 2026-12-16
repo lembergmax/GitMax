@@ -522,7 +522,7 @@ public final class JgitEngine implements GitEngine {
         // Den Namen nennt der Server; ausgecheckt wird nur, was nach dem Abruf wirklich da ist.
         final Ref tracking = repository.exactRef(Constants.R_REMOTES + Constants.DEFAULT_REMOTE_NAME + "/" + branch);
         if (tracking == null) {
-            throw new GitFailureException(GitFailureKind.NOT_FOUND, "The branch of the request is gone: " + branch, null);
+            throw new GitFailureException(GitFailureKind.REQUEST_OUTDATED, "The branch of the request is gone: " + branch, null);
         }
         if (repository.exactRef(Constants.R_HEADS + branch) == null) {
             BranchOperations.checkoutNewTrackingBranch(git, branch, Constants.DEFAULT_REMOTE_NAME + "/" + branch);
@@ -568,17 +568,17 @@ public final class JgitEngine implements GitEngine {
         } catch (final TransportException failure) {
             // JGit meldet eine fehlende Referenz als Übertragungsfehler.
             if (failure.getMessage() != null && failure.getMessage().contains(request.requestRef())) {
-                throw new GitFailureException(GitFailureKind.NOT_FOUND, "The server has no " + request.requestRef(), failure);
+                throw new GitFailureException(GitFailureKind.REQUEST_OUTDATED, "The server has no " + request.requestRef(), failure);
             }
             throw failure;
         }
         final Ref head = fetched.getAdvertisedRef(request.requestRef());
         if (head == null) {
-            throw new GitFailureException(GitFailureKind.NOT_FOUND, "The server has no " + request.requestRef(), null);
+            throw new GitFailureException(GitFailureKind.REQUEST_OUTDATED, "The server has no " + request.requestRef(), null);
         }
         final String sha = head.getObjectId().getName();
         if (!request.expectedSha().isEmpty() && !sha.equalsIgnoreCase(request.expectedSha())) {
-            throw new GitFailureException(GitFailureKind.REMOTE_CHANGED, "The request moved while it was shown", null);
+            throw new GitFailureException(GitFailureKind.REQUEST_OUTDATED, "The request moved while it was shown", null);
         }
         git.checkout().setName(sha).call();
         return CheckoutResult.DETACHED;

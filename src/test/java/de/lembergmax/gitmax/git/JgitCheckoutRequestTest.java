@@ -84,6 +84,7 @@ public final class JgitCheckoutRequestTest {
 
         assertEquals(CheckoutResult.BRANCH, checkout(sameRepo("feature")));
 
+        assertEquals("feature", branch());
         assertTrue(new File(work, "mehr.txt").isFile());
     }
 
@@ -115,10 +116,10 @@ public final class JgitCheckoutRequestTest {
 
     @Test
     public void aRequestThatMovedOrIsGoneIsNotCheckedOut() throws Exception {
-        assertEquals(GitFailureKind.REMOTE_CHANGED,
+        assertEquals(GitFailureKind.REQUEST_OUTDATED,
                 kindOf(fork(1, "1234567890123456789012345678901234567890")));
-        assertEquals(GitFailureKind.NOT_FOUND, kindOf(fork(9, "")));
-        assertEquals(GitFailureKind.NOT_FOUND, kindOf(sameRepo("weg")));
+        assertEquals(GitFailureKind.REQUEST_OUTDATED, kindOf(fork(9, "")));
+        assertEquals(GitFailureKind.REQUEST_OUTDATED, kindOf(sameRepo("weg")));
         assertEquals("main", branch());
     }
 
