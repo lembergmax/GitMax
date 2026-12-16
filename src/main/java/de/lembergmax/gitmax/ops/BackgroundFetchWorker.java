@@ -33,6 +33,8 @@ public final class BackgroundFetchWorker extends Worker {
         }
         final List<String> news = services.backgroundFetch().run(this::isStopped);
         services.settings().setLastBackgroundFetchMillis(System.currentTimeMillis());
+        // Hier auf dem Worker-Thread, damit Android den Prozess nicht vorher beendet.
+        services.widgets().refreshNow();
         // Wer die App gerade vor sich hat, sieht die Zähler in „Lokal“; eine Meldung wäre doppelt.
         if (!news.isEmpty() && !appVisible()) {
             notifyOf(news);

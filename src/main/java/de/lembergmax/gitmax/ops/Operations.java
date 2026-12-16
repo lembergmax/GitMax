@@ -1,9 +1,11 @@
 package de.lembergmax.gitmax.ops;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import de.lembergmax.gitmax.domain.GitFailureException;
 import de.lembergmax.gitmax.domain.model.CloneRequest;
+import de.lembergmax.gitmax.domain.model.CommitRequest;
 import de.lembergmax.gitmax.domain.model.PushRequest;
 import de.lembergmax.gitmax.domain.model.RequestCheckout;
 import de.lembergmax.gitmax.domain.model.UpdateOutcome;
@@ -38,6 +40,19 @@ public final class Operations {
         Objects.requireNonNull(request, "request");
         return new Task(OperationKind.UPDATE, request.repo().getName(), request.repo(), (engine, progress) ->
                 outcomeOf(engine.update(request, progress)));
+    }
+
+    /**
+     * Committet alle Änderungen (wenn {@code commit} da ist), aktualisiert nach {@code strategy} und pusht. Wiederholt die
+     * Warteschlange den Vorgang, committet er nicht noch einmal.
+     */
+    @NonNull
+    public static Operation sync(
+            @NonNull final File repo,
+            @NonNull final UpdateRequest.Strategy strategy,
+            @Nullable final CommitRequest commit
+    ) {
+        return new SyncOperation(repo, strategy, commit);
     }
 
     @NonNull

@@ -1,9 +1,10 @@
 package de.lembergmax.gitmax.ui;
 
 /**
- * Die Aktionen der Kurzbefehle auf dem App-Symbol ({@code res/xml/shortcuts.xml}). Sie kommen als Intent in {@link MainActivity}.
- * Der Intent ist von außen auslösbar; die Aktionen können darum nur Bildschirme öffnen und „Alle aktualisieren“ anstoßen, nichts
- * Zerstörendes, und tragen keine Daten.
+ * Die Aktionen der Kurzbefehle auf dem App-Symbol ({@code res/xml/shortcuts.xml}) und des Widgets. Sie kommen als Intent in
+ * {@link MainActivity}. Der Intent ist von außen auslösbar; die Aktionen können darum nur Bildschirme oder einen Dialog öffnen und
+ * „Alle aktualisieren“ anstoßen, nichts Zerstörendes, und committen oder pushen nie selbst. Die einzige Angabe, die sie tragen
+ * (der Pfad eines Repos), gilt nur, wenn er genau ein Repo der Arbeitsordner nennt.
  */
 public final class ShortcutActions {
 
@@ -18,6 +19,15 @@ public final class ShortcutActions {
 
     /** Öffnet „Lokal“ mit den Repos, die hinterherhängen (Ziel der Benachrichtigung über Neues). */
     public static final String SHOW_BEHIND = "de.lembergmax.gitmax.action.SHOW_BEHIND";
+
+    /** Öffnet das Repo aus {@link #EXTRA_REPO}. */
+    public static final String OPEN_REPO = "de.lembergmax.gitmax.action.OPEN_REPO";
+
+    /** Öffnet für das Repo aus {@link #EXTRA_REPO} den Sync-Dialog, der immer erst nach Bestätigung startet. */
+    public static final String SYNC_REPO = "de.lembergmax.gitmax.action.SYNC_REPO";
+
+    /** Pfad des Repos zu {@link #OPEN_REPO} und {@link #SYNC_REPO}. */
+    public static final String EXTRA_REPO = "de.lembergmax.gitmax.extra.REPO";
 
     private ShortcutActions() {
     }

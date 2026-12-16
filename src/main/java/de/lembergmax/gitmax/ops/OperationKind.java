@@ -12,5 +12,7 @@ public enum OperationKind {
     /** Fehlende LFS-Inhalte laden. */
     LFS,
     /** Ein neues Repo beim Anbieter anlegen, lokal einrichten und zum ersten Mal pushen. */
-    CREATE
+    CREATE,
+    /** Alles committen, aktualisieren und pushen. */
+    SYNC
 }

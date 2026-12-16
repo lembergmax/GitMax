@@ -213,4 +213,15 @@
             app:cornerRadius="@dimen/radius_l"
             app:iconGravity="top" />
     </LinearLayout>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/action_sync"
+        style="@style/Widget.GitMax.Button.Tonal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_2"
+        android:text="@string/sync_action"
+        app:cornerRadius="@dimen/radius_l"
+        app:icon="@drawable/ic_swap_vert"
+        app:iconGravity="textStart" />
 </LinearLayout>

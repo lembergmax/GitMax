@@ -20,7 +20,9 @@ public enum OperationOutcome {
     /** Losgelöst auf dem Stand eines Requests aus einem fremden Repo. */
     CHECKED_OUT_DETACHED,
     /** Die fehlenden LFS-Inhalte sind da. */
-    LFS_LOADED;
+    LFS_LOADED,
+    /** Committet, aktualisiert und gepusht, was anstand. */
+    SYNCED;
 
     /** {@code true}, wenn der Vorgang sich nicht ausgeführt hat (kein Upstream, losgelöster HEAD). */
     public boolean isSkipped() {

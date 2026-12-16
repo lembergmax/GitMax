@@ -48,6 +48,7 @@ import de.lembergmax.gitmax.storage.SharedPreferencesKeyValueStore;
 import de.lembergmax.gitmax.storage.WorkspaceStore;
 import de.lembergmax.gitmax.ui.lock.AppLock;
 import de.lembergmax.gitmax.ui.lock.BiometricUnlockPrompts;
+import de.lembergmax.gitmax.widget.WidgetUpdater;
 
 import java.io.File;
 import java.util.Objects;
@@ -77,6 +78,7 @@ public final class ServiceLocator {
     private final GitAdvanced advanced;
     private final OperationRepository operations;
     private final BackgroundFetch backgroundFetch;
+    private final WidgetUpdater widgets;
     private ForgeRepository forge;
     private UpdateService updates;
     private final RepoSettingsStore repoSettings;
@@ -144,6 +146,10 @@ public final class ServiceLocator {
                 new AndroidNetworkPolicy(app, settings)
         );
         this.operations = new OperationRepository(app, queue, cloneJournal, io);
+        this.widgets = new WidgetUpdater(app, workspace, localRepos, queue,
+                Executors.newSingleThreadExecutor(WorkerThreads.named("gitmax-widget", crashes::recordBackground)),
+                settings::appLock);
+        queue.addListener(widgets::onOperations);
         this.forge = new ForgeRepository(accounts, remoteRepos, localRepos, ForgeClient::forProvider);
         this.backgroundFetch = new BackgroundFetch(localRepos, repoSettings, engine, advanced, queue,
                 new SharedPreferencesKeyValueStore(app, STATE_FILE));
@@ -244,6 +250,12 @@ public final class ServiceLocator {
     @NonNull
     public BackgroundFetch backgroundFetch() {
         return backgroundFetch;
+    }
+
+    /** Hält das Widget auf dem Startbildschirm aktuell. */
+    @NonNull
+    public WidgetUpdater widgets() {
+        return widgets;
     }
 
     /** Bestimmt die Commit-Identität je Repo. */
