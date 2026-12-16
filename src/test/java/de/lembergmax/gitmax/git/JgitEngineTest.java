@@ -134,7 +134,8 @@ public final class JgitEngineTest {
         final GitFailureException failure = assertThrows(GitFailureException.class, () ->
                 broken.cloneRepository(new CloneRequest(url, work, null, false, false), GitProgress.NONE));
 
-        assertTrue(failure.kind() == GitFailureKind.NOT_FOUND || failure.kind() == GitFailureKind.NOT_A_REPO);
+        assertTrue("Die Art war " + failure.kind() + ": " + failure.getMessage(),
+                failure.kind() == GitFailureKind.NOT_FOUND || failure.kind() == GitFailureKind.NOT_A_REPO);
         assertFalse(work.exists());
     }
 
