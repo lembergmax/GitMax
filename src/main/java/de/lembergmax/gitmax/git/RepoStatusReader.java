@@ -2,6 +2,8 @@ package de.lembergmax.gitmax.git;
 
 import androidx.annotation.NonNull;
 
+import de.lembergmax.gitmax.git.lfs.LfsContent;
+
 import de.lembergmax.gitmax.domain.model.RepoStatus;
 
 import org.eclipse.jgit.api.Git;
@@ -46,6 +48,7 @@ public final class RepoStatusReader {
     ) throws IOException, GitAPIException {
         Objects.requireNonNull(directory, "directory");
         try (Git git = Git.open(directory)) {
+            LfsContent.settle(git.getRepository());
             return withStatus(quick(git.getRepository()), git.status().call());
         }
     }

@@ -34,6 +34,8 @@ public final class OperationTexts {
                 return context.getString(R.string.op_kind_create);
             case CHECKOUT:
                 return context.getString(R.string.op_kind_checkout);
+            case LFS:
+                return context.getString(R.string.op_kind_lfs);
             case PUSH:
             default:
                 return context.getString(R.string.op_kind_push);
@@ -167,6 +169,8 @@ public final class OperationTexts {
                 return R.string.op_outcome_checked_out_own;
             case CHECKED_OUT_DETACHED:
                 return R.string.op_outcome_checked_out_detached;
+            case LFS_LOADED:
+                return R.string.op_outcome_lfs_loaded;
             case PUSHED:
             default:
                 return R.string.op_outcome_pushed;
@@ -224,6 +228,8 @@ public final class OperationTexts {
                 return R.string.op_failure_metered;
             case REQUEST_OUTDATED:
                 return R.string.op_failure_request_outdated;
+            case LFS_MISSING:
+                return R.string.op_failure_lfs_missing;
             case REMOTE_CHANGED:
                 return R.string.op_failure_remote_changed;
             case LOCKED:

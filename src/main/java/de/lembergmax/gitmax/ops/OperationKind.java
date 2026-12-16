@@ -9,6 +9,8 @@ public enum OperationKind {
     PUSH,
     /** Den Stand eines Pull-/Merge-Requests holen und auschecken. */
     CHECKOUT,
+    /** Fehlende LFS-Inhalte laden. */
+    LFS,
     /** Ein neues Repo beim Anbieter anlegen, lokal einrichten und zum ersten Mal pushen. */
     CREATE
 }

@@ -49,6 +49,8 @@ public enum GitFailureKind {
     METERED_NETWORK,
     /** Die Adresse ist unverschlüsselt (http://), das Konto des Hosts aber über HTTPS verknüpft: Das Token geht nicht im Klartext raus. */
     INSECURE_TRANSPORT,
+    /** Eine LFS-Datei ist weder auf dem Server noch auf dem Gerät in Ordnung zu haben. */
+    LFS_MISSING,
     /** Der Request wurde seit dem Laden geändert, oder sein Branch ist weg: neu laden und noch einmal. */
     REQUEST_OUTDATED,
     /**

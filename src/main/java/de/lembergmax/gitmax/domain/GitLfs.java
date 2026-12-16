@@ -6,8 +6,8 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Erkennt Git LFS an dem, was im Arbeitsbaum liegt. GitMax lädt und sendet LFS-Inhalte nicht (siehe Spike-Befund in
- * {@code CLAUDE.md}): Eine LFS-Datei ist hier nur ihr Zeiger. Diese Klasse sorgt dafür, dass die Oberfläche das benennt.
+ * Das Zeigerformat von Git LFS: Im Repo liegt statt einer großen Datei ein kleiner Text mit Prüfsumme und Größe. Die Inhalte
+ * selbst holt und schickt {@code git/lfs}.
  */
 public final class GitLfs {
 
@@ -16,10 +16,16 @@ public final class GitLfs {
             @NonNull String oid,
             long size
     ) {
+
+        /** Der Zeiger als Text, genau so, wie Git LFS ihn schreibt. */
+        @NonNull
+        public String encode() {
+            return VERSION_LINE_PREFIX + "v1\n" + OID_PREFIX + oid + "\n" + SIZE_PREFIX + size + "\n";
+        }
     }
 
     /** Ein Zeiger ist ein kleiner Text; größere Dateien sind nie einer. */
-    private static final int MAX_POINTER_CHARS = 1024;
+    public static final int MAX_POINTER_BYTES = 1024;
     private static final String VERSION_LINE_PREFIX = "version https://git-lfs.github.com/spec/";
     private static final String LEGACY_VERSION_LINE_PREFIX = "version https://hawser.github.com/spec/";
     private static final String OID_PREFIX = "oid sha256:";
@@ -35,7 +41,7 @@ public final class GitLfs {
             @NonNull final CharSequence text
     ) {
         Objects.requireNonNull(text, "text");
-        if (text.length() == 0 || text.length() > MAX_POINTER_CHARS) {
+        if (text.length() == 0 || text.length() > MAX_POINTER_BYTES) {
             return Optional.empty();
         }
         final String[] lines = text.toString().split("\n", -1);

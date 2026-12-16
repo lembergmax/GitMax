@@ -59,4 +59,8 @@
         <item quantity="one">%d repo has new commits</item>
         <item quantity="other">%d repos have new commits</item>
     </plurals>
+    <plurals name="repo_lfs_missing">
+        <item quantity="one">%1$d LFS file is not downloaded (%2$s). A small pointer file stands in its place.</item>
+        <item quantity="other">%1$d LFS files are not downloaded (%2$s). Small pointer files stand in their place.</item>
+    </plurals>
 </resources>

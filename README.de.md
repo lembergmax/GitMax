@@ -105,6 +105,8 @@ Verlauf mit Filtern und Diff · Branches (wechseln, anlegen, umbenennen, lösche
 
 **Pull-Requests und Issues** (nur lesen): im Repo-Menü für dieses Repo, oder unter *Entdecken* für die offenen Requests all deiner Konten. Branches, Prüfergebnis, Beschreibung und Gespräch; zum Antworten im Browser öffnen. Bei geklonten Repos lässt sich der Branch eines Requests auschecken (aus einem Fork nur als losgelöster Commit).
 
+**Git LFS:** Dateien aus LFS kommen als kleine Zeigerdateien an. Die Repo-Seite nennt, wie viele fehlen und wie groß sie sind, und *Laden* holt sie, mit Fortschritt, Abbrechen und Fortsetzen. Geänderte LFS-Dateien werden als Zeiger committet, ihr Inhalt geht beim nächsten Push zum Server. GitMax behält eine Kopie unter `.git/lfs`, deshalb holen Verwerfen und Branch-Wechsel eine geladene Datei ohne neuen Download zurück.
+
 **Abruf im Hintergrund** (Einstellungen, standardmäßig aus): stündlich, alle sechs Stunden oder täglich, nur in ungemessenen Netzen, sofern du mobile Daten nicht erlaubst. Eine Benachrichtigung nennt die Repos mit neuen Commits; zusammengeführt wird nichts. Einzelne Repos lassen sich ausnehmen.
 
 **Dateien:** Dateibaum mit Git-Markierungen, Viewer und einfacher Editor (Zeilennummern, Suchen und Ersetzen, Syntaxfärbung, Zeilenenden und BOM bleiben erhalten, Speichern atomar) und *Speichern und committen*.
@@ -128,7 +130,7 @@ adb install -r build/outputs/apk/debug/GitMax-debug.apk
 
 Voraussetzungen: JDK 21 und das Android SDK (Plattform 36, Build-Tools 36.1.0); der SDK-Pfad steht in `local.properties` (`sdk.dir=…`). Unter Windows `gradlew.bat`. Ein signierter Release-Build braucht einen eigenen Keystore, siehe [Bauen und testen](#bauen-und-testen).
 
-> **Stand:** GitMax 0.4.0 ist eine frühe Fassung. Sie wurde auf einem Android-15-Emulator gegen lokale Testserver (HTTP und SSH) entwickelt und geprüft. Echte GitHub- und GitLab-Konten und echte Geräte werden noch getestet; rechne mit Ecken und Kanten und melde, was dir auffällt.
+> **Stand:** GitMax 0.5.0 ist eine frühe Fassung. Sie wurde auf einem Android-15-Emulator gegen lokale Testserver (HTTP und SSH) entwickelt und geprüft. Echte GitHub- und GitLab-Konten und echte Geräte werden noch getestet; rechne mit Ecken und Kanten und melde, was dir auffällt.
 
 ## Erste Schritte
 
@@ -173,7 +175,7 @@ flowchart TD
 
 ## Grenzen
 
-- **Git LFS** wird nicht unterstützt. LFS-Dateien bleiben kleine Zeiger-Dateien, die Oberfläche weist darauf hin. Der LFS-Download von JGit zeigt keinen Fortschritt, lässt sich nicht abbrechen oder fortsetzen und nutzt die Zugangsdaten der App nicht; große Dateien lägen doppelt im Speicher (der Telefonspeicher kennt keine Hardlinks), und es geht von Haus aus nur über HTTPS.
+- **Git LFS:** Geladen wird nur auf Knopfdruck und nur über HTTP(S) (ein SSH-Remote nutzt das Konto desselben Servers). Die Dateien belegen auf dem Handy den doppelten Platz, eine `.lfsconfig` im Repo wird ignoriert, und Dateisperren gibt es nicht.
 - Keine Git-Hooks (JGit führt keine aus), keine GPG-Signierung, kein Partial Clone, kein interaktives Rebase.
 - Der Telefonspeicher verbietet Symlinks, Hardlinks und einige Zeichen in Dateinamen; ein Repo mit solchen Dateien lässt sich nicht klonen.
 - Dateien über 2 MiB öffnet der Viewer nur auf Nachfrage und langsam; der Editor bearbeitet bis etwa 1 MiB.

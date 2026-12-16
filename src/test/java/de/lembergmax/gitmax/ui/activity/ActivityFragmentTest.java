@@ -174,6 +174,92 @@ public final class ActivityFragmentTest {
     }
 
     @Test
+    public void aRunningOperationShowsItsProgressAndTheNextOneWaitsBehindIt() throws Exception {
+        final CountDownLatch running = new CountDownLatch(1);
+        final Body untilCancelled = (engine, progress) -> {
+            progress.onProgress(GitProgress.Phase.RECEIVING, 0.5f);
+            running.countDown();
+            while (!progress.isCancelled()) {
+                pause();
+            }
+            throw new GitFailureException(GitFailureKind.CANCELLED, "Cancelled", null);
+        };
+        operations.enqueue(operation("gleich", untilCancelled));
+        operations.enqueue(operation("gleich", untilCancelled));
+        assertTrue(running.await(WAIT_MS, TimeUnit.MILLISECONDS));
+        awaitRunning();
+        final FragmentScenario<ActivityFragment> scenario = launch();
+
+        scenario.onFragment(fragment -> {
+            ShadowLooper.idleMainLooper();
+            final RecyclerView list = fragment.requireView().findViewById(R.id.list);
+            layOut(list);
+            // Überschrift, der laufende und der wartende Vorgang desselben Ordners
+            assertEquals(3, list.getAdapter().getItemCount());
+            for (int row = 1; row <= 2; row += 1) {
+                assertEquals(app.getString(R.string.activity_cancel),
+                        list.getChildAt(row).findViewById(R.id.action).getContentDescription().toString());
+                assertFalse(list.getChildAt(row).isClickable());
+            }
+            final MaterialToolbar toolbar = fragment.requireView().findViewById(R.id.toolbar);
+            assertTrue(toolbar.getMenu().performIdentifierAction(R.id.action_cancel_all, 0));
+        });
+        awaitIdle();
+        scenario.onFragment(fragment -> {
+            final RecyclerView list = fragment.requireView().findViewById(R.id.list);
+            layOut(list);
+            assertEquals(3, list.getAdapter().getItemCount());
+            assertTrue(list.getChildAt(1).isClickable());
+        });
+    }
+
+    @Test
+    public void anUnknownServerCanBeCheckedFromTheDetails() throws Exception {
+        operations.enqueue(operation("streit", (engine, progress) -> {
+            throw new GitFailureException(GitFailureKind.CONFLICT, "Merge conflict", null);
+        }));
+        awaitIdle();
+        operations.enqueue(operation("fremd", (engine, progress) -> {
+            throw new GitFailureException(GitFailureKind.HOST_KEY_UNKNOWN, "Unknown server", List.of("git.invalid"), null);
+        }));
+        awaitIdle();
+        final FragmentScenario<ActivityFragment> scenario = launch();
+
+        scenario.onFragment(fragment -> {
+            ShadowLooper.idleMainLooper();
+            final RecyclerView list = fragment.requireView().findViewById(R.id.list);
+            layOut(list);
+            // Neuestes zuerst
+            list.getChildAt(1).performClick();
+
+            final AlertDialog dialog = (AlertDialog) ShadowDialog.getLatestDialog();
+            final CharSequence message = ((TextView) dialog.findViewById(android.R.id.message)).getText();
+            assertTrue(message.toString(), message.toString().contains("git.invalid"));
+            assertEquals(app.getString(R.string.activity_check_server),
+                    dialog.getButton(Dialog.BUTTON_NEGATIVE).getText().toString());
+        });
+    }
+
+    @Test
+    public void aSuccessHasNothingTechnicalToShow() throws Exception {
+        operations.enqueue(operation("gut", (engine, progress) -> OperationOutcome.FETCHED));
+        awaitIdle();
+        final FragmentScenario<ActivityFragment> scenario = launch();
+
+        scenario.onFragment(fragment -> {
+            ShadowLooper.idleMainLooper();
+            final RecyclerView list = fragment.requireView().findViewById(R.id.list);
+            layOut(list);
+            list.getChildAt(1).performClick();
+
+            final AlertDialog dialog = (AlertDialog) ShadowDialog.getLatestDialog();
+            assertTrue(dialog.isShowing());
+            assertEquals(View.GONE, dialog.getButton(Dialog.BUTTON_NEUTRAL).getVisibility());
+            assertEquals(View.GONE, dialog.getButton(Dialog.BUTTON_NEGATIVE).getVisibility());
+        });
+    }
+
+    @Test
     public void theEmptyStateLeadsToDiscover() {
         final FragmentScenario<ActivityFragment> scenario = launch();
 

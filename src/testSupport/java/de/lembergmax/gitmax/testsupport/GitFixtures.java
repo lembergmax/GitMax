@@ -2,14 +2,18 @@ package de.lembergmax.gitmax.testsupport;
 
 import androidx.annotation.NonNull;
 
+import de.lembergmax.gitmax.git.GitCredentials;
+
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.lib.PersonIdent;
+import org.eclipse.jgit.transport.UsernamePasswordCredentialsProvider;
 import org.eclipse.jgit.util.FileUtils;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.Map;
 
 /**
  * Bereitet Remotes für Gerätetests vor. Liegt in der App (nur Debug und {@code minified}, nie im
@@ -86,6 +90,51 @@ public final class GitFixtures {
             git.commit().setMessage("Ausgangsstand").setAuthor(IDENT).setCommitter(IDENT).call();
             // Als Paket packen: so liefert der Server im Test die Objekte wie ein echter.
             git.gc().call();
+        }
+    }
+
+    /** Füllt das Remote mit den genannten Dateien (Pfad und Inhalt). */
+    public static void seedWithFiles(
+            @NonNull final File remote,
+            @NonNull final File scratch,
+            @NonNull final Map<String, String> files
+    ) throws Exception {
+        seed(remote, scratch, work -> {
+            for (final Map.Entry<String, String> file : files.entrySet()) {
+                write(new File(work, file.getKey()), file.getValue());
+            }
+        });
+    }
+
+    /** Setzt einen Wert in der Konfiguration eines Repos. */
+    public static void configure(
+            @NonNull final File repo,
+            @NonNull final String section,
+            @NonNull final String name,
+            @NonNull final String value
+    ) throws Exception {
+        try (Git git = Git.open(repo)) {
+            git.getRepository().getConfig().setString(section, null, name, value);
+            git.getRepository().getConfig().save();
+        }
+    }
+
+    /** Zugangsdaten, die für jede Adresse gelten; nur für Testserver. */
+    @NonNull
+    public static GitCredentials credentials(
+            @NonNull final String login,
+            @NonNull final String token
+    ) {
+        return url -> new UsernamePasswordCredentialsProvider(login, token);
+    }
+
+    /** Die im Index vermerkte Größe einer Datei; {@code 0}, solange Git ihren Stand für unsicher hält. */
+    public static long indexedLength(
+            @NonNull final File repo,
+            @NonNull final String path
+    ) throws Exception {
+        try (Git git = Git.open(repo)) {
+            return git.getRepository().readDirCache().getEntry(path).getLength();
         }
     }
 

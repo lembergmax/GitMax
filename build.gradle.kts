@@ -45,8 +45,8 @@ android {
         // Java-17-Klassenbibliothek ab Android 14 mitbringt (z. B. InputStream.readNBytes → API 33).
         minSdk = 34
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.5.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -99,6 +99,9 @@ android {
     sourceSets {
         getByName("debug") { java.srcDir("src/testSupport/java") }
         getByName("minified") { java.srcDir("src/testSupport/java") }
+        // Der LFS-Testserver dient den JVM-Tests und den Gerätetests.
+        getByName("test") { java.srcDir("src/sharedTest/java") }
+        getByName("androidTest") { java.srcDir("src/sharedTest/java") }
     }
 
     testBuildType = providers.gradleProperty("testBuildType").getOrElse("debug")
@@ -244,6 +247,7 @@ val coverageFloors = mapOf(
     "de.lembergmax.gitmax.domain.model" to (0.98 to 0.88),
     "de.lembergmax.gitmax.domain.syntax" to (0.99 to 0.94),
     "de.lembergmax.gitmax.git" to (0.87 to 0.76),
+    "de.lembergmax.gitmax.git.lfs" to (0.88 to 0.69),
     "de.lembergmax.gitmax.git.ssh" to (0.92 to 0.79),
     "de.lembergmax.gitmax.ops" to (0.87 to 0.74),
     "de.lembergmax.gitmax.update" to (0.88 to 0.79),
@@ -430,9 +434,6 @@ dependencies {
     implementation(libs.slf4j.android)
 
     testImplementation(libs.junit)
-    // LFS-Spike (M10, Entscheidung: LFS bleibt aus): nur im Testpfad, damit LfsSpikeTest den Befund prüfbar hält.
-    // Das Modul (und gson) gehört bewusst nicht in die App.
-    testImplementation(libs.jgit.lfs)
     // org.json ist auf dem Android-Gerät Teil der Plattform, in JVM-Unit-Tests aber nur ein Stub
     // (mit unitTests.isReturnDefaultValues = true liefert jeder Aufruf still einen Default statt zu
     // parsen). Das legt eine echte Implementierung ausschließlich auf den Unit-Test-Klassenpfad –

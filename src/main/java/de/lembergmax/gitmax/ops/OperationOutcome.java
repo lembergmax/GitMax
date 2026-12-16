@@ -18,7 +18,9 @@ public enum OperationOutcome {
     /** Auf dem Branch des Requests, der eigene Commits behalten hat. */
     CHECKED_OUT_OWN_COMMITS,
     /** Losgelöst auf dem Stand eines Requests aus einem fremden Repo. */
-    CHECKED_OUT_DETACHED;
+    CHECKED_OUT_DETACHED,
+    /** Die fehlenden LFS-Inhalte sind da. */
+    LFS_LOADED;
 
     /** {@code true}, wenn der Vorgang sich nicht ausgeführt hat (kein Upstream, losgelöster HEAD). */
     public boolean isSkipped() {

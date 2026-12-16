@@ -59,4 +59,8 @@
         <item quantity="one">%d Repo hat neue Commits</item>
         <item quantity="other">%d Repos haben neue Commits</item>
     </plurals>
+    <plurals name="repo_lfs_missing">
+        <item quantity="one">%1$d LFS-Datei ist nicht geladen (%2$s). An ihrer Stelle liegt eine kleine Zeigerdatei.</item>
+        <item quantity="other">%1$d LFS-Dateien sind nicht geladen (%2$s). An ihrer Stelle liegen kleine Zeigerdateien.</item>
+    </plurals>
 </resources>
