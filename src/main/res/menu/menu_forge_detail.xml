@@ -5,10 +5,10 @@
         android:id="@+id/action_reload"
         android:icon="@drawable/ic_refresh"
         android:title="@string/forge_reload"
-        app:showAsAction="always" />
+        app:showAsAction="ifRoom" />
     <item
         android:id="@+id/action_open_web"
         android:icon="@drawable/ic_open_in_new"
         android:title="@string/repo_menu_open_web"
-        app:showAsAction="always" />
+        app:showAsAction="ifRoom" />
 </menu>

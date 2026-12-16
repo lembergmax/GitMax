@@ -31,9 +31,16 @@ final class ForgeDetailAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
     void show(
             @NonNull final ForgeDetailViewModel.State next
     ) {
+        final int before = getItemCount();
         state = next;
-        // Kopf und Gespräch kommen je einmal; ein Abgleich Zeile für Zeile lohnt nicht.
-        notifyDataSetChanged();
+        if (before == 0) {
+            notifyItemRangeInserted(0, getItemCount());
+            return;
+        }
+        // Der Kopf ändert sich, das Gespräch kommt als Ganzes; ein Abgleich Zeile für Zeile lohnt nicht.
+        notifyItemChanged(0);
+        notifyItemRangeRemoved(1, before - 1);
+        notifyItemRangeInserted(1, getItemCount() - 1);
     }
 
     @Override
