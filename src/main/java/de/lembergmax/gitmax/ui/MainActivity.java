@@ -27,8 +27,12 @@ import de.lembergmax.gitmax.ui.common.Tabs;
 import de.lembergmax.gitmax.ui.crash.CrashHintDialogFragment;
 import de.lembergmax.gitmax.ui.discover.DiscoverFragment;
 import de.lembergmax.gitmax.ui.local.LocalFragment;
+import de.lembergmax.gitmax.ui.repo.RepoDetailFragment;
+import de.lembergmax.gitmax.ui.sync.SyncDialogFragment;
 import de.lembergmax.gitmax.ui.update.UpdateDialogFragment;
 
+import java.io.File;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -53,6 +57,13 @@ public final class MainActivity extends AppCompatActivity {
         // Unterseiten (Konto verbinden, Detail …) haben einen Zurück-Pfeil und brauchen die Leiste nicht.
         navController.addOnDestinationChangedListener((controller, destination, arguments) ->
                 navigation.setVisibility(isTopLevel(destination.getId()) ? View.VISIBLE : View.GONE));
+        getSupportFragmentManager().setFragmentResultListener(SyncDialogFragment.RESULT_KEY, this, (key, result) -> {
+            // Nur der Dialog aus dem Widget meldet sich hier; die Bildschirme zeigen ihre Dialoge in eigenen Managern.
+            final int started = result.getInt(SyncDialogFragment.RESULT_STARTED);
+            if (started > 0) {
+                Toast.makeText(this, getString(R.string.clone_started, started), Toast.LENGTH_LONG).show();
+            }
+        });
         if (savedInstanceState == null) {
             handleShare(getIntent());
             handleShortcut(getIntent());
@@ -89,7 +100,10 @@ public final class MainActivity extends AppCompatActivity {
         })));
     }
 
-    /** Setzt einen Kurzbefehl oder eine angetippte Meldung um: Bildschirm öffnen, „Alle aktualisieren“ oder filtern. */
+    /**
+     * Setzt einen Kurzbefehl, eine angetippte Meldung oder einen Tipp im Widget um: Bildschirm öffnen, „Alle aktualisieren“,
+     * filtern oder ein Repo bzw. seinen Sync-Dialog zeigen.
+     */
     private void handleShortcut(
             @Nullable final Intent intent
     ) {
@@ -109,6 +123,10 @@ public final class MainActivity extends AppCompatActivity {
             case ShortcutActions.OPEN_ACTIVITY:
                 tab = R.id.activityFragment;
                 break;
+            case ShortcutActions.OPEN_REPO:
+            case ShortcutActions.SYNC_REPO:
+                openRepoFromOutside(intent, action.equals(ShortcutActions.SYNC_REPO));
+                return;
             default:
                 return;
         }
@@ -124,6 +142,45 @@ public final class MainActivity extends AppCompatActivity {
                 host.getChildFragmentManager().setFragmentResult(request, new Bundle());
             }
         }
+    }
+
+    /**
+     * Öffnet ein Repo oder seinen Sync-Dialog (Widget). Der Pfad kommt von außen: Er gilt nur, wenn er genau ein Repo der
+     * Arbeitsordner nennt, sonst geschieht nichts weiter.
+     */
+    private void openRepoFromOutside(
+            @NonNull final Intent intent,
+            final boolean sync
+    ) {
+        final String path = intent.getStringExtra(ShortcutActions.EXTRA_REPO);
+        // Der Auftrag ist gelesen; eine Drehung oder ein Neustart der Activity soll ihn nicht wiederholen.
+        intent.setAction(Intent.ACTION_MAIN);
+        Tabs.open(this, R.id.localFragment);
+        if (path == null) {
+            return;
+        }
+        final ServiceLocator services = ServiceLocator.from(this);
+        services.io().execute(() -> services.localRepos().find(path).ifPresent(repo ->
+                runOnUiThread(() -> showRepo(repo.directory(), sync))));
+    }
+
+    private void showRepo(
+            @NonNull final File directory,
+            final boolean sync
+    ) {
+        // Ist die App inzwischen weg, gilt der Tipp nicht mehr; Fragmente lassen sich dann auch nicht mehr ändern.
+        if (isFinishing() || isDestroyed() || getSupportFragmentManager().isStateSaved()) {
+            return;
+        }
+        if (sync) {
+            SyncDialogFragment.show(getSupportFragmentManager(), List.of(directory), true);
+            return;
+        }
+        final NavController navController = findNavController();
+        navController.popBackStack(R.id.localFragment, false);
+        final Bundle arguments = new Bundle();
+        arguments.putString(RepoDetailFragment.ARG_DIRECTORY, directory.getAbsolutePath());
+        navController.navigate(R.id.repoDetailFragment, arguments);
     }
 
     /** Nimmt geteilten Text entgegen und öffnet „Entdecken“ mit dem Klon-Sheet, wenn er eine brauchbare Adresse enthält. */

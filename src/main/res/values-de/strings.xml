@@ -1096,4 +1096,28 @@
     <string name="markdown_link_missing">Diese Datei gibt es im Repo nicht: %1$s</string>
     <string name="license_commonmark">commonmark-java</string>
     <string name="license_commonmark_detail">Atlassian und Mitwirkende · BSD-2-Klausel-Lizenz</string>
+
+    <!-- Sync -->
+    <string name="op_kind_sync">Synchronisieren</string>
+    <string name="op_outcome_synced">Synchronisiert</string>
+    <string name="op_failure_detached_head">HEAD ist losgelöst. Wechsle zuerst auf einen Branch, dann synchronisiere.</string>
+    <string name="op_failure_merge_in_progress">Ein Merge oder Rebase ist noch offen. Schließe ihn ab oder brich ihn ab.</string>
+    <string name="op_failure_diverged_ff_only">Lokaler Stand und Server sind auseinandergelaufen, und dieses Repo erlaubt nur Vorspulen. Ändere die Update-Strategie unter Erweitert › Repo-Einstellungen.</string>
+    <string name="sync_action">Synchronisieren</string>
+    <string name="sync_title">%1$s synchronisieren</string>
+    <string name="sync_checking">Repo wird geprüft …</string>
+    <string name="sync_info_clean">Nichts zu committen. GitMax aktualisiert das Repo und pusht Commits, die noch nicht auf dem Server sind.</string>
+    <string name="sync_skip">Überspringen</string>
+    <string name="sync_busy">Für dieses Repo läuft schon ein Vorgang. Synchronisiere, wenn er fertig ist.</string>
+    <string name="sync_no_remote">Dieses Repo hat kein Remote, es gibt nichts, womit es sich synchronisieren ließe.</string>
+    <string name="repo_banner_sync_again">Erneut synchronisieren</string>
+
+    <!-- Home screen widget -->
+    <string name="widget_label">Repos mit Arbeit</string>
+    <string name="widget_description">Repos mit lokalen Änderungen oder Commits zum Pushen oder Holen, mit Sync-Knopf.</string>
+    <string name="widget_loading">Lädt …</string>
+    <string name="widget_empty">Nichts zu tun</string>
+    <string name="widget_setup">GitMax öffnen und einrichten</string>
+    <string name="widget_changed">%1$d geändert</string>
+    <string name="widget_conflict">Konflikt</string>
 </resources>

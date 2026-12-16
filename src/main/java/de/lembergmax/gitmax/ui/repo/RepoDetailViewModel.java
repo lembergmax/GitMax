@@ -658,6 +658,13 @@ public final class RepoDetailViewModel extends AndroidViewModel {
         return services.knownHosts();
     }
 
+    /** Ob die Warteschlange den Vorgang selbst wiederholen kann (nicht mehr nach einem Neustart der App). */
+    public boolean canRetry(
+            @NonNull final OperationEntry entry
+    ) {
+        return services.operations().canRetry(entry);
+    }
+
     /**
      * Stellt einen gescheiterten Vorgang erneut ein. Nach einem Neustart der App kennt die Warteschlange ihn nur noch aus dem
      * Verlauf und kann ihn nicht wiederholen; dann wird derselbe Vorgang für dieses Repo neu angestoßen, statt still nichts zu tun.
@@ -853,7 +860,8 @@ public final class RepoDetailViewModel extends AndroidViewModel {
             return null;
         }
         final OperationEntry.Failure reason = failure.failure();
-        final boolean conflictGone = reason != null && reason.kind() == GitFailureKind.CONFLICT
+        final boolean conflictGone = reason != null
+                && (reason.kind() == GitFailureKind.CONFLICT || reason.kind() == GitFailureKind.MERGE_IN_PROGRESS)
                 && tree != null && tree.conflicts().isEmpty() && !tree.inProgress();
         return conflictGone ? null : failure;
     }

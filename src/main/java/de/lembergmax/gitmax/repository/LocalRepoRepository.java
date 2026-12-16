@@ -46,6 +46,21 @@ public final class LocalRepoRepository {
         return RepoScanner.scan(workspace.roots(), cancelled);
     }
 
+    /**
+     * Das Repo der Arbeitsordner mit genau diesem Pfad; leer bei allem anderen (auch halben Klonen). Für Pfade, die von außen
+     * kommen: Sie müssen ein bekanntes Repo nennen, nicht bloß unterhalb eines Arbeitsordners liegen.
+     */
+    @NonNull
+    public Optional<LocalRepo> find(
+            @NonNull final String path
+    ) {
+        Objects.requireNonNull(path, "path");
+        return scan(() -> false).stream()
+                .filter(repo -> repo.directory().getAbsolutePath().equals(path))
+                .filter(repo -> !PartialClone.isPartial(repo.directory()))
+                .findFirst();
+    }
+
     /** Schneller Zustand aus den Referenzen (Branch, voraus, zurück), ohne die Dateien zu prüfen. */
     @NonNull
     public RepoStatus quickStatus(

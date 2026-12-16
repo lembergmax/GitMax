@@ -81,4 +81,16 @@
         <item quantity="one">%1$d nicht lesbare Datei</item>
         <item quantity="other">%1$d nicht lesbare Dateien</item>
     </plurals>
+
+    <!-- Sync -->
+    <plurals name="sync_info_commit">
+        <item quantity="one">%1$d Datei wird committet. Danach aktualisiert GitMax das Repo und pusht.</item>
+        <item quantity="other">%1$d Dateien werden committet. Danach aktualisiert GitMax das Repo und pusht.</item>
+    </plurals>
+
+    <!-- Home screen widget -->
+    <plurals name="widget_more">
+        <item quantity="one">%1$d weiteres Repo</item>
+        <item quantity="other">%1$d weitere Repos</item>
+    </plurals>
 </resources>

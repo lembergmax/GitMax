@@ -30,8 +30,10 @@ import de.lembergmax.gitmax.ui.common.NotificationGate;
 import de.lembergmax.gitmax.ui.common.Tabs;
 import de.lembergmax.gitmax.ui.picker.FolderPickerFragment;
 import de.lembergmax.gitmax.ui.repo.RepoDetailFragment;
+import de.lembergmax.gitmax.ui.sync.SyncDialogFragment;
 
 import java.io.File;
+import java.util.List;
 import java.util.function.IntSupplier;
 
 /**
@@ -136,6 +138,14 @@ public final class LocalFragment extends Fragment {
                                 Tabs.open(requireActivity(), R.id.activityFragment))
                         .show());
 
+        getChildFragmentManager().setFragmentResultListener(SyncDialogFragment.RESULT_KEY, getViewLifecycleOwner(),
+                (key, result) -> {
+                    final int started = result.getInt(SyncDialogFragment.RESULT_STARTED);
+                    if (started > 0) {
+                        showStarted(started);
+                    }
+                });
+
         getParentFragmentManager().setFragmentResultListener(RESULT_UPDATE_ALL, getViewLifecycleOwner(), (key, result) -> {
             updateAllPending = true;
             runPendingUpdateAll();
@@ -223,6 +233,8 @@ public final class LocalFragment extends Fragment {
             startBatch(viewModel::pushSelected);
         } else if (id == R.id.action_fetch_selected) {
             startBatch(viewModel::fetchSelected);
+        } else if (id == R.id.action_sync_selected) {
+            syncSelected();
         } else if (id == R.id.action_select_all) {
             viewModel.selectAllVisible();
         } else if (id == R.id.action_update_all) {
@@ -233,6 +245,25 @@ public final class LocalFragment extends Fragment {
             return false;
         }
         return true;
+    }
+
+    /** Synchronisiert die markierten Repos; der Dialog geht sie nacheinander durch. */
+    private void syncSelected() {
+        final List<File> repos = viewModel.takeSyncCandidates();
+        if (repos.isEmpty()) {
+            Snackbar.make(binding.getRoot(), R.string.local_nothing_to_do, Snackbar.LENGTH_LONG).show();
+            return;
+        }
+        SyncDialogFragment.show(getChildFragmentManager(), repos, false);
+    }
+
+    private void showStarted(
+            final int started
+    ) {
+        Snackbar.make(binding.getRoot(), getString(R.string.clone_started, started), Snackbar.LENGTH_LONG)
+                .setAction(R.string.clone_open_activity, view ->
+                        Tabs.open(requireActivity(), R.id.activityFragment))
+                .show();
     }
 
     /** Startet eine Sammelaktion und meldet, wie viele Vorgänge daraus wurden. */
@@ -248,10 +279,7 @@ public final class LocalFragment extends Fragment {
                 Snackbar.make(binding.getRoot(), R.string.local_nothing_to_do, Snackbar.LENGTH_LONG).show();
                 return;
             }
-            Snackbar.make(binding.getRoot(), getString(R.string.clone_started, started), Snackbar.LENGTH_LONG)
-                    .setAction(R.string.clone_open_activity, view ->
-                            Tabs.open(requireActivity(), R.id.activityFragment))
-                    .show();
+            showStarted(started);
         });
     }
 
@@ -332,6 +360,7 @@ public final class LocalFragment extends Fragment {
         menu.findItem(R.id.action_push_selected).setVisible(selecting);
         menu.findItem(R.id.action_select_all).setVisible(selecting);
         menu.findItem(R.id.action_fetch_selected).setVisible(selecting);
+        menu.findItem(R.id.action_sync_selected).setVisible(selecting);
         menu.findItem(R.id.action_search).setVisible(!selecting && state.total() > 0);
         menu.findItem(R.id.action_update_all).setVisible(!selecting && state.total() > 0);
         menu.findItem(R.id.action_new_repo).setVisible(!selecting);

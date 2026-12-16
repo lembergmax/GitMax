@@ -1097,4 +1097,30 @@
     <string name="markdown_link_missing">No such file in this repo: %1$s</string>
     <string name="license_commonmark">commonmark-java</string>
     <string name="license_commonmark_detail">Atlassian and contributors · BSD 2-Clause License</string>
+
+    <!-- Sync -->
+    <string name="op_kind_sync">Sync</string>
+    <string name="op_outcome_synced">Synced</string>
+    <string name="op_failure_detached_head">HEAD is detached. Check out a branch first, then sync.</string>
+    <string name="op_failure_merge_in_progress">A merge or rebase is still open. Finish or abort it first.</string>
+    <string name="op_failure_diverged_ff_only">Local and remote have diverged, and this repo only allows fast-forwards. Change the update strategy under Advanced › Repo settings.</string>
+    <string name="sync_action">Sync</string>
+    <string name="sync_title">Sync %1$s</string>
+    <string name="sync_checking">Checking the repo…</string>
+    <string name="sync_info_clean">Nothing to commit. GitMax updates the repo and pushes commits that are not on the server yet.</string>
+    <string name="sync_skip">Skip</string>
+    <string name="sync_busy">An operation is already running for this repo. Sync it when that has finished.</string>
+    <string name="sync_no_remote">This repo has no remote, so there is nothing to sync with.</string>
+    <string name="repo_banner_sync_again">Sync again</string>
+
+    <!-- Home screen widget -->
+    <string name="widget_label">Repos with work</string>
+    <string name="widget_description">Repos with local changes or commits to push or pull, with a sync button.</string>
+    <string name="widget_loading">Loading…</string>
+    <string name="widget_empty">Nothing to sync</string>
+    <string name="widget_setup">Open GitMax to set up</string>
+    <string name="widget_changed">%1$d changed</string>
+    <string name="widget_ahead" translatable="false">↑ %1$d</string>
+    <string name="widget_behind" translatable="false">↓ %1$d</string>
+    <string name="widget_conflict">Conflict</string>
 </resources>

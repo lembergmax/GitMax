@@ -258,6 +258,22 @@ public final class LocalViewModel extends AndroidViewModel {
         return started;
     }
 
+    /**
+     * Die markierten Repos, die sich synchronisieren lassen (lesbar, kein halber Klon, kein laufender Vorgang), und hebt die
+     * Auswahl auf. Was sie im Einzelnen brauchen, klärt der Sync-Dialog.
+     */
+    @NonNull
+    public List<File> takeSyncCandidates() {
+        final List<File> repos = new ArrayList<>();
+        for (final Row row : selectedRows()) {
+            if (!activeByPath.containsKey(row.key()) && row.usable()) {
+                repos.add(row.repo().directory());
+            }
+        }
+        clearSelection();
+        return repos;
+    }
+
     private int enqueueUpdates(
             final List<Row> rows,
             final boolean onlyEligible

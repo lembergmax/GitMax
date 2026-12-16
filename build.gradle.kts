@@ -266,6 +266,8 @@ val coverageFloors = mapOf(
     "de.lembergmax.gitmax.ui.search" to (0.93 to 0.84),
     "de.lembergmax.gitmax.ui.settings" to (0.92 to 0.75),
     "de.lembergmax.gitmax.ui.workspace" to (0.89 to 0.77),
+    "de.lembergmax.gitmax.ui.sync" to (0.92 to 0.75),
+    "de.lembergmax.gitmax.widget" to (0.92 to 0.82),
     "org.eclipse.jgit.lib" to (0.90 to 0.91)
 )
 

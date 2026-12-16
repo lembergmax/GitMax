@@ -81,4 +81,16 @@
         <item quantity="one">%1$d unreadable file</item>
         <item quantity="other">%1$d unreadable files</item>
     </plurals>
+
+    <!-- Sync -->
+    <plurals name="sync_info_commit">
+        <item quantity="one">%1$d file is committed. Then GitMax updates the repo and pushes.</item>
+        <item quantity="other">%1$d files are committed. Then GitMax updates the repo and pushes.</item>
+    </plurals>
+
+    <!-- Home screen widget -->
+    <plurals name="widget_more">
+        <item quantity="one">%1$d more repo</item>
+        <item quantity="other">%1$d more repos</item>
+    </plurals>
 </resources>
