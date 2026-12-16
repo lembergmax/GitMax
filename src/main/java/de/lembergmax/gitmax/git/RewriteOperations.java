@@ -5,6 +5,7 @@ import androidx.annotation.NonNull;
 import de.lembergmax.gitmax.domain.GitFailureException;
 import de.lembergmax.gitmax.domain.model.GitFailureKind;
 import de.lembergmax.gitmax.domain.model.ResetMode;
+import de.lembergmax.gitmax.git.signing.CommitSigning;
 
 import org.eclipse.jgit.api.CherryPickResult;
 import org.eclipse.jgit.api.Git;
@@ -73,7 +74,10 @@ final class RewriteOperations {
             identity.ensure(git.getRepository());
             final RevCommit target = walk.parseCommit(requireCommit(git.getRepository(), commitId));
             final RevertCommand command = git.revert().include(target);
-            final RevCommit created = command.call();
+            final RevCommit created;
+            try (CommitSigning.Session ignored = CommitSigning.begin(git.getRepository())) {
+                created = JgitEngine.callSigned(command, () -> JgitEngine.resetMergeState(git));
+            }
             if (created == null) {
                 final List<String> paths = command.getUnmergedPaths() == null ? List.of() : new ArrayList<>(command.getUnmergedPaths());
                 if (!paths.isEmpty()) {
@@ -97,7 +101,10 @@ final class RewriteOperations {
             requireCleanTree(git, "cherry-pick");
             identity.ensure(git.getRepository());
             final ObjectId target = requireCommit(git.getRepository(), commitId);
-            final CherryPickResult result = git.cherryPick().include(target).call();
+            final CherryPickResult result;
+            try (CommitSigning.Session ignored = CommitSigning.begin(git.getRepository())) {
+                result = JgitEngine.callSigned(git.cherryPick().include(target), () -> JgitEngine.resetMergeState(git));
+            }
             switch (result.getStatus()) {
                 case OK:
                     return;

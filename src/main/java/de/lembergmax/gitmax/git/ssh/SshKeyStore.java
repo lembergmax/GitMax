@@ -96,6 +96,31 @@ public final class SshKeyStore {
         vault.remove(SECRET_PREFIX + id);
     }
 
+    /**
+     * Ein bestimmter Schlüssel.
+     *
+     * @return leer, wenn es ihn nicht (mehr) gibt
+     * @throws SshKeyException wenn es ihn gibt, er sich aber nicht lesen lässt
+     */
+    @NonNull
+    public synchronized Optional<KeyPair> keyPair(
+            @NonNull final String id
+    ) throws SshKeyException {
+        if (read().stream().noneMatch(key -> key.id().equals(id))) {
+            return Optional.empty();
+        }
+        final Optional<String> secret;
+        try {
+            secret = vault.get(SECRET_PREFIX + id);
+        } catch (final VaultException unreadable) {
+            throw new SshKeyException(SshKeyException.Reason.FAILED, "The key could not be read from the vault", unreadable);
+        }
+        if (secret.isEmpty()) {
+            throw new SshKeyException(SshKeyException.Reason.FAILED, "The private key is not stored any more", null);
+        }
+        return Optional.of(SshKeyCodec.decodePrivate(secret.get(), null));
+    }
+
     /** Alle lesbaren Schlüsselpaare in der Reihenfolge ihrer Anlage; unlesbare werden übersprungen. */
     @NonNull
     public synchronized List<KeyPair> keyPairs() {

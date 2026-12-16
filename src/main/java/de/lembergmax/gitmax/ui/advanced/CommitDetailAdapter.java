@@ -10,6 +10,7 @@ import android.view.ViewGroup;
 import androidx.annotation.AttrRes;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
+import androidx.annotation.StringRes;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.color.MaterialColors;
@@ -21,6 +22,7 @@ import de.lembergmax.gitmax.domain.model.CommitDetail;
 import de.lembergmax.gitmax.domain.model.CommitInfo;
 import de.lembergmax.gitmax.domain.model.FileChange;
 import de.lembergmax.gitmax.domain.model.RefLabel;
+import de.lembergmax.gitmax.domain.model.SignatureKind;
 
 import java.util.ArrayList;
 import java.util.Date;
@@ -127,6 +129,7 @@ final class CommitDetailAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
                 id.append('\n').append(context.getString(R.string.commit_parents, String.join(", ", shortParents)));
             }
             binding.commitId.setText(id);
+            binding.signature.setText(signatureText(detail.signature()));
             final List<String> labels = new ArrayList<>();
             for (final RefLabel label : info.refs()) {
                 labels.add(label.name());
@@ -135,6 +138,25 @@ final class CommitDetailAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
             binding.refs.setText(String.join("  ", labels));
             binding.filesTitle.setText(context.getResources().getQuantityString(
                     R.plurals.commit_files_title, detail.files().size(), detail.files().size()));
+        }
+
+        @StringRes
+        private static int signatureText(
+                final SignatureKind signature
+        ) {
+            switch (signature) {
+                case SSH:
+                    return R.string.commit_signature_ssh;
+                case PGP:
+                    return R.string.commit_signature_pgp;
+                case X509:
+                    return R.string.commit_signature_x509;
+                case OTHER:
+                    return R.string.commit_signature_other;
+                case NONE:
+                default:
+                    return R.string.commit_signature_none;
+            }
         }
     }
 

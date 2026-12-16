@@ -110,6 +110,23 @@ public final class AppSettingsTest {
     }
 
     @Test
+    public void commitSigningIsOffByDefaultAndKeepsTheChosenKey() {
+        final MemoryKeyValueStore store = new MemoryKeyValueStore();
+        final AppSettings first = new AppSettings(store);
+        assertFalse(first.signCommits());
+        assertFalse(first.signingKeyId().isPresent());
+
+        first.setSigningKeyId("key-1");
+        first.setSignCommits(true);
+
+        final AppSettings second = new AppSettings(store);
+        assertTrue(second.signCommits());
+        assertEquals("key-1", second.signingKeyId().orElse(""));
+        second.setSignCommits(false);
+        assertFalse(second.signCommits());
+    }
+
+    @Test
     public void anUnknownLockTimeoutFallsBackToFiveMinutes() {
         final MemoryKeyValueStore store = new MemoryKeyValueStore();
         store.put("settings.app_lock_timeout", "NEVER");

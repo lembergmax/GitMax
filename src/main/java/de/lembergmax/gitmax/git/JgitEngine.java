@@ -18,6 +18,7 @@ import de.lembergmax.gitmax.domain.model.GitFailureKind;
 import de.lembergmax.gitmax.domain.model.LfsMissing;
 import de.lembergmax.gitmax.git.lfs.LfsContent;
 import de.lembergmax.gitmax.git.lfs.LfsEndpoint;
+import de.lembergmax.gitmax.git.signing.CommitSigning;
 import de.lembergmax.gitmax.domain.model.PushRequest;
 import de.lembergmax.gitmax.domain.model.RequestCheckout;
 import de.lembergmax.gitmax.domain.model.UpdateOutcome;
@@ -26,6 +27,7 @@ import de.lembergmax.gitmax.domain.model.WorkingTree;
 
 import org.eclipse.jgit.api.CloneCommand;
 import org.eclipse.jgit.api.Git;
+import org.eclipse.jgit.api.GitCommand;
 import org.eclipse.jgit.api.MergeCommand;
 import org.eclipse.jgit.api.MergeResult;
 import org.eclipse.jgit.api.PushCommand;
@@ -757,6 +759,20 @@ public final class JgitEngine implements GitEngine {
             final BranchTrackingStatus tracking,
             final String trackingRef
     ) throws GitAPIException, IOException, GitFailureException {
+        // Nur ein Merge oder Rebase legt Commits an; ein Vorspulen braucht keinen Schlüssel. Geprüft wird vor dem Wegstellen.
+        final boolean createsCommits = tracking.getAheadCount() > 0
+                && request.strategy() != UpdateRequest.Strategy.FAST_FORWARD_ONLY;
+        try (CommitSigning.Session ignored = createsCommits ? CommitSigning.begin(git.getRepository()) : null) {
+            return integrateWithStash(git, request, tracking, trackingRef);
+        }
+    }
+
+    private UpdateOutcome integrateWithStash(
+            final Git git,
+            final UpdateRequest request,
+            final BranchTrackingStatus tracking,
+            final String trackingRef
+    ) throws GitAPIException, IOException, GitFailureException {
         RevCommit stash = null;
         if (request.autoStash() && git.status().call().hasUncommittedChanges()) {
             stash = git.stashCreate().call();
@@ -826,12 +842,12 @@ public final class JgitEngine implements GitEngine {
             throw new GitFailureException(GitFailureKind.DIRTY_TREE,
                     "Local changes prevent the merge", null);
         }
-        final MergeResult result = git.merge()
+        final MergeResult result = callSigned(git.merge()
                 .include(target)
                 .setFastForward(MergeCommand.FastForwardMode.FF)
                 .setCommit(true)
-                .setMessage("Merge remote-tracking branch '" + Repository.shortenRefName(trackingRef) + "'")
-                .call();
+                .setMessage("Merge remote-tracking branch '" + Repository.shortenRefName(trackingRef) + "'"),
+                () -> resetMergeState(git));
         if (result.getMergeStatus() == MergeResult.MergeStatus.MERGED
                 || result.getMergeStatus() == MergeResult.MergeStatus.FAST_FORWARD) {
             return UpdateOutcome.MERGED;
@@ -851,8 +867,9 @@ public final class JgitEngine implements GitEngine {
             final Git git,
             final UpdateRequest request,
             final String trackingRef
-    ) throws GitAPIException, GitFailureException {
-        final RebaseResult result = git.rebase().setUpstream(trackingRef).call();
+    ) throws GitAPIException, IOException, GitFailureException {
+        final RebaseResult result = callSigned(git.rebase().setUpstream(trackingRef),
+                () -> git.rebase().setOperation(RebaseCommand.Operation.ABORT).call());
         switch (result.getStatus()) {
             case OK:
             case UP_TO_DATE:
@@ -1131,13 +1148,16 @@ public final class JgitEngine implements GitEngine {
                         "There are unresolved conflicts", new ArrayList<>(new TreeSet<>(conflicts)), null);
             }
             final PersonIdent author = new PersonIdent(request.identity().name(), request.identity().email());
-            final RevCommit commit = git.commit()
-                    .setMessage(request.message().strip())
-                    .setAuthor(author)
-                    .setCommitter(author)
-                    .setAmend(request.amend())
-                    .setAllowEmpty(request.amend())
-                    .call();
+            final RevCommit commit;
+            try (CommitSigning.Session ignored = CommitSigning.begin(git.getRepository())) {
+                commit = git.commit()
+                        .setMessage(request.message().strip())
+                        .setAuthor(author)
+                        .setCommitter(author)
+                        .setAmend(request.amend())
+                        .setAllowEmpty(request.amend())
+                        .call();
+            }
             // Schließt dieser Commit einen Merge nach „Zwischenspeichern und aktualisieren“ ab, kommt die Wegstellung zurück.
             AutoStash.restoreAfterSuccess(git);
             return commit.abbreviate(SHORT_ID_LENGTH).name();
@@ -1382,7 +1402,31 @@ public final class JgitEngine implements GitEngine {
         }
     }
 
-    private static void resetMergeState(
+    /** Nimmt einen angefangenen Vorgang zurück. */
+    interface Rollback {
+
+        void run() throws GitAPIException, IOException;
+    }
+
+    /**
+     * Führt {@code command} aus. Konnte dabei ein Commit nicht signiert werden, obwohl der Schlüssel eben noch taugte, nimmt
+     * {@code rollback} das Angefangene zurück, damit das Repo nicht mitten im Vorgang stehen bleibt.
+     */
+    static <T> T callSigned(
+            @NonNull final GitCommand<T> command,
+            @NonNull final Rollback rollback
+    ) throws GitAPIException, IOException {
+        try {
+            return command.call();
+        } catch (final GitAPIException | RuntimeException failure) {
+            if (CommitSigning.causedBySigning(failure)) {
+                rollback.run();
+            }
+            throw failure;
+        }
+    }
+
+    static void resetMergeState(
             final Git git
     ) throws GitAPIException, IOException {
         final Repository repository = git.getRepository();

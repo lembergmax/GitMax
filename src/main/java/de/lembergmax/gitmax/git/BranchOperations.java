@@ -6,10 +6,12 @@ import androidx.annotation.Nullable;
 import de.lembergmax.gitmax.domain.GitFailureException;
 import de.lembergmax.gitmax.domain.model.BranchInfo;
 import de.lembergmax.gitmax.domain.model.GitFailureKind;
+import de.lembergmax.gitmax.git.signing.CommitSigning;
 
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.api.MergeCommand;
 import org.eclipse.jgit.api.MergeResult;
+import org.eclipse.jgit.api.RebaseCommand;
 import org.eclipse.jgit.api.RebaseResult;
 import org.eclipse.jgit.api.CreateBranchCommand;
 import org.eclipse.jgit.api.errors.GitAPIException;
@@ -218,12 +220,16 @@ final class BranchOperations {
             // Ein Konflikt wird mit „reset --hard“ zurückgenommen und risse unbeteiligte lokale Änderungen mit. Wie beim Update
             // beginnt ein echter Merge deshalb nur bei sauberem Arbeitsbaum; vorspulen geht auch mit lokalen Änderungen.
             final boolean dirty = git.status().call().hasUncommittedChanges();
-            final MergeResult result = git.merge()
-                    .include(ref)
-                    .setFastForward(dirty ? MergeCommand.FastForwardMode.FF_ONLY : MergeCommand.FastForwardMode.FF)
-                    .setCommit(true)
-                    .setMessage("Merge branch '" + branch + "'")
-                    .call();
+            final boolean createsCommit = !dirty && diverged(git.getRepository(), ref.getObjectId());
+            final MergeResult result;
+            try (CommitSigning.Session ignored = createsCommit ? CommitSigning.begin(git.getRepository()) : null) {
+                result = JgitEngine.callSigned(git.merge()
+                        .include(ref)
+                        .setFastForward(dirty ? MergeCommand.FastForwardMode.FF_ONLY : MergeCommand.FastForwardMode.FF)
+                        .setCommit(true)
+                        .setMessage("Merge branch '" + branch + "'"),
+                        () -> JgitEngine.resetMergeState(git));
+            }
             switch (result.getMergeStatus()) {
                 case ABORTED:
                     throw new GitFailureException(dirty ? GitFailureKind.DIRTY_TREE : GitFailureKind.UNKNOWN,
@@ -267,7 +273,12 @@ final class BranchOperations {
         try (Git git = JgitEngine.open(repoDirectory)) {
             identity.ensure(git.getRepository());
             final String upstream = branchRef(git.getRepository(), onto, Constants.R_HEADS, Constants.R_REMOTES).getName();
-            final RebaseResult result = git.rebase().setUpstream(upstream).call();
+            final RebaseResult result;
+            try (CommitSigning.Session ignored = diverged(git.getRepository(), git.getRepository().resolve(upstream))
+                    ? CommitSigning.begin(git.getRepository()) : null) {
+                result = JgitEngine.callSigned(git.rebase().setUpstream(upstream),
+                        () -> git.rebase().setOperation(RebaseCommand.Operation.ABORT).call());
+            }
             switch (result.getStatus()) {
                 case OK:
                 case UP_TO_DATE:
@@ -287,6 +298,25 @@ final class BranchOperations {
             throw failure;
         } catch (final Exception failure) {
             throw GitErrorMapper.map(failure, false);
+        }
+    }
+
+    /**
+     * {@code true}, wenn weder {@code HEAD} noch {@code other} den anderen Stand schon enthält: Nur dann legen Merge und Rebase
+     * Commits an, sonst wird höchstens vorgespult.
+     */
+    private static boolean diverged(
+            final Repository repository,
+            final ObjectId other
+    ) throws IOException {
+        final ObjectId head = repository.resolve(Constants.HEAD);
+        if (head == null || other == null) {
+            return false;
+        }
+        try (RevWalk walk = new RevWalk(repository)) {
+            final RevCommit ours = walk.parseCommit(head);
+            final RevCommit theirs = walk.parseCommit(other);
+            return !walk.isMergedInto(ours, theirs) && !walk.isMergedInto(theirs, ours);
         }
     }
 

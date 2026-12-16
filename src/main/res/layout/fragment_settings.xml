@@ -42,6 +42,23 @@
 
             <!-- saveEnabled=false: Den Stand bestimmt die gespeicherte Einstellung, nicht der gemerkte Zustand der Ansicht. -->
             <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switch_sign_commits"
+                style="@style/Widget.GitMax.SettingSwitch"
+                android:drawableStart="@drawable/ic_check_circle"
+                android:saveEnabled="false"
+                android:text="@string/signing_setting" />
+
+            <TextView
+                android:id="@+id/hint_sign_commits"
+                style="@style/Widget.GitMax.SettingHint"
+                android:text="@string/signing_setting_hint" />
+
+            <include
+                android:id="@+id/row_signing_key"
+                layout="@layout/item_setting" />
+
+            <!-- saveEnabled=false: Den Stand bestimmt die gespeicherte Einstellung, nicht der gemerkte Zustand der Ansicht. -->
+            <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/switch_app_lock"
                 style="@style/Widget.GitMax.SettingSwitch"
                 android:drawableStart="@drawable/ic_lock"

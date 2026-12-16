@@ -15,6 +15,7 @@ import de.lembergmax.gitmax.domain.model.RemoteRepo;
 import de.lembergmax.gitmax.git.GitEngine;
 import de.lembergmax.gitmax.git.GitProgress;
 import de.lembergmax.gitmax.git.RepoOrigins;
+import de.lembergmax.gitmax.git.signing.CommitSigning;
 import de.lembergmax.gitmax.provider.GitProviderClient;
 import de.lembergmax.gitmax.provider.ProviderException;
 import de.lembergmax.gitmax.storage.VaultException;
@@ -94,6 +95,10 @@ public final class RepoCreator {
 
         if (!continuesEarlierAttempt(request, account)) {
             requireFreeTarget(request.target());
+            if (request.withReadme()) {
+                // Sonst stünde das Repo schon beim Anbieter, und erst der erste Commit scheiterte.
+                CommitSigning.requireUsableKey();
+            }
             progress.onProgress(GitProgress.Phase.CONNECTING, GitProgress.UNKNOWN);
             final RemoteRepo created = createAtProvider(request, account);
             engine.initRepository(request.target(), BRANCH, created.httpsUrl());

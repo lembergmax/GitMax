@@ -1187,4 +1187,20 @@
     <string name="lock_prompt_loosen">Confirm to be asked less often</string>
     <string name="lock_lost_title">App lock turned off</string>
     <string name="lock_lost_body">This device no longer has a screen lock. Set one up in Android, then turn the app lock on again in Settings.</string>
+    <!-- Commit signing -->
+    <string name="signing_setting">Sign commits</string>
+    <string name="signing_setting_hint">New commits, merges and rebases are signed with an SSH key. For your provider to show “Verified”, add the public key there as a signing key (GitHub: SSH and GPG keys › New SSH key › key type “Signing Key”) and commit with an email address of that account.</string>
+    <string name="signing_key_title">Signing key</string>
+    <string name="signing_key_missing">The chosen key is gone. Choose another one, or committing fails.</string>
+    <string name="signing_choose_title">Choose the signing key</string>
+    <string name="signing_no_keys_title">No SSH key yet</string>
+    <string name="signing_no_keys_body">Create or import a key first, then turn on signing.</string>
+    <string name="signing_manage_keys">SSH keys</string>
+    <string name="ssh_key_delete_signing">This key signs your commits. Without it, committing fails until you choose another key or turn signing off.</string>
+    <string name="op_failure_signing">The commit could not be signed. Choose a key under “Settings › Sign commits”, or turn signing off there.</string>
+    <string name="commit_signature_none">Not signed</string>
+    <string name="commit_signature_ssh">Signed with an SSH key (signature not checked)</string>
+    <string name="commit_signature_pgp">Signed with GPG (signature not checked)</string>
+    <string name="commit_signature_x509">Signed with a certificate (signature not checked)</string>
+    <string name="commit_signature_other">Signed (signature not checked)</string>
 </resources>

@@ -8,6 +8,7 @@ import de.lembergmax.gitmax.domain.model.CommitIdentity;
 import de.lembergmax.gitmax.domain.model.GitFailureKind;
 import de.lembergmax.gitmax.domain.model.StashInfo;
 import de.lembergmax.gitmax.domain.model.TagInfo;
+import de.lembergmax.gitmax.git.signing.CommitSigning;
 
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.api.errors.GitAPIException;
@@ -96,7 +97,9 @@ final class TagAndStashOperations {
             if (annotated) {
                 command.setMessage(message.strip()).setTagger(new PersonIdent(tagger.name(), tagger.email()));
             }
-            command.call();
+            try (CommitSigning.Session ignored = CommitSigning.tolerate(git.getRepository())) {
+                command.call();
+            }
         } catch (final GitFailureException failure) {
             throw failure;
         } catch (final Exception failure) {
