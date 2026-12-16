@@ -14,6 +14,7 @@ import de.lembergmax.gitmax.domain.model.FileDiff;
 import de.lembergmax.gitmax.domain.model.LogQuery;
 import de.lembergmax.gitmax.domain.model.RemoteInfo;
 import de.lembergmax.gitmax.domain.model.RepoStats;
+import de.lembergmax.gitmax.domain.model.Reflog;
 import de.lembergmax.gitmax.domain.model.ResetMode;
 import de.lembergmax.gitmax.domain.model.Resolution;
 import de.lembergmax.gitmax.domain.model.RunningOperation;
@@ -275,6 +276,23 @@ public interface GitAdvanced {
     /** Überspringt den aktuellen Commit eines laufenden Rebases. */
     void skipRebase(
             @NonNull File repo
+    ) throws GitFailureException;
+
+    /* Frühere Stände */
+
+    /** Die früheren Stände des aktuellen Branches (bei losgelöstem HEAD die von HEAD), neueste zuerst. */
+    @NonNull
+    Reflog reflog(
+            @NonNull File repo
+    ) throws GitFailureException;
+
+    /**
+     * Setzt den aktuellen Branch auf einen früheren Stand zurück. Geht dabei etwas verloren (nicht committete Änderungen, offener
+     * Merge, nicht verfolgte Dateien im Weg), geschieht nichts.
+     */
+    void restore(
+            @NonNull File repo,
+            @NonNull String commitId
     ) throws GitFailureException;
 
     /* Verlauf umschreiben */

@@ -947,4 +947,25 @@
     <string name="repo_switch_title">Switch branch</string>
     <string name="repo_switch_description">Switch branch, current: %1$s</string>
     <string name="repo_switched">Switched to %1$s</string>
+    <string name="reflog_title">Earlier states</string>
+    <string name="advanced_reflog_hint">Go back after a reset, rebase or amend (reflog)</string>
+    <string name="reflog_empty_title">No earlier states</string>
+    <string name="reflog_empty_body">Once this branch has moved, for example by a commit, reset or rebase, its positions appear here.</string>
+    <string name="reflog_restore">Go back to this state</string>
+    <string name="reflog_restore_body">“%1$s” is set to %2$s (%3$s). The state you leave stays in this list, so you can return. With uncommitted changes nothing happens.</string>
+    <string name="reflog_restore_confirm">Go back</string>
+    <string name="reflog_restored">Went back to that state</string>
+    <string name="reflog_action_commit">Commit</string>
+    <string name="reflog_action_first_commit">First commit</string>
+    <string name="reflog_action_amend">Commit amended</string>
+    <string name="reflog_action_merge">Merge</string>
+    <string name="reflog_action_pull">Pull</string>
+    <string name="reflog_action_reset">Reset</string>
+    <string name="reflog_action_rebase">Rebase</string>
+    <string name="reflog_action_revert">Revert</string>
+    <string name="reflog_action_cherry_pick">Cherry-pick</string>
+    <string name="reflog_action_clone">Clone</string>
+    <string name="reflog_action_checkout">Branch switched</string>
+    <string name="reflog_action_branch_created">Branch created</string>
+    <string name="reflog_action_before">Before that</string>
 </resources>

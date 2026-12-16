@@ -14,6 +14,7 @@ import de.lembergmax.gitmax.domain.model.FileDiff;
 import de.lembergmax.gitmax.domain.model.LogQuery;
 import de.lembergmax.gitmax.domain.model.RemoteInfo;
 import de.lembergmax.gitmax.domain.model.RepoStats;
+import de.lembergmax.gitmax.domain.model.Reflog;
 import de.lembergmax.gitmax.domain.model.ResetMode;
 import de.lembergmax.gitmax.domain.model.Resolution;
 import de.lembergmax.gitmax.domain.model.RunningOperation;
@@ -41,6 +42,7 @@ public final class JgitAdvanced implements GitAdvanced {
     private final ConflictOperations conflicts;
     private final RewriteOperations rewrites;
     private final ToolOperations tools = new ToolOperations();
+    private final ReflogOperations reflogs = new ReflogOperations();
 
     /** Ohne bekannte Identität: für Tests und Aufrufer, die keine Commits erzeugen. */
     public JgitAdvanced() {
@@ -335,6 +337,23 @@ public final class JgitAdvanced implements GitAdvanced {
             @NonNull final File repo
     ) throws GitFailureException {
         conflicts.skipRebase(repo);
+    }
+
+    @Override
+    public void restore(
+            @NonNull final File repo,
+            @NonNull final String commitId
+    ) throws GitFailureException {
+        reflogs.requireRestorable(repo, commitId);
+        rewrites.reset(repo, commitId, ResetMode.HARD);
+    }
+
+    @NonNull
+    @Override
+    public Reflog reflog(
+            @NonNull final File repo
+    ) throws GitFailureException {
+        return reflogs.read(repo);
     }
 
     @Override

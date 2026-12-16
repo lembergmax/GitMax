@@ -23,6 +23,9 @@ final class ListSources {
     /** Remote-Liste. */
     static final String REMOTES = "remotes";
 
+    /** Frühere Stände des Branches. */
+    static final String REFLOG = "reflog";
+
     private ListSources() {
     }
 
@@ -42,6 +45,8 @@ final class ListSources {
                 return new TagSource(context, services, repo);
             case REMOTES:
                 return new RemoteSource(context, services, repo);
+            case REFLOG:
+                return new ReflogSource(context, services, repo);
             default:
                 throw new IllegalArgumentException("Unknown list kind: " + kind);
         }

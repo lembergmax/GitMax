@@ -13,6 +13,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import de.lembergmax.gitmax.databinding.ItemSimpleRowBinding;
 
 import java.util.Objects;
+import java.util.function.Predicate;
 
 /** Zeigt {@link SimpleRow}s; Überschriften der Gruppen erscheinen vor der ersten Zeile jeder Gruppe. */
 public final class SimpleRowAdapter extends ListAdapter<SimpleRow, SimpleRowAdapter.Holder> {
@@ -46,6 +47,7 @@ public final class SimpleRowAdapter extends ListAdapter<SimpleRow, SimpleRowAdap
 
     private final Listener listener;
     private final boolean withMenuButton;
+    private final Predicate<SimpleRow> hasMenu;
 
     /**
      * @param listener       Reaktion auf Antippen
@@ -55,9 +57,21 @@ public final class SimpleRowAdapter extends ListAdapter<SimpleRow, SimpleRowAdap
             @NonNull final Listener listener,
             final boolean withMenuButton
     ) {
+        this(listener, withMenuButton, row -> true);
+    }
+
+    /**
+     * @param hasMenu welche Zeilen die Drei-Punkte-Schaltfläche bekommen; bei den anderen bleibt ihr Platz leer
+     */
+    public SimpleRowAdapter(
+            @NonNull final Listener listener,
+            final boolean withMenuButton,
+            @NonNull final Predicate<SimpleRow> hasMenu
+    ) {
         super(DIFF);
         this.listener = Objects.requireNonNull(listener, "listener");
         this.withMenuButton = withMenuButton;
+        this.hasMenu = Objects.requireNonNull(hasMenu, "hasMenu");
     }
 
     @NonNull
@@ -77,7 +91,7 @@ public final class SimpleRowAdapter extends ListAdapter<SimpleRow, SimpleRowAdap
         final SimpleRow row = getItem(position);
         final SimpleRow previous = position == 0 ? null : getItem(position - 1);
         final boolean newSection = row.section() != null && (previous == null || !row.section().equals(previous.section()));
-        holder.bind(row, newSection, withMenuButton, listener);
+        holder.bind(row, newSection, withMenuButton, hasMenu.test(row), listener);
     }
 
     /** Eine Zeile. */
@@ -99,6 +113,7 @@ public final class SimpleRowAdapter extends ListAdapter<SimpleRow, SimpleRowAdap
                 @NonNull final SimpleRow row,
                 final boolean showSection,
                 final boolean withMenuButton,
+                final boolean hasMenu,
                 @NonNull final Listener listener
         ) {
             binding.section.setVisibility(showSection ? View.VISIBLE : View.GONE);
@@ -108,7 +123,7 @@ public final class SimpleRowAdapter extends ListAdapter<SimpleRow, SimpleRowAdap
             binding.subtitle.setText(row.subtitle());
             binding.subtitle.setVisibility(row.subtitle().isEmpty() ? View.GONE : View.VISIBLE);
             binding.icon.setImageResource(row.icon());
-            binding.more.setVisibility(withMenuButton ? View.VISIBLE : View.GONE);
+            binding.more.setVisibility(!withMenuButton ? View.GONE : hasMenu ? View.VISIBLE : View.INVISIBLE);
             binding.chevron.setVisibility(withMenuButton ? View.GONE : View.VISIBLE);
             binding.row.setOnClickListener(view -> listener.onClick(binding.more.getVisibility() == View.VISIBLE ? binding.more : view, row));
             binding.more.setOnClickListener(view -> listener.onClick(view, row));
