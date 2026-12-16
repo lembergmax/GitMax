@@ -21,6 +21,7 @@ import de.lembergmax.gitmax.domain.TransportPolicy;
 import de.lembergmax.gitmax.domain.WebLinks;
 import de.lembergmax.gitmax.domain.model.Account;
 import de.lembergmax.gitmax.domain.model.AccountEndpoint;
+import de.lembergmax.gitmax.domain.model.BranchInfo;
 import de.lembergmax.gitmax.domain.model.ChangedFile;
 import de.lembergmax.gitmax.domain.model.CommitIdentity;
 import de.lembergmax.gitmax.domain.model.CommitRequest;
@@ -75,6 +76,7 @@ public final class RepoDetailViewModel extends AndroidViewModel {
      * @param canUndoDiscard ein Verwerfen lässt sich noch zurückholen
      * @param webUrl     die Seite des Repos beim Anbieter, {@code null} ohne Remote
      * @param selection  die ausgewählten Zeilen der Änderungsliste (Schlüssel aus {@link RepoDetailAdapter#keyOf}), leer ohne Auswahl
+     * @param switching  der Branch wird gerade gewechselt
      */
     public record UiState(
             @NonNull String name,
@@ -88,7 +90,8 @@ public final class RepoDetailViewModel extends AndroidViewModel {
             boolean usesLfs,
             boolean canUndoDiscard,
             @Nullable String webUrl,
-            @NonNull Set<String> selection
+            @NonNull Set<String> selection,
+            boolean switching
     ) {
     }
 
@@ -137,6 +140,7 @@ public final class RepoDetailViewModel extends AndroidViewModel {
     private final MutableLiveData<Event<Boolean>> deletions = new MutableLiveData<>();
     private final MutableLiveData<Event<DiscardPrompt>> discardPrompts = new MutableLiveData<>();
     private final MutableLiveData<Event<DiscardOutcome>> discardOutcomes = new MutableLiveData<>();
+    private final MutableLiveData<Event<List<BranchInfo>>> branchChoices = new MutableLiveData<>();
     private final Observer<List<OperationEntry>> operationObserver = this::onOperations;
 
     private File directory;
@@ -151,6 +155,8 @@ public final class RepoDetailViewModel extends AndroidViewModel {
     private boolean canUndoDiscard;
     private String webUrl;
     private final Set<String> selection = new LinkedHashSet<>();
+    private boolean branchesPending;
+    private boolean switching;
     private long dismissedFailureId;
     private int loadGeneration;
 
@@ -207,6 +213,12 @@ public final class RepoDetailViewModel extends AndroidViewModel {
     @NonNull
     public LiveData<Event<DiscardOutcome>> discardOutcomes() {
         return discardOutcomes;
+    }
+
+    /** Meldet einmal die Branches, zwischen denen die Auswahl im Kopf wechseln kann. */
+    @NonNull
+    public LiveData<Event<List<BranchInfo>>> branchChoices() {
+        return branchChoices;
     }
 
     @NonNull
@@ -412,6 +424,91 @@ public final class RepoDetailViewModel extends AndroidViewModel {
             keys.add(RepoDetailAdapter.keyOf(RepoDetailAdapter.Section.UNTRACKED, file));
         }
         return keys;
+    }
+
+    /** Liest die Branches für die Auswahl im Kopf; ein zweiter Tipp, solange gelesen wird, öffnet keine zweite Auswahl. */
+    public void requestBranches() {
+        if (branchesPending || switching) {
+            return;
+        }
+        branchesPending = true;
+        services.io().execute(() -> {
+            List<BranchInfo> read = null;
+            String error = null;
+            try {
+                read = switchTargets(services.advanced().branches(directory));
+            } catch (final GitFailureException failed) {
+                error = describe(failed);
+            } finally {
+                final List<BranchInfo> targets = read;
+                final String failureText = error;
+                main.post(() -> {
+                    branchesPending = false;
+                    if (targets != null) {
+                        branchChoices.setValue(new Event<>(targets));
+                    } else if (failureText != null) {
+                        messages.setValue(new Event<>(failureText));
+                    }
+                });
+            }
+        });
+    }
+
+    /**
+     * Wechselt auf den Branch; ein Remote-Branch wird dabei als lokaler Branch mit Tracking angelegt. Lokale Änderungen, die
+     * nicht im Weg sind, kommen wie bei Git mit.
+     */
+    public void switchBranch(
+            @NonNull final BranchInfo branch
+    ) {
+        if (branch.current() || switching || active != null) {
+            return;
+        }
+        switching = true;
+        publish();
+        services.io().execute(() -> {
+            String outcome = null;
+            try {
+                final String local;
+                if (branch.remote()) {
+                    local = services.advanced().checkoutRemoteBranch(directory, branch.name());
+                } else {
+                    services.advanced().checkoutBranch(directory, branch.name());
+                    local = branch.name();
+                }
+                outcome = getApplication().getString(R.string.repo_switched, local);
+            } catch (final GitFailureException failed) {
+                outcome = describe(failed);
+            } finally {
+                final String text = outcome;
+                main.post(() -> {
+                    switching = false;
+                    if (text != null) {
+                        messages.setValue(new Event<>(text));
+                    }
+                    reload();
+                });
+            }
+        });
+    }
+
+    /** Alle lokalen Branches und dazu die Remote-Branches, für die es noch keinen lokalen gibt. */
+    private static List<BranchInfo> switchTargets(
+            final List<BranchInfo> branches
+    ) {
+        final Set<String> local = new LinkedHashSet<>();
+        for (final BranchInfo branch : branches) {
+            if (!branch.remote()) {
+                local.add(branch.name());
+            }
+        }
+        final List<BranchInfo> targets = new ArrayList<>();
+        for (final BranchInfo branch : branches) {
+            if (!branch.remote() || !local.contains(branch.name().substring(branch.name().indexOf('/') + 1))) {
+                targets.add(branch);
+            }
+        }
+        return targets;
     }
 
     /** Verwirft die Dateien (nach der Rückfrage); die Sicherung dafür legt die Engine an. */
@@ -732,6 +829,6 @@ public final class RepoDetailViewModel extends AndroidViewModel {
 
     private void publish() {
         state.setValue(new UiState(directory.getName(), directory.getAbsolutePath(), loading, unreadable,
-                status, tree, active, visibleFailure(), usesLfs, canUndoDiscard, webUrl, Set.copyOf(selection)));
+                status, tree, active, visibleFailure(), usesLfs, canUndoDiscard, webUrl, Set.copyOf(selection), switching));
     }
 }

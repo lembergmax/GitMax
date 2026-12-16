@@ -944,4 +944,7 @@
     <string name="repo_menu_copy_link">Copy link</string>
     <string name="repo_link_copied">Link copied</string>
     <string name="repo_web_no_browser">No app found that can open web pages.</string>
+    <string name="repo_switch_title">Switch branch</string>
+    <string name="repo_switch_description">Switch branch, current: %1$s</string>
+    <string name="repo_switched">Switched to %1$s</string>
 </resources>

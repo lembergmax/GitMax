@@ -147,6 +147,8 @@ final class RepoDetailAdapter extends ListAdapter<RepoDetailAdapter.Item, Recycl
 
         void onPush();
 
+        void onBranchClick();
+
         void onFailureAction();
 
         void onFailureDismiss();
@@ -498,6 +500,7 @@ final class RepoDetailAdapter extends ListAdapter<RepoDetailAdapter.Item, Recycl
                     ? context.getString(R.string.repo_status_detached, status.branch())
                     : status.branch());
             binding.summary.setText(status == null ? "" : summary(context, state));
+            bindBranchSwitch(context, state, listener);
             binding.lfsNote.setVisibility(state.usesLfs() ? View.VISIBLE : View.GONE);
             bindPebble(state);
             bindOperation(context, state.active());
@@ -509,7 +512,7 @@ final class RepoDetailAdapter extends ListAdapter<RepoDetailAdapter.Item, Recycl
             binding.actionCommit.setIconGravity(iconGravity);
             binding.actionPush.setIconGravity(iconGravity);
 
-            final boolean idle = state.active() == null && status != null;
+            final boolean idle = state.active() == null && status != null && !state.switching();
             binding.actionUpdate.setEnabled(idle);
             binding.actionCommit.setEnabled(idle);
             binding.actionPush.setEnabled(idle);
@@ -517,6 +520,25 @@ final class RepoDetailAdapter extends ListAdapter<RepoDetailAdapter.Item, Recycl
             binding.actionUpdate.setOnClickListener(button -> listener.onUpdate());
             binding.actionCommit.setOnClickListener(button -> listener.onCommit());
             binding.actionPush.setOnClickListener(button -> listener.onPush());
+        }
+
+        /**
+         * Der Branch ist antippbar, wenn ein Wechsel gefahrlos ist: Stand gelesen, kein Vorgang läuft oder wartet, und kein Merge
+         * oder Rebase ist offen (dessen Zustand bliebe sonst auf dem falschen Branch liegen).
+         */
+        private void bindBranchSwitch(
+                final Context context,
+                final RepoDetailViewModel.UiState state,
+                final Listener listener
+        ) {
+            final boolean switchable = state.status() != null && state.active() == null && !state.switching()
+                    && (state.tree() == null || !state.tree().inProgress());
+            binding.branch.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, switchable ? R.drawable.ic_expand_more : 0, 0);
+            binding.branch.setOnClickListener(switchable ? view -> listener.onBranchClick() : null);
+            binding.branch.setClickable(switchable);
+            binding.branch.setContentDescription(switchable
+                    ? context.getString(R.string.repo_switch_description, binding.branch.getText())
+                    : null);
         }
 
         private void bindPebble(

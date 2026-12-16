@@ -373,6 +373,30 @@ public final class JgitAdvancedTest {
     }
 
     @Test
+    public void aRefusedRemoteCheckoutLeavesNoLocalBranchBehind() throws Exception {
+        final File remote = folder.newFolder("remote.git");
+        Git.init().setBare(true).setInitialBranch("main").setDirectory(remote).call().close();
+        try (Git git = Git.open(repo)) {
+            git.remoteAdd().setName("origin").setUri(new org.eclipse.jgit.transport.URIish(remote.getAbsolutePath())).call();
+            git.push().setRemote("origin").add("main").call();
+            git.checkout().setCreateBranch(true).setName("feature").call();
+        }
+        commit("datei.txt", "anders\n", "Feature", AUTHOR);
+        try (Git git = Git.open(repo)) {
+            git.push().setRemote("origin").add("feature").call();
+            git.checkout().setName("main").call();
+            git.branchDelete().setBranchNames("feature").setForce(true).call();
+            git.fetch().setRemote("origin").call();
+        }
+        write("datei.txt", "ungesichert\n");
+
+        assertEquals(GitFailureKind.DIRTY_TREE, kindOf(() -> advanced.checkoutRemoteBranch(repo, "origin/feature")));
+
+        assertEquals("main", currentBranch());
+        assertFalse(advanced.branches(repo).stream().anyMatch(branch -> branch.name().equals("feature")));
+    }
+
+    @Test
     public void checkingOutACommitDetachesHead() throws Exception {
         final String first = advanced.log(repo, LogQuery.head()).get(2).id();
 
