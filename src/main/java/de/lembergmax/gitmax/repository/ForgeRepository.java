@@ -11,6 +11,7 @@ import de.lembergmax.gitmax.domain.model.ForgeProject;
 import de.lembergmax.gitmax.domain.model.LocalRepo;
 import de.lembergmax.gitmax.domain.model.ProviderType;
 import de.lembergmax.gitmax.domain.model.RemoteRepo;
+import de.lembergmax.gitmax.domain.model.RequestCheckout;
 import de.lembergmax.gitmax.git.AccountCredentials;
 import de.lembergmax.gitmax.provider.ForgeClient;
 import de.lembergmax.gitmax.provider.ProviderException;
@@ -132,6 +133,46 @@ public final class ForgeRepository {
     ) throws ProviderException {
         final Account account = account(accountId);
         return ask(account, (client, token) -> client.comments(account.endpoint(), token, item));
+    }
+
+    /** Das lokale Repo, dessen Remote {@code origin} dieses Projekt ist; leer, wenn es nicht geklont ist. */
+    @NonNull
+    public Optional<File> localClone(
+            @NonNull final String accountId,
+            @NonNull final ForgeItem item
+    ) {
+        final Optional<Account> account = accounts.find(accountId);
+        if (account.isEmpty()) {
+            return Optional.empty();
+        }
+        for (final LocalRepo repo : localRepos.scan(() -> false)) {
+            final Optional<RemoteUrl> origin = localRepos.origin(repo);
+            if (origin.isPresent()
+                    && origin.get().host().equalsIgnoreCase(account.get().endpoint().hostname())
+                    && origin.get().path().equalsIgnoreCase(item.project())) {
+                return Optional.of(repo.directory());
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * Der Auftrag, den Stand eines Requests in {@code clone} auszuchecken; leer, solange sein Quell-Branch unbekannt oder das
+     * Konto weg ist.
+     */
+    @NonNull
+    public Optional<RequestCheckout> checkout(
+            @NonNull final String accountId,
+            @NonNull final ForgeItem item,
+            @NonNull final File clone
+    ) {
+        if (!item.changeRequest() || item.sourceBranch().isEmpty()) {
+            return Optional.empty();
+        }
+        return accounts.find(accountId).map(account -> new RequestCheckout(clone, item.fromFork(), item.sourceBranch(),
+                account.endpoint().provider() == ProviderType.GITLAB
+                        ? "refs/merge-requests/" + item.number() + "/head" : "refs/pull/" + item.number() + "/head",
+                item.headSha()));
     }
 
     /** Eine Anfrage mit dem Token des Kontos. */

@@ -9,6 +9,8 @@ import android.os.Bundle;
 import android.view.View;
 import android.widget.TextView;
 
+import androidx.appcompat.app.AlertDialog;
+
 import androidx.navigation.testing.TestNavHostController;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.core.app.ApplicationProvider;
@@ -23,6 +25,8 @@ import de.lembergmax.gitmax.databinding.FragmentForgeListBinding;
 import de.lembergmax.gitmax.databinding.FragmentRepoDetailBinding;
 import de.lembergmax.gitmax.domain.model.AccountEndpoint;
 import de.lembergmax.gitmax.domain.model.ProviderType;
+import de.lembergmax.gitmax.ops.OperationEntry;
+import de.lembergmax.gitmax.ops.OperationKind;
 import de.lembergmax.gitmax.provider.FakeServer;
 import de.lembergmax.gitmax.provider.ForgeClient;
 import de.lembergmax.gitmax.provider.ProviderClients;
@@ -48,9 +52,11 @@ import org.junit.experimental.categories.Category;
 import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.shadows.ShadowLooper;
 
 import java.io.File;
+import java.util.List;
 
 /** Prüft Listen und Detailansicht für Pull-Requests und Issues gegen einen Test-Server. */
 @Category(RunsOnRobolectric.class)
@@ -158,6 +164,49 @@ public final class ForgeScreensTest {
             assertEquals(fragment.getString(R.string.forge_ci_passed), text(row(list, 0), R.id.ci));
             assertEquals("Sieht gut aus", text(row(list, 1), R.id.body));
             assertTrue(text(row(list, 1), R.id.author).startsWith("ben"));
+        });
+    }
+
+    @Test
+    public void aClonedRepoCanCheckOutTheBranchAfterAConfirmation() {
+        services.workspace().addRoot(folder.getRoot());
+        final Bundle arguments = new Bundle();
+        arguments.putString("account", "konto");
+        arguments.putBoolean("request", true);
+        arguments.putString("project", "max/app");
+        arguments.putLong("number", 5L);
+
+        Screens.launch(ForgeDetailFragment.class, arguments).onFragment(fragment -> {
+            final RecyclerView list = fragment.requireView().findViewById(R.id.list);
+            Screens.await(() -> row(list, 0) != null && row(list, 0).findViewById(R.id.checkout).getVisibility() == View.VISIBLE);
+            assertEquals(View.GONE, row(list, 0).findViewById(R.id.checkout_note).getVisibility());
+
+            row(list, 0).findViewById(R.id.checkout).performClick();
+            final AlertDialog dialog = (AlertDialog) ShadowDialog.getLatestDialog();
+            assertTrue(((TextView) dialog.findViewById(android.R.id.message)).getText().toString().contains("feature"));
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+
+            Screens.await(() -> {
+                final List<OperationEntry> entries = services.operations().entries().getValue();
+                return entries != null && entries.stream().anyMatch(entry -> entry.kind() == OperationKind.CHECKOUT);
+            });
+        });
+    }
+
+    @Test
+    public void withoutAClonedRepoThereIsOnlyTheHint() {
+        final Bundle arguments = new Bundle();
+        arguments.putString("account", "konto");
+        arguments.putBoolean("request", true);
+        arguments.putString("project", "max/app");
+        arguments.putLong("number", 5L);
+
+        Screens.launch(ForgeDetailFragment.class, arguments).onFragment(fragment -> {
+            final RecyclerView list = fragment.requireView().findViewById(R.id.list);
+            Screens.await(() -> row(list, 1) != null);
+
+            assertEquals(View.GONE, row(list, 0).findViewById(R.id.checkout).getVisibility());
+            assertEquals(View.VISIBLE, row(list, 0).findViewById(R.id.checkout_note).getVisibility());
         });
     }
 

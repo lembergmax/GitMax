@@ -117,6 +117,15 @@ final class FakeEngine implements GitEngine {
     }
 
     @Override
+    public de.lembergmax.gitmax.domain.model.CheckoutResult checkoutRequest(
+            final de.lembergmax.gitmax.domain.model.RequestCheckout request,
+            final GitProgress progress
+    ) throws GitFailureException {
+        work(request.repo().getName(), progress);
+        return de.lembergmax.gitmax.domain.model.CheckoutResult.BRANCH;
+    }
+
+    @Override
     public void fetchInBackground(
             final File repo,
             final GitProgress progress

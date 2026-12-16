@@ -43,6 +43,26 @@
         android:textColor="?attr/colorOnSurface"
         app:drawableTint="?attr/colorOnSurfaceVariant" />
 
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/checkout"
+        style="@style/Widget.GitMax.Button.Tonal"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_3"
+        android:text="@string/forge_checkout"
+        android:visibility="gone"
+        app:icon="@drawable/ic_download" />
+
+    <TextView
+        android:id="@+id/checkout_note"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_3"
+        android:text="@string/forge_checkout_not_cloned"
+        android:textAppearance="?attr/textAppearanceBodyMedium"
+        android:textColor="?attr/colorOnSurfaceVariant"
+        android:visibility="gone" />
+
     <TextView
         android:id="@+id/body"
         android:layout_width="match_parent"

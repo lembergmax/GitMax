@@ -32,6 +32,8 @@ public final class OperationTexts {
                 return context.getString(R.string.op_kind_fetch);
             case CREATE:
                 return context.getString(R.string.op_kind_create);
+            case CHECKOUT:
+                return context.getString(R.string.op_kind_checkout);
             case PUSH:
             default:
                 return context.getString(R.string.op_kind_push);
@@ -159,6 +161,12 @@ public final class OperationTexts {
                 return R.string.op_outcome_fetched;
             case CREATED:
                 return R.string.op_outcome_created;
+            case CHECKED_OUT:
+                return R.string.op_outcome_checked_out;
+            case CHECKED_OUT_OWN_COMMITS:
+                return R.string.op_outcome_checked_out_own;
+            case CHECKED_OUT_DETACHED:
+                return R.string.op_outcome_checked_out_detached;
             case PUSHED:
             default:
                 return R.string.op_outcome_pushed;

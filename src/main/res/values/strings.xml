@@ -1036,4 +1036,14 @@
     <string name="forge_approved">%1$s approved</string>
     <string name="forge_changes_requested">%1$s asked for changes</string>
     <string name="forge_cut">… (shortened; the browser shows all)</string>
+    <string name="op_kind_checkout">Check out</string>
+    <string name="op_outcome_checked_out">Checked out</string>
+    <string name="op_outcome_checked_out_own">Checked out; your own commits on the branch were kept</string>
+    <string name="op_outcome_checked_out_detached">Checked out detached (from another repo)</string>
+    <string name="forge_checkout">Check out branch</string>
+    <string name="forge_checkout_body">“%1$s” is fetched and switched to “%2$s”. Local changes that are in the way stop it.</string>
+    <string name="forge_checkout_fork_body">“%1$s” is switched to the commit of this request from another repo (detached HEAD). Read the code before you run it.</string>
+    <string name="forge_checkout_confirm">Check out</string>
+    <string name="forge_checkout_started">Started</string>
+    <string name="forge_checkout_not_cloned">Clone this repo to check out the branch.</string>
 </resources>
