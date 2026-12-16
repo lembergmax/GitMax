@@ -25,4 +25,15 @@ public interface GitCredentials {
     CredentialsProvider forUrl(
             @NonNull RemoteUrl url
     ) throws GitFailureException;
+
+    /**
+     * Unter welchem Web-Schema der Server einer Adresse erreichbar ist. Gebraucht für LFS bei SSH-Remotes, deren Inhalte über
+     * HTTP(S) laufen.
+     */
+    @NonNull
+    default RemoteUrl.Scheme webScheme(
+            @NonNull final RemoteUrl url
+    ) {
+        return RemoteUrl.Scheme.HTTPS;
+    }
 }

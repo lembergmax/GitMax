@@ -497,6 +497,11 @@ public final class RepoDetailFragment extends Fragment {
         }
 
         @Override
+        public void onLfsDownload() {
+            viewModel.downloadLfs();
+        }
+
+        @Override
         public void onPush() {
             if (!viewModel.push()) {
                 Snackbar.make(binding.getRoot(), R.string.repo_nothing_to_push, Snackbar.LENGTH_SHORT).show();

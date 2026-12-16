@@ -126,6 +126,21 @@ final class FakeEngine implements GitEngine {
     }
 
     @Override
+    public de.lembergmax.gitmax.domain.model.LfsMissing lfsMissing(
+            final java.io.File repo
+    ) {
+        return de.lembergmax.gitmax.domain.model.LfsMissing.NONE;
+    }
+
+    @Override
+    public void downloadLfs(
+            final java.io.File repo,
+            final GitProgress progress
+    ) throws GitFailureException {
+        work(repo.getName(), progress);
+    }
+
+    @Override
     public void fetchInBackground(
             final File repo,
             final GitProgress progress

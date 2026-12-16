@@ -14,6 +14,7 @@ import de.lembergmax.gitmax.domain.model.UpdateRequest;
 import de.lembergmax.gitmax.domain.model.WorkingTree;
 
 import de.lembergmax.gitmax.domain.model.CheckoutResult;
+import de.lembergmax.gitmax.domain.model.LfsMissing;
 import de.lembergmax.gitmax.domain.model.RequestCheckout;
 
 import java.io.File;
@@ -52,6 +53,18 @@ public interface GitEngine {
     @NonNull
     CheckoutResult checkoutRequest(
             @NonNull RequestCheckout request,
+            @NonNull GitProgress progress
+    ) throws GitFailureException;
+
+    /** Die LFS-Dateien, an deren Stelle noch ihr Zeiger steht. */
+    @NonNull
+    LfsMissing lfsMissing(
+            @NonNull File repo
+    ) throws GitFailureException;
+
+    /** Lädt die fehlenden LFS-Inhalte und setzt sie ein. Ein Abbruch lässt sich später fortsetzen. */
+    void downloadLfs(
+            @NonNull File repo,
             @NonNull GitProgress progress
     ) throws GitFailureException;
 

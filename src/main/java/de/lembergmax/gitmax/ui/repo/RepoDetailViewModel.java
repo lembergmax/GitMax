@@ -28,6 +28,7 @@ import de.lembergmax.gitmax.domain.model.CommitRequest;
 import de.lembergmax.gitmax.domain.model.DiscardOutcome;
 import de.lembergmax.gitmax.domain.model.DiscardUndo;
 import de.lembergmax.gitmax.domain.model.GitFailureKind;
+import de.lembergmax.gitmax.domain.model.LfsMissing;
 import de.lembergmax.gitmax.domain.model.LocalRepo;
 import de.lembergmax.gitmax.domain.model.ProviderType;
 import de.lembergmax.gitmax.domain.model.PushRequest;
@@ -73,7 +74,8 @@ public final class RepoDetailViewModel extends AndroidViewModel {
      * @param tree       Änderungen, {@code null} bis sie gelesen sind
      * @param active     wartender oder laufender Vorgang dieses Repos
      * @param failure    zuletzt gescheiterter Vorgang dieses Repos, solange er nicht ausgeblendet wurde
-     * @param usesLfs    {@code .gitattributes} bindet Dateien an Git LFS, das GitMax nicht unterstützt
+     * @param usesLfs    {@code .gitattributes} bindet Dateien an Git LFS
+     * @param lfsMissing LFS-Dateien, an deren Stelle noch der Zeiger steht
      * @param canUndoDiscard ein Verwerfen lässt sich noch zurückholen
      * @param webUrl     die Seite des Repos beim Anbieter, {@code null} ohne Remote
      * @param selection  die ausgewählten Zeilen der Änderungsliste (Schlüssel aus {@link RepoDetailAdapter#keyOf}), leer ohne Auswahl
@@ -90,6 +92,7 @@ public final class RepoDetailViewModel extends AndroidViewModel {
             @Nullable OperationEntry active,
             @Nullable OperationEntry failure,
             boolean usesLfs,
+            @NonNull LfsMissing lfsMissing,
             boolean canUndoDiscard,
             @Nullable String webUrl,
             @NonNull Set<String> selection,
@@ -155,6 +158,7 @@ public final class RepoDetailViewModel extends AndroidViewModel {
     private OperationEntry active;
     private OperationEntry failure;
     private boolean usesLfs;
+    private LfsMissing lfsMissing = LfsMissing.NONE;
     private boolean canUndoDiscard;
     private String webUrl;
     private final Set<String> selection = new LinkedHashSet<>();
@@ -251,6 +255,7 @@ public final class RepoDetailViewModel extends AndroidViewModel {
                     .orElse(null);
             boolean failed = false;
             final boolean lfs = readUsesLfs();
+            final LfsMissing missing = readLfsMissing();
             try {
                 newStatus = services.localRepos().fullStatus(repo);
                 newTree = services.engine().status(directory);
@@ -270,6 +275,7 @@ public final class RepoDetailViewModel extends AndroidViewModel {
                 status = loadedStatus;
                 tree = loadedTree;
                 usesLfs = lfs;
+                lfsMissing = missing;
                 canUndoDiscard = loadUndoable;
                 webUrl = page;
                 forge = provider;
@@ -597,6 +603,11 @@ public final class RepoDetailViewModel extends AndroidViewModel {
         services.operations().enqueue(Operations.fetch(directory));
     }
 
+    /** Lädt die LFS-Inhalte, die noch fehlen. */
+    public void downloadLfs() {
+        services.operations().enqueue(Operations.lfsDownload(directory));
+    }
+
     /** Pusht; gibt {@code false} zurück, wenn es nichts zu pushen gibt. */
     public boolean push() {
         if (status != null && status.hasUpstream() && status.ahead() == 0) {
@@ -667,6 +678,9 @@ public final class RepoDetailViewModel extends AndroidViewModel {
                 break;
             case PUSH:
                 push();
+                break;
+            case LFS:
+                downloadLfs();
                 break;
             default:
                 break;
@@ -766,6 +780,15 @@ public final class RepoDetailViewModel extends AndroidViewModel {
         }
     }
 
+    private LfsMissing readLfsMissing() {
+        try {
+            return services.engine().lfsMissing(directory);
+        } catch (final GitFailureException | RuntimeException unreadableRepo) {
+            // Ein unlesbares Repo meldet schon der Status; der Hinweis auf LFS entfällt dann.
+            return LfsMissing.NONE;
+        }
+    }
+
     private void reloadFromBackground() {
         main.post(this::reload);
     }
@@ -837,7 +860,7 @@ public final class RepoDetailViewModel extends AndroidViewModel {
 
     private void publish() {
         state.setValue(new UiState(directory.getName(), directory.getAbsolutePath(), loading, unreadable,
-                status, tree, active, visibleFailure(), usesLfs, canUndoDiscard, webUrl, Set.copyOf(selection), switching,
+                status, tree, active, visibleFailure(), usesLfs, lfsMissing, canUndoDiscard, webUrl, Set.copyOf(selection), switching,
                 forge));
     }
 }

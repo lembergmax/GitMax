@@ -202,6 +202,7 @@
     <string name="op_failure_metered">Nur im WLAN erlaubt, und das Gerät ist mit mobilen Daten verbunden. Verbinde dich mit einem WLAN oder versuche es trotzdem.</string>
     <string name="op_failure_remote_changed">Auf dem Server liegen Commits, die du noch nicht abgerufen hast; überschrieben wurde nichts. Rufe ab und sieh sie dir an; erzwinge danach erneut, wenn du sie trotzdem ersetzen willst.</string>
     <string name="op_failure_request_outdated">Der Request hat sich geändert oder sein Branch ist weg. Öffne ihn neu und checke noch einmal aus.</string>
+    <string name="op_failure_lfs_missing">Eine LFS-Datei ist nicht zu haben: Der Server hat keine heile Kopie, und dieses Gerät auch nicht.</string>
     <string name="op_failure_locked">In diesem Repo arbeitet gerade ein anderer Git-Vorgang. Versuche es gleich noch einmal.</string>
     <string name="op_failure_cancelled">Abgebrochen.</string>
     <string name="op_failure_interrupted">Abgebrochen, weil die App beendet wurde.</string>
@@ -354,7 +355,7 @@
     <string name="repo_clean_body">Das Arbeitsverzeichnis stimmt mit dem letzten Commit überein.</string>
     <string name="repo_unreadable_title">Repo nicht lesbar</string>
     <string name="repo_unreadable_body">GitMax konnte den Zustand dieses Repos nicht lesen. Prüfe, ob der Ordner noch existiert und das Repo intakt ist.</string>
-    <string name="repo_lfs_note">Dieses Repo nutzt Git LFS. GitMax lädt und sendet LFS-Dateien nicht: Sie bleiben hier kleine Zeiger-Dateien, der echte Inhalt liegt auf dem Server.</string>
+    <string name="repo_lfs_download">Laden</string>
     <string name="repo_nothing_to_push">Es gibt nichts zu pushen.</string>
     <string name="repo_menu_fetch">Abrufen</string>
     <string name="repo_menu_abort_merge">Merge abbrechen</string>
@@ -400,7 +401,7 @@
     <string name="commit_confirm_push">Committen und pushen</string>
     <string name="commit_done">Commit %1$s angelegt</string>
     <string name="commit_conflicts">Löse zuerst die Konflikte.</string>
-    <string name="commit_lfs_note">Dieses Repo nutzt Git LFS. Zeiger-Dateien lassen sich normal committen; eine Datei, die LFS verwalten soll, ginge ohne LFS als Ganzes ins Repo.</string>
+    <string name="commit_lfs_note">Dieses Repo nutzt Git LFS. Dateien, die LFS verwaltet, werden als Zeiger committet; ihr Inhalt geht beim nächsten Push zum Server.</string>
     <string name="commit_nothing">Es gibt nichts zu committen.</string>
     <string name="identity_dialog_title">Identität für dieses Repo</string>
     <string name="identity_name_hint">Name</string>
@@ -486,7 +487,7 @@
     <string name="viewer_too_large_body">Diese Datei ist %1$s groß. Das Öffnen kann lange dauern.</string>
     <string name="viewer_open_anyway">Trotzdem öffnen</string>
     <string name="viewer_read_only_large">Zum Bearbeiten ist die Datei zu groß. Sie ist schreibgeschützt.</string>
-    <string name="viewer_lfs_pointer">Das ist ein Git-LFS-Zeiger. Der echte Inhalt (%1$s) liegt auf dem Server, GitMax lädt ihn nicht.</string>
+    <string name="viewer_lfs_pointer">Das ist ein Zeiger von Git LFS, der Inhalt (%1$s) ist nicht geladen. LFS-Dateien lädst du auf der Seite des Repos.</string>
     <string name="viewer_read_only_mixed">Die Datei hat gemischte Zeilenenden und ist schreibgeschützt, damit nichts unbemerkt vereinheitlicht wird.</string>
     <string name="viewer_find_hint">Suchen</string>
     <string name="viewer_replace_hint">Ersetzen durch</string>
@@ -1038,9 +1039,11 @@
     <string name="forge_changes_requested">%1$s verlangt Änderungen</string>
     <string name="forge_cut">… (gekürzt; im Browser steht alles)</string>
     <string name="op_kind_checkout">Auschecken</string>
+    <string name="op_kind_lfs">LFS-Dateien laden</string>
     <string name="op_outcome_checked_out">Ausgecheckt</string>
     <string name="op_outcome_checked_out_own">Ausgecheckt; eigene Commits auf dem Branch bleiben</string>
     <string name="op_outcome_checked_out_detached">Losgelöst ausgecheckt (aus fremdem Repo)</string>
+    <string name="op_outcome_lfs_loaded">LFS-Dateien geladen</string>
     <string name="forge_checkout">Branch auschecken</string>
     <string name="forge_checkout_body">„%1$s“ holt „%2$s“ und wechselt dorthin. Lokale Änderungen, die im Weg sind, halten es auf.</string>
     <string name="forge_checkout_fork_body">„%1$s“ wechselt auf den Commit dieses Requests aus einem fremden Repo (losgelöster HEAD). Lies den Code, bevor du ihn ausführst.</string>

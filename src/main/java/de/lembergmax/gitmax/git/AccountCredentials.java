@@ -59,6 +59,15 @@ public final class AccountCredentials implements GitCredentials {
     }
 
     /** Wählt das Konto zur Adresse. */
+    @NonNull
+    @Override
+    public RemoteUrl.Scheme webScheme(
+            @NonNull final RemoteUrl url
+    ) {
+        return pick(accounts.all(), url).filter(account -> account.endpoint().isInsecure()).isPresent()
+                ? RemoteUrl.Scheme.HTTP : RemoteUrl.Scheme.HTTPS;
+    }
+
     public static Optional<Account> pick(
             @NonNull final List<Account> candidates,
             @NonNull final RemoteUrl url

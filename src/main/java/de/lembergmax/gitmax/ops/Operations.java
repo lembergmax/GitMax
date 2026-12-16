@@ -51,6 +51,18 @@ public final class Operations {
         });
     }
 
+    /** Lädt die LFS-Inhalte, die noch fehlen. */
+    @NonNull
+    public static Operation lfsDownload(
+            @NonNull final File repo
+    ) {
+        Objects.requireNonNull(repo, "repo");
+        return new Task(OperationKind.LFS, repo.getName(), repo, (engine, progress) -> {
+            engine.downloadLfs(repo, progress);
+            return OperationOutcome.LFS_LOADED;
+        });
+    }
+
     /** Holt den Stand eines Requests und checkt ihn aus. */
     @NonNull
     public static Operation checkoutRequest(

@@ -1,6 +1,7 @@
 package de.lembergmax.gitmax.ui.repo;
 
 import android.content.Context;
+import android.text.format.Formatter;
 import android.content.res.ColorStateList;
 import android.graphics.drawable.Drawable;
 import android.view.LayoutInflater;
@@ -26,6 +27,7 @@ import de.lembergmax.gitmax.databinding.ItemChangeSectionBinding;
 import de.lembergmax.gitmax.databinding.ItemRepoHeaderBinding;
 import de.lembergmax.gitmax.domain.model.ChangedFile;
 import de.lembergmax.gitmax.domain.model.GitFailureKind;
+import de.lembergmax.gitmax.domain.model.LfsMissing;
 import de.lembergmax.gitmax.domain.model.RepoStatus;
 import de.lembergmax.gitmax.git.GitProgress;
 import de.lembergmax.gitmax.ops.OperationEntry;
@@ -148,6 +150,8 @@ final class RepoDetailAdapter extends ListAdapter<RepoDetailAdapter.Item, Recycl
         void onPush();
 
         void onBranchClick();
+
+        void onLfsDownload();
 
         void onFailureAction();
 
@@ -501,7 +505,12 @@ final class RepoDetailAdapter extends ListAdapter<RepoDetailAdapter.Item, Recycl
                     : status.branch());
             binding.summary.setText(status == null ? "" : summary(context, state));
             bindBranchSwitch(context, state, listener);
-            binding.lfsNote.setVisibility(state.usesLfs() ? View.VISIBLE : View.GONE);
+            final LfsMissing missing = state.lfsMissing();
+            // Während eines Vorgangs zeigt schon der Fortschritt, was passiert.
+            binding.lfsBanner.setVisibility(missing.files() > 0 && state.active() == null ? View.VISIBLE : View.GONE);
+            binding.lfsNote.setText(context.getResources().getQuantityString(R.plurals.repo_lfs_missing, missing.files(),
+                    missing.files(), Formatter.formatShortFileSize(context, missing.bytes())));
+            binding.lfsDownload.setOnClickListener(button -> listener.onLfsDownload());
             bindPebble(state);
             bindOperation(context, state.active());
             bindFailure(context, state.failure(), listener);

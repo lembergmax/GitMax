@@ -72,17 +72,32 @@
         android:textAppearance="@style/TextAppearance.GitMax.CodeSmall"
         android:textColor="?attr/colorOnSurfaceVariant" />
 
-    <TextView
-        android:id="@+id/lfs_note"
+    <LinearLayout
+        android:id="@+id/lfs_banner"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/space_3"
         android:background="@drawable/bg_banner_info"
+        android:orientation="vertical"
         android:padding="@dimen/space_4"
-        android:text="@string/repo_lfs_note"
-        android:textAppearance="?attr/textAppearanceBodyMedium"
-        android:textColor="?attr/colorOnSecondaryContainer"
-        android:visibility="gone" />
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/lfs_note"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textAppearance="?attr/textAppearanceBodyMedium"
+            android:textColor="?attr/colorOnSecondaryContainer" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/lfs_download"
+            style="@style/Widget.GitMax.Button.Text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end"
+            android:layout_marginTop="@dimen/space_2"
+            android:text="@string/repo_lfs_download" />
+    </LinearLayout>
 
     <LinearLayout
         android:id="@+id/operation"

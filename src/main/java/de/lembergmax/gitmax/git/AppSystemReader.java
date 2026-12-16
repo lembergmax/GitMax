@@ -2,6 +2,8 @@ package de.lembergmax.gitmax.git;
 
 import androidx.annotation.NonNull;
 
+import de.lembergmax.gitmax.git.lfs.LfsFilters;
+
 import org.eclipse.jgit.errors.ConfigInvalidException;
 import org.eclipse.jgit.lib.Config;
 import org.eclipse.jgit.lib.StoredConfig;
@@ -39,6 +41,7 @@ public final class AppSystemReader extends SystemReader.Delegate {
     ) {
         super(delegate);
         this.home = Objects.requireNonNull(home, "home");
+        LfsFilters.register();
     }
 
     @Override
@@ -61,6 +64,7 @@ public final class AppSystemReader extends SystemReader.Delegate {
                 super.load();
                 disableAutomaticGc(this);
                 assumePhoneStorage(this);
+                LfsFilters.configure(this);
             }
         };
     }

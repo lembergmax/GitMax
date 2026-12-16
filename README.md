@@ -108,6 +108,8 @@ History with filters and diff · branches (switch, create, rename, delete, merge
 
 **Pull requests and issues** (read-only): from the repo menu for that repo, or in *Discover* for the open requests of all your accounts. Branches, check results, description and the conversation; open in the browser to reply. For a cloned repo you can check out the branch of a request (from a fork only as a detached commit).
 
+**Git LFS:** files stored with LFS arrive as small pointer files. The repo page says how many are missing and how large they are, and *Download* fetches them, with progress, cancel and resume. Changed LFS files are committed as pointers, and their content is uploaded with the next push. GitMax keeps a copy under `.git/lfs`, so discarding or switching branches brings a downloaded file back without another download.
+
 **Background fetch** (Settings, off by default): hourly, every six hours or daily, on unmetered networks unless you allow mobile data. A notification names the repos that got new commits; nothing is merged. Single repos can be left out.
 
 **Files:** file tree with Git markers, viewer and a simple editor (line numbers, find and replace, syntax colouring, line endings and BOM are preserved, atomic saves) and *Save and commit*.
@@ -131,7 +133,7 @@ adb install -r build/outputs/apk/debug/GitMax-debug.apk
 
 Requirements: JDK 21 and the Android SDK (platform 36, build-tools 36.1.0); put the SDK path into `local.properties` (`sdk.dir=…`). On Windows use `gradlew.bat`. A signed release build needs your own keystore, see [Build and test](#build-and-test).
 
-> **Status:** GitMax 0.4.0 is an early release. It was developed and tested on an Android 15 emulator against local test servers (HTTP and SSH). Real GitHub and GitLab accounts and physical devices are still being tested, so expect rough edges and please report what you find.
+> **Status:** GitMax 0.5.0 is an early release. It was developed and tested on an Android 15 emulator against local test servers (HTTP and SSH). Real GitHub and GitLab accounts and physical devices are still being tested, so expect rough edges and please report what you find.
 
 ## First steps
 
@@ -176,7 +178,7 @@ flowchart TD
 
 ## Limitations
 
-- **Git LFS** is not supported. LFS files stay small pointer files, and the interface says so. JGit's built-in LFS download shows no progress, cannot be cancelled or resumed and does not use the app's credentials, it would store large files twice (phone storage has no hard links), and it works out of the box over HTTPS only.
+- **Git LFS** files are only downloaded when you ask, over HTTP(S) (an SSH remote uses the account on the same server). They take twice their size on the phone, a `.lfsconfig` in the repo is ignored, and there is no file locking.
 - No Git hooks (JGit runs none), no GPG signing, no partial clone, no interactive rebase.
 - Phone storage forbids symlinks, hard links and some characters in file names; a repo containing such files cannot be cloned.
 - Files over 2 MiB open in the viewer only on request and slowly; the editor handles up to about 1 MiB.

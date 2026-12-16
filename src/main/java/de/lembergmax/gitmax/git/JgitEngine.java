@@ -15,6 +15,9 @@ import de.lembergmax.gitmax.domain.model.CommitRequest;
 import de.lembergmax.gitmax.domain.model.DiscardOutcome;
 import de.lembergmax.gitmax.domain.model.DiscardUndo;
 import de.lembergmax.gitmax.domain.model.GitFailureKind;
+import de.lembergmax.gitmax.domain.model.LfsMissing;
+import de.lembergmax.gitmax.git.lfs.LfsContent;
+import de.lembergmax.gitmax.git.lfs.LfsEndpoint;
 import de.lembergmax.gitmax.domain.model.PushRequest;
 import de.lembergmax.gitmax.domain.model.RequestCheckout;
 import de.lembergmax.gitmax.domain.model.UpdateOutcome;
@@ -45,6 +48,7 @@ import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.lib.RepositoryState;
 import org.eclipse.jgit.lib.StoredConfig;
 import org.eclipse.jgit.revwalk.RevCommit;
+import org.eclipse.jgit.transport.CredentialItem;
 import org.eclipse.jgit.transport.CredentialsProvider;
 import org.eclipse.jgit.transport.FetchResult;
 import org.eclipse.jgit.transport.PushResult;
@@ -57,7 +61,9 @@ import org.eclipse.jgit.util.FileUtils;
 import java.io.File;
 import java.io.IOException;
 import java.net.URISyntaxException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
@@ -582,6 +588,102 @@ public final class JgitEngine implements GitEngine {
         }
         git.checkout().setName(sha).call();
         return CheckoutResult.DETACHED;
+    }
+
+    @NonNull
+    @Override
+    public LfsMissing lfsMissing(
+            @NonNull final File repo
+    ) throws GitFailureException {
+        try (Git git = open(repo)) {
+            return LfsContent.missing(git.getRepository());
+        } catch (final GitFailureException failure) {
+            throw failure;
+        } catch (final Exception failure) {
+            throw GitErrorMapper.map(failure, false);
+        }
+    }
+
+    @Override
+    public void downloadLfs(
+            @NonNull final File repo,
+            @NonNull final GitProgress progress
+    ) throws GitFailureException {
+        try (Git git = open(repo)) {
+            final Repository repository = git.getRepository();
+            final String remote = remoteOf(repository);
+            retryingNetworkFailures(progress, () -> {
+                LfsContent.download(repository, () -> lfsEndpoint(repository, remote), progress);
+                return null;
+            });
+        } catch (final GitFailureException failure) {
+            throw failure;
+        } catch (final Exception failure) {
+            throw GitErrorMapper.map(failure, progress.isCancelled());
+        }
+    }
+
+    /**
+     * Wo die LFS-Inhalte eines Remotes liegen: {@code lfs.url} der Repo-Konfiguration, sonst neben der Remote-Adresse, bei SSH
+     * über die Webadresse desselben Servers. Die Anmeldung kommt vom Konto genau dieses Hosts.
+     */
+    private Optional<LfsEndpoint> lfsEndpoint(
+            final Repository repository,
+            final String remote
+    ) throws GitFailureException {
+        final String configured = repository.getConfig().getString("lfs", null, ConfigConstants.CONFIG_KEY_URL);
+        final Optional<RemoteUrl> parsed = RemoteUrl.parse(configured != null ? configured : repository.getConfig()
+                .getString(ConfigConstants.CONFIG_REMOTE_SECTION, remote, ConfigConstants.CONFIG_KEY_URL));
+        if (parsed.isEmpty()) {
+            return Optional.empty();
+        }
+        final RemoteUrl url = parsed.get();
+        final String web;
+        if (configured != null) {
+            web = configured.endsWith("/") ? configured.substring(0, configured.length() - 1) : configured;
+        } else {
+            final RemoteUrl.Scheme scheme = url.scheme() == RemoteUrl.Scheme.SSH ? credentials.webScheme(url) : url.scheme();
+            web = url.toWebUrl(scheme == RemoteUrl.Scheme.HTTPS) + "/info/lfs";
+        }
+        final Optional<RemoteUrl> webUrl = RemoteUrl.parse(web);
+        if (webUrl.isEmpty() || webUrl.get().scheme() == RemoteUrl.Scheme.SSH) {
+            return Optional.empty();
+        }
+        return Optional.of(new LfsEndpoint(web, authorization(webUrl.get(), web)));
+    }
+
+    @Nullable
+    private String authorization(
+            final RemoteUrl url,
+            final String address
+    ) throws GitFailureException {
+        final CredentialsProvider provider = credentials.forUrl(url);
+        if (provider == null) {
+            return null;
+        }
+        final CredentialItem.Username user = new CredentialItem.Username();
+        final CredentialItem.Password password = new CredentialItem.Password();
+        try {
+            if (!provider.get(new URIish(address), user, password)) {
+                return null;
+            }
+            final String pair = user.getValue() + ":" + new String(password.getValue());
+            return "Basic " + Base64.getEncoder().encodeToString(pair.getBytes(StandardCharsets.UTF_8));
+        } catch (final URISyntaxException unreadable) {
+            return null;
+        } finally {
+            password.clear();
+        }
+    }
+
+    /** Schickt vor einem Push die LFS-Inhalte der Commits, die der Server noch nicht kennt. */
+    private void uploadLfs(
+            final Repository repository,
+            final String remote,
+            final List<ObjectId> tips,
+            final GitProgress progress
+    ) throws IOException, GitFailureException {
+        LfsContent.upload(repository, () -> lfsEndpoint(repository, remote), remote, tips, progress);
     }
 
     @Override
@@ -1110,6 +1212,14 @@ public final class JgitEngine implements GitEngine {
         }
 
         final String refName = Constants.R_HEADS + branch;
+        final List<ObjectId> tips = new ArrayList<>();
+        tips.add(repository.resolve(refName));
+        if (request.tags()) {
+            for (final Ref tag : repository.getRefDatabase().getRefsByPrefix(Constants.R_TAGS)) {
+                tips.add(tag.getObjectId());
+            }
+        }
+        uploadLfs(repository, remote, tips, progress);
         final PushCommand command = git.push()
                 .setRemote(remote)
                 .setRefSpecs(new RefSpec(refName + ":" + refName))
@@ -1161,6 +1271,12 @@ public final class JgitEngine implements GitEngine {
             @NonNull final GitProgress progress
     ) throws GitFailureException {
         try (Git git = open(repo)) {
+            // Beim Löschen ist die Quelle leer; sonst zeigt sie auf das, was mit seinen LFS-Inhalten hochgeht.
+            final String source = new RefSpec(refSpec).getSource();
+            final ObjectId tip = source == null || source.isEmpty() ? null : git.getRepository().resolve(source);
+            if (tip != null) {
+                uploadLfs(git.getRepository(), remote, List.of(tip), progress);
+            }
             final PushCommand command = git.push()
                     .setRemote(remote)
                     .setRefSpecs(new RefSpec(refSpec))
