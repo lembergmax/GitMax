@@ -56,7 +56,7 @@ final class HistoryReader {
     /** Blobs über dieser Größe bekommen keinen Zeilen-Diff. */
     static final int MAX_DIFF_BYTES = 1024 * 1024;
 
-    private static final int CONTEXT_LINES = 3;
+    static final int CONTEXT_LINES = 3;
 
     HistoryReader() {
     }

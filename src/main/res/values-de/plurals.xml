@@ -81,4 +81,9 @@
         <item quantity="one">%1$d nicht lesbare Datei</item>
         <item quantity="other">%1$d nicht lesbare Dateien</item>
     </plurals>
+    <!-- Partial staging -->
+    <plurals name="diff_lines_selected">
+        <item quantity="one">%1$d Zeile ausgewählt</item>
+        <item quantity="other">%1$d Zeilen ausgewählt</item>
+    </plurals>
 </resources>

@@ -1097,4 +1097,26 @@
     <string name="markdown_link_missing">No such file in this repo: %1$s</string>
     <string name="license_commonmark">commonmark-java</string>
     <string name="license_commonmark_detail">Atlassian and contributors · BSD 2-Clause License</string>
+    <!-- Partial staging -->
+    <string name="diff_stage_hunk">Stage hunk</string>
+    <string name="diff_unstage_hunk">Unstage hunk</string>
+    <string name="diff_stage_selection">Stage selection</string>
+    <string name="diff_unstage_selection">Unstage selection</string>
+    <string name="diff_clear_selection">Clear selection</string>
+    <string name="diff_line_selected">Selected</string>
+    <string name="diff_line_not_selected">Not selected</string>
+    <string name="diff_stage_file">Stage whole file</string>
+    <string name="diff_unstage_file">Unstage whole file</string>
+    <string name="diff_no_newline">no newline</string>
+    <string name="diff_stage_outdated">The file has changed in the meantime, so nothing was written. This is the current state.</string>
+    <string name="diff_whole_whitespace">Turn off “Ignore whitespace” to pick single lines or hunks.</string>
+    <string name="diff_whole_deleted">The file was deleted, so it only works as a whole.</string>
+    <string name="diff_whole_binary">This file is binary or not readable as text, so it only works as a whole.</string>
+    <string name="diff_whole_too_large">This file is too large to pick single lines. It only works as a whole.</string>
+    <string name="diff_whole_lfs">This file is stored with Git LFS, so it only works as a whole.</string>
+    <string name="diff_whole_filter">A Git filter or another encoding applies to this file, so it only works as a whole.</string>
+    <string name="diff_whole_conflict">This file has a conflict. Resolve it first.</string>
+    <string name="diff_whole_special">This is a link or a submodule, so it only works as a whole.</string>
+    <string name="diff_whole_path_clash">A file and a folder have swapped places here, so it only works as a whole.</string>
+    <string name="diff_whole_no_lines">There are no changed lines to pick, so it only works as a whole.</string>
 </resources>

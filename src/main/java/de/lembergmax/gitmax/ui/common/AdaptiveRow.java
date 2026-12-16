@@ -24,7 +24,7 @@ public final class AdaptiveRow {
     }
 
     /** {@code true}, wenn die Schrift groß genug ist, dass Spalten nicht mehr taugen. */
-    private static boolean isStacked(
+    public static boolean isStacked(
             @NonNull final Context context
     ) {
         Objects.requireNonNull(context, "context");
