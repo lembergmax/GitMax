@@ -63,4 +63,22 @@
         <item quantity="one">%1$d LFS file is not downloaded (%2$s). A small pointer file stands in its place.</item>
         <item quantity="other">%1$d LFS files are not downloaded (%2$s). Small pointer files stand in their place.</item>
     </plurals>
+
+    <!-- Search in files -->
+    <plurals name="search_files_matches">
+        <item quantity="one">%1$d match</item>
+        <item quantity="other">%1$d matches</item>
+    </plurals>
+    <plurals name="search_files_skipped_binary">
+        <item quantity="one">%1$d binary file</item>
+        <item quantity="other">%1$d binary files</item>
+    </plurals>
+    <plurals name="search_files_skipped_large">
+        <item quantity="one">%1$d file over 1 MB</item>
+        <item quantity="other">%1$d files over 1 MB</item>
+    </plurals>
+    <plurals name="search_files_skipped_unreadable">
+        <item quantity="one">%1$d unreadable file</item>
+        <item quantity="other">%1$d unreadable files</item>
+    </plurals>
 </resources>

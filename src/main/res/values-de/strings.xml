@@ -1050,4 +1050,50 @@
     <string name="forge_checkout_confirm">Auschecken</string>
     <string name="forge_checkout_started">Gestartet</string>
     <string name="forge_checkout_not_cloned">Klone dieses Repo, um den Branch auszuchecken.</string>
+    <!-- Absturzprotokoll -->
+    <string name="crash_title">Letzter Absturz</string>
+    <string name="crash_hint_title">GitMax wurde beim letzten Mal unerwartet beendet</string>
+    <string name="crash_hint_body">Ein Protokoll liegt nur auf diesem Handy. Nichts wird gesendet.</string>
+    <string name="crash_view">Ansehen</string>
+    <string name="crash_summary_fatal">%1$s · App wurde beendet</string>
+    <string name="crash_summary_background">%1$s · Hintergrundfehler</string>
+    <string name="crash_kind_fatal">Dieser Fehler hat GitMax beendet.</string>
+    <string name="crash_kind_background">Hintergrundfehler. GitMax lief weiter.</string>
+    <string name="crash_privacy">Bleibt auf diesem Handy, bis du es kopierst. Token, Kennwörter in Adressen und private Schlüssel sind geschwärzt, soweit sie erkannt werden. Lies es deshalb, bevor du es weitergibst.</string>
+    <string name="crash_none">Es gibt kein Protokoll.</string>
+    <string name="crash_copy">Kopieren</string>
+    <string name="crash_delete">Löschen</string>
+    <string name="crash_copied">Protokoll kopiert</string>
+
+    <!-- Search in files and file history -->
+    <string name="search_files_title">In Dateien suchen</string>
+    <string name="search_files_hint">Suchtext</string>
+    <string name="search_files_match_case">Groß-/Kleinschreibung beachten</string>
+    <string name="search_files_stop">Suche anhalten</string>
+    <string name="search_files_searching">Suche läuft…</string>
+    <string name="search_files_stopped">Suche angehalten</string>
+    <string name="search_files_idle_title">Alle Dateien durchsuchen</string>
+    <string name="search_files_idle_body">Ignorierte Dateien, Submodule, Binärdateien und Dateien über 1 MB werden nicht durchsucht.</string>
+    <string name="search_files_none_title">Keine Treffer</string>
+    <string name="search_files_none_body">Keine durchsuchte Datei enthält diesen Text.</string>
+    <string name="search_files_failed_title">Suche fehlgeschlagen</string>
+    <string name="search_files_truncated">Nur die ersten %1$d Treffer werden gezeigt. Für die übrigen genauer suchen.</string>
+    <string name="search_files_skipped">Nicht durchsucht: %1$s</string>
+    <string name="history_this_file">Verlauf dieser Datei</string>
+
+    <!-- Markdown-Vorschau -->
+    <string name="markdown_preview">Vorschau</string>
+    <string name="markdown_source">Quelltext</string>
+    <string name="markdown_too_large">Zu groß für eine Vorschau; angezeigt wird der Quelltext.</string>
+    <string name="markdown_failed">Keine Vorschau für diese Datei; angezeigt wird der Quelltext.</string>
+    <string name="markdown_image">[Bild: %1$s]</string>
+    <string name="markdown_image_unnamed">[Bild]</string>
+    <string name="markdown_task_open">Offene Aufgabe</string>
+    <string name="markdown_task_done">Erledigte Aufgabe</string>
+    <string name="markdown_link_title">Diese Adresse öffnen?</string>
+    <string name="markdown_link_open">Öffnen</string>
+    <string name="markdown_link_no_app">Keine App kann diese Adresse öffnen.</string>
+    <string name="markdown_link_missing">Diese Datei gibt es im Repo nicht: %1$s</string>
+    <string name="license_commonmark">commonmark-java</string>
+    <string name="license_commonmark_detail">Atlassian und Mitwirkende · BSD-2-Klausel-Lizenz</string>
 </resources>

@@ -17,4 +17,8 @@
         android:icon="@drawable/ic_create_new_folder"
         android:title="@string/files_new_folder"
         app:showAsAction="ifRoom" />
+    <item
+        android:id="@+id/action_search_content"
+        android:title="@string/search_files_title"
+        app:showAsAction="never" />
 </menu>

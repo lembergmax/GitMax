@@ -63,4 +63,22 @@
         <item quantity="one">%1$d LFS-Datei ist nicht geladen (%2$s). An ihrer Stelle liegt eine kleine Zeigerdatei.</item>
         <item quantity="other">%1$d LFS-Dateien sind nicht geladen (%2$s). An ihrer Stelle liegen kleine Zeigerdateien.</item>
     </plurals>
+
+    <!-- Search in files -->
+    <plurals name="search_files_matches">
+        <item quantity="one">%1$d Treffer</item>
+        <item quantity="other">%1$d Treffer</item>
+    </plurals>
+    <plurals name="search_files_skipped_binary">
+        <item quantity="one">%1$d Binärdatei</item>
+        <item quantity="other">%1$d Binärdateien</item>
+    </plurals>
+    <plurals name="search_files_skipped_large">
+        <item quantity="one">%1$d Datei über 1 MB</item>
+        <item quantity="other">%1$d Dateien über 1 MB</item>
+    </plurals>
+    <plurals name="search_files_skipped_unreadable">
+        <item quantity="one">%1$d nicht lesbare Datei</item>
+        <item quantity="other">%1$d nicht lesbare Dateien</item>
+    </plurals>
 </resources>

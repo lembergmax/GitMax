@@ -45,8 +45,8 @@ android {
         // Java-17-Klassenbibliothek ab Android 14 mitbringt (z. B. InputStream.readNBytes → API 33).
         minSdk = 34
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.5.0"
+        versionCode = 6
+        versionName = "0.6.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -244,8 +244,11 @@ val jacocoUnitTestReport = tasks.register<JacocoReport>("jacocoUnitTestReport") 
 // liegen deshalb zwei Punkte unter der lokalen Messung.
 val coverageFloors = mapOf(
     "de.lembergmax.gitmax.domain" to (0.98 to 0.93),
+    "de.lembergmax.gitmax.domain.markdown" to (0.97 to 0.90),
     "de.lembergmax.gitmax.domain.model" to (0.98 to 0.88),
     "de.lembergmax.gitmax.domain.syntax" to (0.99 to 0.94),
+    "de.lembergmax.gitmax.crash" to (0.96 to 0.94),
+    "de.lembergmax.gitmax.ui.crash" to (0.98 to 1.00),
     "de.lembergmax.gitmax.git" to (0.87 to 0.76),
     "de.lembergmax.gitmax.git.lfs" to (0.88 to 0.69),
     "de.lembergmax.gitmax.git.ssh" to (0.92 to 0.79),
@@ -260,6 +263,7 @@ val coverageFloors = mapOf(
     "de.lembergmax.gitmax.ui.activity" to (0.85 to 0.73),
     "de.lembergmax.gitmax.ui.common" to (0.44 to 0.23),
     "de.lembergmax.gitmax.ui.picker" to (0.83 to 0.62),
+    "de.lembergmax.gitmax.ui.search" to (0.93 to 0.84),
     "de.lembergmax.gitmax.ui.settings" to (0.92 to 0.75),
     "de.lembergmax.gitmax.ui.workspace" to (0.89 to 0.77),
     "org.eclipse.jgit.lib" to (0.90 to 0.91)
@@ -427,6 +431,11 @@ dependencies {
     implementation(libs.androidx.recyclerview)
     implementation(libs.androidx.swiperefreshlayout)
     implementation(libs.androidx.work.runtime)
+    // Markdown-Vorschau im Datei-Viewer: nur der Parser, gezeichnet wird mit eigenen Ansichten.
+    implementation(libs.commonmark)
+    implementation(libs.commonmark.ext.gfm.strikethrough)
+    implementation(libs.commonmark.ext.gfm.tables)
+    implementation(libs.commonmark.ext.task.list.items)
 
     implementation(libs.jgit.ssh.apache)
     // Ed25519 für MINA SSHD: die Android-Plattform bringt es nicht verlässlich mit (JDK 15+ schon, Android nicht).

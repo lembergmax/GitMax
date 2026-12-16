@@ -20,6 +20,7 @@ import com.google.android.material.transition.MaterialSharedAxis;
 import de.lembergmax.gitmax.BuildConfig;
 import de.lembergmax.gitmax.R;
 import de.lembergmax.gitmax.ServiceLocator;
+import de.lembergmax.gitmax.crash.CrashReport;
 import de.lembergmax.gitmax.databinding.FragmentSettingsBinding;
 import de.lembergmax.gitmax.ops.BackgroundFetchSchedule;
 import de.lembergmax.gitmax.storage.AppSettings;
@@ -29,6 +30,8 @@ import de.lembergmax.gitmax.ui.common.Motion;
 import de.lembergmax.gitmax.ui.common.NotificationPermission;
 import de.lembergmax.gitmax.ui.common.RelativeTime;
 import de.lembergmax.gitmax.ui.update.UpdateDialogFragment;
+
+import java.util.Optional;
 
 /**
  * Einstieg in die Einstellungen. Wächst mit den Meilensteinen: Konten, Arbeitsordner, Commit-Identität,
@@ -127,6 +130,10 @@ public final class SettingsFragment extends Fragment {
         binding.switchUpdateCheck.setOnCheckedChangeListener((button, checked) ->
                 saveInBackground(() -> settings.setCheckForUpdates(checked)));
 
+        binding.rowCrash.icon.setImageResource(R.drawable.ic_warning);
+        binding.rowCrash.title.setText(R.string.crash_title);
+        binding.rowCrash.getRoot().setOnClickListener(row -> openDeeper(R.id.crashReportFragment));
+
         binding.rowAbout.icon.setImageResource(R.drawable.ic_description);
         binding.rowAbout.title.setText(R.string.about_title);
         binding.rowAbout.summary.setText(getString(R.string.settings_about_summary, BuildConfig.VERSION_NAME));
@@ -138,6 +145,7 @@ public final class SettingsFragment extends Fragment {
         super.onResume();
         renderBackgroundFetch(settings.backgroundFetch(), binding.switchWifiOnly.isChecked());
         renderUpdateRow();
+        renderCrashRow();
         updateSummaries();
     }
 
@@ -188,6 +196,17 @@ public final class SettingsFragment extends Fragment {
                 ? getString(R.string.settings_update_summary_last, BuildConfig.VERSION_NAME,
                 RelativeTime.format(requireContext(), last, System.currentTimeMillis()))
                 : getString(R.string.settings_update_summary, BuildConfig.VERSION_NAME));
+    }
+
+    /** Die Zeile zum Absturzprotokoll gibt es nur, wenn etwas festgehalten ist. */
+    private void renderCrashRow() {
+        final Optional<CrashReport> report = ServiceLocator.from(requireContext()).crashReports().read();
+        binding.rowCrash.getRoot().setVisibility(report.isPresent() ? View.VISIBLE : View.GONE);
+        report.ifPresent(last -> {
+            final String when = RelativeTime.format(requireContext(), last.timeMillis(), System.currentTimeMillis());
+            binding.rowCrash.summary.setText(getString(last.fatal() ? R.string.crash_summary_fatal
+                    : R.string.crash_summary_background, when));
+        });
     }
 
     private void chooseBackgroundFetch() {
