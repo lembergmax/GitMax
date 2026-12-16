@@ -12,6 +12,7 @@ import org.eclipse.jgit.api.MergeCommand;
 import org.eclipse.jgit.api.MergeResult;
 import org.eclipse.jgit.api.RebaseResult;
 import org.eclipse.jgit.api.CreateBranchCommand;
+import org.eclipse.jgit.api.errors.GitAPIException;
 import org.eclipse.jgit.lib.BranchConfig;
 import org.eclipse.jgit.lib.BranchTrackingStatus;
 import org.eclipse.jgit.lib.Constants;
@@ -156,16 +157,36 @@ final class BranchOperations {
             if (git.getRepository().exactRef(Constants.R_HEADS + local) != null) {
                 git.checkout().setName(Constants.R_HEADS + local).call();
             } else {
-                git.checkout()
-                        .setCreateBranch(true)
-                        .setName(local)
-                        .setStartPoint(Constants.R_REMOTES + remoteBranch)
-                        .setUpstreamMode(CreateBranchCommand.SetupUpstreamMode.TRACK)
-                        .call();
+                checkoutNewTrackingBranch(git, local, remoteBranch);
             }
             return local;
         } catch (final Exception failure) {
             throw GitErrorMapper.map(failure, false);
+        }
+    }
+
+    /**
+     * Legt den lokalen Branch an und checkt ihn aus. JGit legt ihn an, bevor es auscheckt: Scheitert das (lokale Änderungen im
+     * Weg), bliebe sonst ein Branch zurück, den niemand verlangt hat.
+     */
+    private static void checkoutNewTrackingBranch(
+            final Git git,
+            final String local,
+            final String remoteBranch
+    ) throws GitAPIException, IOException {
+        boolean switched = false;
+        try {
+            git.checkout()
+                    .setCreateBranch(true)
+                    .setName(local)
+                    .setStartPoint(Constants.R_REMOTES + remoteBranch)
+                    .setUpstreamMode(CreateBranchCommand.SetupUpstreamMode.TRACK)
+                    .call();
+            switched = true;
+        } finally {
+            if (!switched && git.getRepository().exactRef(Constants.R_HEADS + local) != null) {
+                git.branchDelete().setBranchNames(Constants.R_HEADS + local).setForce(true).call();
+            }
         }
     }
 
