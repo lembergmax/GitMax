@@ -11,6 +11,7 @@ import de.lembergmax.gitmax.domain.model.CommitIdentity;
 import de.lembergmax.gitmax.domain.model.CommitInfo;
 import de.lembergmax.gitmax.domain.model.ConflictFile;
 import de.lembergmax.gitmax.domain.model.FileDiff;
+import de.lembergmax.gitmax.domain.model.LineStaging;
 import de.lembergmax.gitmax.domain.model.LogQuery;
 import de.lembergmax.gitmax.domain.model.RemoteInfo;
 import de.lembergmax.gitmax.domain.model.RepoStats;
@@ -26,6 +27,7 @@ import java.io.File;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * {@link GitAdvanced} auf Basis von JGit. Die Fassade verteilt die Aufrufe an kleine Klassen je Bereich
@@ -43,6 +45,7 @@ public final class JgitAdvanced implements GitAdvanced {
     private final RewriteOperations rewrites;
     private final ToolOperations tools = new ToolOperations();
     private final ReflogOperations reflogs = new ReflogOperations();
+    private final PartialStaging partialStaging = new PartialStaging();
 
     /** Ohne bekannte Identität: für Tests und Aufrufer, die keine Commits erzeugen. */
     public JgitAdvanced() {
@@ -97,6 +100,27 @@ public final class JgitAdvanced implements GitAdvanced {
             final boolean ignoreWhitespace
     ) throws GitFailureException {
         return history.diffWorkingTree(repo, path, base, ignoreWhitespace);
+    }
+
+    @NonNull
+    @Override
+    public LineStaging lineStaging(
+            @NonNull final File repo,
+            @NonNull final String path,
+            @NonNull final DiffBase base
+    ) throws GitFailureException {
+        return partialStaging.read(repo, path, base);
+    }
+
+    @Override
+    public boolean applyLines(
+            @NonNull final File repo,
+            @NonNull final String path,
+            @NonNull final DiffBase base,
+            @NonNull final String version,
+            @NonNull final Set<Integer> changes
+    ) throws GitFailureException {
+        return partialStaging.apply(repo, path, base, version, changes);
     }
 
     @NonNull

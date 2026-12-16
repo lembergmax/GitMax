@@ -1,11 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="?attr/colorSurfaceContainer"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
     android:paddingStart="@dimen/screen_gutter"
-    android:paddingTop="@dimen/space_1"
-    android:paddingEnd="@dimen/screen_gutter"
-    android:paddingBottom="@dimen/space_1"
-    android:textAppearance="@style/TextAppearance.GitMax.CodeSmall"
-    android:textColor="?attr/colorOnSurfaceVariant" />
+    android:paddingEnd="@dimen/space_2">
+
+    <TextView
+        android:id="@+id/header"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:paddingTop="@dimen/space_1"
+        android:paddingBottom="@dimen/space_1"
+        android:textAppearance="@style/TextAppearance.GitMax.CodeSmall"
+        android:textColor="?attr/colorOnSurfaceVariant" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/action"
+        style="@style/Widget.GitMax.Button.Text"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:minHeight="@dimen/touch_target"
+        android:visibility="gone" />
+</LinearLayout>

@@ -1186,4 +1186,26 @@
     <string name="lock_prompt_loosen">Bestätige, um seltener gefragt zu werden</string>
     <string name="lock_lost_title">App-Sperre ausgeschaltet</string>
     <string name="lock_lost_body">Dieses Gerät hat keine Bildschirmsperre mehr. Richte in Android eine ein und schalte die App-Sperre in den Einstellungen wieder ein.</string>
+    <!-- Partial staging -->
+    <string name="diff_stage_hunk">Abschnitt vormerken</string>
+    <string name="diff_unstage_hunk">Abschnitt herausnehmen</string>
+    <string name="diff_stage_selection">Auswahl vormerken</string>
+    <string name="diff_unstage_selection">Auswahl herausnehmen</string>
+    <string name="diff_clear_selection">Auswahl aufheben</string>
+    <string name="diff_line_selected">Ausgewählt</string>
+    <string name="diff_line_not_selected">Nicht ausgewählt</string>
+    <string name="diff_stage_file">Ganze Datei vormerken</string>
+    <string name="diff_unstage_file">Ganze Datei herausnehmen</string>
+    <string name="diff_no_newline">ohne Zeilenende</string>
+    <string name="diff_stage_outdated">Die Datei hat sich inzwischen geändert, deshalb wurde nichts geschrieben. Hier ist der aktuelle Stand.</string>
+    <string name="diff_whole_whitespace">Schalte „Leerraum ignorieren“ aus, um einzelne Zeilen oder Abschnitte zu wählen.</string>
+    <string name="diff_whole_deleted">Die Datei wurde gelöscht und geht deshalb nur als Ganzes.</string>
+    <string name="diff_whole_binary">Diese Datei ist binär oder nicht als Text lesbar und geht deshalb nur als Ganzes.</string>
+    <string name="diff_whole_too_large">Für einzelne Zeilen ist diese Datei zu groß. Sie geht nur als Ganzes.</string>
+    <string name="diff_whole_lfs">Diese Datei liegt in Git LFS und geht deshalb nur als Ganzes.</string>
+    <string name="diff_whole_filter">Auf diese Datei wirkt ein Git-Filter oder eine andere Kodierung, deshalb geht sie nur als Ganzes.</string>
+    <string name="diff_whole_conflict">Diese Datei hat einen Konflikt. Löse ihn zuerst.</string>
+    <string name="diff_whole_special">Das ist ein Link oder ein Submodul und geht deshalb nur als Ganzes.</string>
+    <string name="diff_whole_path_clash">Hier haben eine Datei und ein Ordner die Plätze getauscht, deshalb geht es nur als Ganzes.</string>
+    <string name="diff_whole_no_lines">Es gibt keine geänderten Zeilen zum Auswählen, deshalb geht die Datei nur als Ganzes.</string>
 </resources>

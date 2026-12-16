@@ -81,4 +81,9 @@
         <item quantity="one">%1$d unreadable file</item>
         <item quantity="other">%1$d unreadable files</item>
     </plurals>
+    <!-- Partial staging -->
+    <plurals name="diff_lines_selected">
+        <item quantity="one">%1$d line selected</item>
+        <item quantity="other">%1$d lines selected</item>
+    </plurals>
 </resources>
