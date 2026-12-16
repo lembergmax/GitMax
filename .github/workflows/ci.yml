@@ -67,3 +67,28 @@ jobs:
             build/test-results/
           if-no-files-found: ignore
           retention-days: 14
+
+      # Start-Test: Genau der mit R8 geschrumpfte Release-Build muss auf einem Emulator starten. Er wird dafür mit einem
+      # Wegwerf-Schlüssel signiert (der Release-Keystore liegt nicht auf GitHub). Der Build-Typ „minified“ taugt hier nicht:
+      # Seine Test-Keep-Regeln halten die App-Klassen.
+      - name: Sign the release build with a throwaway key
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/ci.jks" -storepass throwaway -keypass throwaway -alias ci \
+            -keyalg RSA -keysize 2048 -validity 1 -dname "CN=ci"
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)/apksigner"
+          "$apksigner" sign --ks "$RUNNER_TEMP/ci.jks" --ks-pass pass:throwaway --ks-key-alias ci \
+            --out "$RUNNER_TEMP/start-check.apk" build/outputs/apk/release/*.apk
+
+      - name: Allow hardware acceleration for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Start test on an emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          script: bash .github/scripts/start_check.sh "$RUNNER_TEMP/start-check.apk"
