@@ -1064,4 +1064,20 @@
     <string name="crash_copy">Copy</string>
     <string name="crash_delete">Delete</string>
     <string name="crash_copied">Report copied</string>
+
+    <!-- Search in files and file history -->
+    <string name="search_files_title">Search in files</string>
+    <string name="search_files_hint">Search text</string>
+    <string name="search_files_match_case">Match case</string>
+    <string name="search_files_stop">Stop search</string>
+    <string name="search_files_searching">Searching…</string>
+    <string name="search_files_stopped">Search stopped</string>
+    <string name="search_files_idle_title">Search all files</string>
+    <string name="search_files_idle_body">Ignored files, submodules, binary files and files over 1 MB are not searched.</string>
+    <string name="search_files_none_title">No matches</string>
+    <string name="search_files_none_body">No searched file contains this text.</string>
+    <string name="search_files_failed_title">Search failed</string>
+    <string name="search_files_truncated">Only the first %1$d matches are shown. Narrow the search to see the others.</string>
+    <string name="search_files_skipped">Not searched: %1$s</string>
+    <string name="history_this_file">History of this file</string>
 </resources>

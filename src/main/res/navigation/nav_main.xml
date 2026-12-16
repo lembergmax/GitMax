@@ -41,6 +41,11 @@
         android:label="@string/files_title" />
 
     <fragment
+        android:id="@+id/repoSearchFragment"
+        android:name="de.lembergmax.gitmax.ui.search.RepoSearchFragment"
+        android:label="@string/search_files_title" />
+
+    <fragment
         android:id="@+id/advancedFragment"
         android:name="de.lembergmax.gitmax.ui.advanced.AdvancedFragment"
         android:label="@string/advanced_title" />

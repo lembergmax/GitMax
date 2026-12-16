@@ -114,6 +114,15 @@ public final class HistoryFragment extends Fragment {
         binding.empty.setVisibility(empty ? View.VISIBLE : View.GONE);
         binding.list.setVisibility(empty ? View.GONE : View.VISIBLE);
         binding.toolbar.getMenu().findItem(R.id.action_all_branches).setChecked(state.allBranches());
+        binding.toolbar.setSubtitle(state.path().isEmpty() ? null : pathSubtitle(state.path()));
+    }
+
+    /** Der Name steht vorn: Ein langer Pfad wird hinten abgeschnitten, und dort stünde er sonst. */
+    private static String pathSubtitle(
+            @NonNull final String path
+    ) {
+        final int slash = path.lastIndexOf('/');
+        return slash < 0 ? path : path.substring(slash + 1) + " · " + path.substring(0, slash);
     }
 
     private void setupSearch() {

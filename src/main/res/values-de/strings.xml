@@ -1064,4 +1064,20 @@
     <string name="crash_copy">Kopieren</string>
     <string name="crash_delete">Löschen</string>
     <string name="crash_copied">Protokoll kopiert</string>
+
+    <!-- Search in files and file history -->
+    <string name="search_files_title">In Dateien suchen</string>
+    <string name="search_files_hint">Suchtext</string>
+    <string name="search_files_match_case">Groß-/Kleinschreibung beachten</string>
+    <string name="search_files_stop">Suche anhalten</string>
+    <string name="search_files_searching">Suche läuft…</string>
+    <string name="search_files_stopped">Suche angehalten</string>
+    <string name="search_files_idle_title">Alle Dateien durchsuchen</string>
+    <string name="search_files_idle_body">Ignorierte Dateien, Submodule, Binärdateien und Dateien über 1 MB werden nicht durchsucht.</string>
+    <string name="search_files_none_title">Keine Treffer</string>
+    <string name="search_files_none_body">Keine durchsuchte Datei enthält diesen Text.</string>
+    <string name="search_files_failed_title">Suche fehlgeschlagen</string>
+    <string name="search_files_truncated">Nur die ersten %1$d Treffer werden gezeigt. Für die übrigen genauer suchen.</string>
+    <string name="search_files_skipped">Nicht durchsucht: %1$s</string>
+    <string name="history_this_file">Verlauf dieser Datei</string>
 </resources>
