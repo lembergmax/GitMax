@@ -22,6 +22,7 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
+import androidx.core.view.OneShotPreDrawListener;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.widget.NestedScrollView;
@@ -42,6 +43,7 @@ import de.lembergmax.gitmax.domain.GitLfs;
 import de.lembergmax.gitmax.domain.syntax.SyntaxLanguage;
 import de.lembergmax.gitmax.storage.SharedPreferencesKeyValueStore;
 import de.lembergmax.gitmax.storage.TextFileIo;
+import de.lembergmax.gitmax.ui.advanced.HistoryFragment;
 import de.lembergmax.gitmax.ui.common.Event;
 import de.lembergmax.gitmax.ui.common.ExternalFiles;
 import de.lembergmax.gitmax.ui.common.InsetsPadding;
@@ -70,6 +72,9 @@ public final class FileViewerFragment extends Fragment {
     /** {@code true}: die Datei sofort zum Bearbeiten öffnen (sofern sie sich bearbeiten lässt). */
     public static final String ARG_EDIT = "edit";
 
+    /** Zeilennummer (ab 1), an der die Datei beim Öffnen steht. */
+    public static final String ARG_LINE = "line";
+
     private static final String STATE_FILE = "gitmax_state";
     private static final String KEY_WRAP = "viewer.wrap";
     private static final String STATE_EDITING = "editing";
@@ -91,6 +96,8 @@ public final class FileViewerFragment extends Fragment {
     private boolean readOnlyHintVisible;
     private boolean suppressDirty;
     private boolean openInEditMode;
+    /** Noch anzuspringende Zeile; 0, sobald erledigt. */
+    private int openAtLine;
     private SyntaxController syntax;
 
     private final List<Integer> matches = new ArrayList<>();
@@ -114,6 +121,7 @@ public final class FileViewerFragment extends Fragment {
             dirty = savedInstanceState.getBoolean(STATE_DIRTY);
         } else {
             openInEditMode = requireArguments().getBoolean(ARG_EDIT);
+            openAtLine = requireArguments().getInt(ARG_LINE);
         }
     }
 
@@ -285,6 +293,12 @@ public final class FileViewerFragment extends Fragment {
                 openInEditMode = false;
                 enterEditMode();
             }
+            if (openAtLine > 0) {
+                final int line = openAtLine;
+                openAtLine = 0;
+                // Erst nach dem Layout ist bekannt, wo die Zeile liegt.
+                OneShotPreDrawListener.add(binding.code, () -> gotoLine(line));
+            }
         }
         final int lines = text.text().isEmpty() ? 0 : countLines(text.text());
         binding.toolbar.setSubtitle(getResources().getQuantityString(R.plurals.viewer_line_count, lines, lines)
@@ -331,6 +345,7 @@ public final class FileViewerFragment extends Fragment {
         menu.findItem(R.id.action_goto_line).setVisible(isText);
         menu.findItem(R.id.action_save_and_commit).setVisible(editing);
         menu.findItem(R.id.action_blame).setVisible(isText && !editing);
+        menu.findItem(R.id.action_history).setVisible(!editing && state.content() != FileViewerViewModel.Content.ERROR);
         leaveGuard.setEnabled(editing && dirty);
     }
 
@@ -371,6 +386,13 @@ public final class FileViewerFragment extends Fragment {
         arguments.putString(BlameFragment.ARG_DIRECTORY, requireArguments().getString(ARG_DIRECTORY));
         arguments.putString(BlameFragment.ARG_PATH, viewModel.path());
         NavHostFragment.findNavController(this).navigate(R.id.blameFragment, arguments);
+    }
+
+    private void openHistory() {
+        final Bundle arguments = new Bundle();
+        arguments.putString(HistoryFragment.ARG_DIRECTORY, requireArguments().getString(ARG_DIRECTORY));
+        arguments.putString(HistoryFragment.ARG_PATH, viewModel.path());
+        NavHostFragment.findNavController(this).navigate(R.id.historyFragment, arguments);
     }
 
     private void leaveEditMode() {
@@ -532,6 +554,8 @@ public final class FileViewerFragment extends Fragment {
             save(false, true);
         } else if (id == R.id.action_blame) {
             openBlame();
+        } else if (id == R.id.action_history) {
+            openHistory();
         } else if (id == R.id.action_open_external) {
             if (!ExternalFiles.open(requireContext(), viewModel.file())) {
                 Snackbar.make(binding.getRoot(), R.string.files_no_app, Snackbar.LENGTH_LONG).show();

@@ -22,10 +22,12 @@ import de.lembergmax.gitmax.R;
 import de.lembergmax.gitmax.databinding.DialogNewFolderBinding;
 import de.lembergmax.gitmax.databinding.FragmentFilesBinding;
 import de.lembergmax.gitmax.storage.RepoFiles;
+import de.lembergmax.gitmax.ui.advanced.HistoryFragment;
 import de.lembergmax.gitmax.ui.common.Event;
 import de.lembergmax.gitmax.ui.common.ExternalFiles;
 import de.lembergmax.gitmax.ui.common.Motion;
 import de.lembergmax.gitmax.ui.common.Toolbars;
+import de.lembergmax.gitmax.ui.search.RepoSearchFragment;
 import de.lembergmax.gitmax.ui.viewer.FileViewerFragment;
 
 import java.io.File;
@@ -179,6 +181,10 @@ public final class FilesFragment extends Fragment {
             askForName(R.string.files_new_folder, R.string.files_name_folder_hint, "", R.string.files_create, viewModel::createFolder);
             return true;
         }
+        if (item.getItemId() == R.id.action_search_content) {
+            openContentSearch();
+            return true;
+        }
         return false;
     }
 
@@ -192,6 +198,22 @@ public final class FilesFragment extends Fragment {
                 entry.directory() ? R.id.filesFragment : R.id.fileViewerFragment, arguments);
     }
 
+    /** Sucht immer im ganzen Repo, auch wenn gerade ein Unterordner offen ist. */
+    private void openContentSearch() {
+        final Bundle arguments = new Bundle();
+        arguments.putString(RepoSearchFragment.ARG_DIRECTORY, viewModel.repoDirectory().getAbsolutePath());
+        NavHostFragment.findNavController(this).navigate(R.id.repoSearchFragment, arguments);
+    }
+
+    private void openHistory(
+            @NonNull final RepoFiles.Entry entry
+    ) {
+        final Bundle arguments = new Bundle();
+        arguments.putString(HistoryFragment.ARG_DIRECTORY, viewModel.repoDirectory().getAbsolutePath());
+        arguments.putString(HistoryFragment.ARG_PATH, entry.path());
+        NavHostFragment.findNavController(this).navigate(R.id.historyFragment, arguments);
+    }
+
     private void showMenu(
             @NonNull final View anchor,
             @NonNull final RepoFiles.Entry entry
@@ -200,6 +222,7 @@ public final class FilesFragment extends Fragment {
         menu.inflate(R.menu.menu_file_item);
         menu.getMenu().findItem(R.id.item_open_external).setVisible(!entry.directory());
         menu.getMenu().findItem(R.id.item_share).setVisible(!entry.directory());
+        menu.getMenu().findItem(R.id.item_history).setVisible(!entry.directory());
         menu.setOnMenuItemClickListener(item -> {
             final int id = item.getItemId();
             if (id == R.id.item_open_external) {
@@ -214,6 +237,8 @@ public final class FilesFragment extends Fragment {
                         Snackbar.make(binding.getRoot(), R.string.files_no_app, Snackbar.LENGTH_LONG).show();
                     }
                 });
+            } else if (id == R.id.item_history) {
+                openHistory(entry);
             } else if (id == R.id.item_rename) {
                 askForName(R.string.files_rename_title, entry.directory() ? R.string.files_name_folder_hint : R.string.files_name_file_hint,
                         entry.name(), R.string.files_rename_title, name -> viewModel.rename(entry, name));
