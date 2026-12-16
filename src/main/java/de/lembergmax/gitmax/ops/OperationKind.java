@@ -7,6 +7,8 @@ public enum OperationKind {
     UPDATE,
     FETCH,
     PUSH,
+    /** Den Stand eines Pull-/Merge-Requests holen und auschecken. */
+    CHECKOUT,
     /** Ein neues Repo beim Anbieter anlegen, lokal einrichten und zum ersten Mal pushen. */
     CREATE
 }

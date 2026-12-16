@@ -201,6 +201,7 @@
     <string name="op_failure_insecure">Diese Adresse nutzt unverschlüsseltes http://, das Konto dieses Servers ist aber über HTTPS verknüpft. GitMax schickt das Token deshalb nicht im Klartext. Stelle das Remote unter Erweitert › Remotes auf HTTPS um.</string>
     <string name="op_failure_metered">Nur im WLAN erlaubt, und das Gerät ist mit mobilen Daten verbunden. Verbinde dich mit einem WLAN oder versuche es trotzdem.</string>
     <string name="op_failure_remote_changed">Auf dem Server liegen Commits, die du noch nicht abgerufen hast; überschrieben wurde nichts. Rufe ab und sieh sie dir an; erzwinge danach erneut, wenn du sie trotzdem ersetzen willst.</string>
+    <string name="op_failure_request_outdated">Der Request hat sich geändert oder sein Branch ist weg. Öffne ihn neu und checke noch einmal aus.</string>
     <string name="op_failure_locked">In diesem Repo arbeitet gerade ein anderer Git-Vorgang. Versuche es gleich noch einmal.</string>
     <string name="op_failure_cancelled">Abgebrochen.</string>
     <string name="op_failure_interrupted">Abgebrochen, weil die App beendet wurde.</string>
@@ -1036,4 +1037,14 @@
     <string name="forge_approved">%1$s hat zugestimmt</string>
     <string name="forge_changes_requested">%1$s verlangt Änderungen</string>
     <string name="forge_cut">… (gekürzt; im Browser steht alles)</string>
+    <string name="op_kind_checkout">Auschecken</string>
+    <string name="op_outcome_checked_out">Ausgecheckt</string>
+    <string name="op_outcome_checked_out_own">Ausgecheckt; eigene Commits auf dem Branch bleiben</string>
+    <string name="op_outcome_checked_out_detached">Losgelöst ausgecheckt (aus fremdem Repo)</string>
+    <string name="forge_checkout">Branch auschecken</string>
+    <string name="forge_checkout_body">„%1$s“ holt „%2$s“ und wechselt dorthin. Lokale Änderungen, die im Weg sind, halten es auf.</string>
+    <string name="forge_checkout_fork_body">„%1$s“ wechselt auf den Commit dieses Requests aus einem fremden Repo (losgelöster HEAD). Lies den Code, bevor du ihn ausführst.</string>
+    <string name="forge_checkout_confirm">Auschecken</string>
+    <string name="forge_checkout_started">Gestartet</string>
+    <string name="forge_checkout_not_cloned">Klone dieses Repo, um den Branch auszuchecken.</string>
 </resources>

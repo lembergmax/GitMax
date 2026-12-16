@@ -13,6 +13,9 @@ import de.lembergmax.gitmax.domain.model.UpdateOutcome;
 import de.lembergmax.gitmax.domain.model.UpdateRequest;
 import de.lembergmax.gitmax.domain.model.WorkingTree;
 
+import de.lembergmax.gitmax.domain.model.CheckoutResult;
+import de.lembergmax.gitmax.domain.model.RequestCheckout;
+
 import java.io.File;
 import java.util.Collection;
 import java.util.List;
@@ -39,6 +42,16 @@ public interface GitEngine {
     /** Ruft das Remote ab, ohne den Arbeitsstand zu verändern. */
     void fetch(
             @NonNull File repo,
+            @NonNull GitProgress progress
+    ) throws GitFailureException;
+
+    /**
+     * Checkt den Stand eines Requests aus. Liegt der Branch im selben Repo, entsteht (oder wird vorgespult) ein lokaler Branch
+     * mit Tracking; aus einem fremden Repo nur ein losgelöster HEAD, sodass dorthin nie versehentlich gepusht wird.
+     */
+    @NonNull
+    CheckoutResult checkoutRequest(
+            @NonNull RequestCheckout request,
             @NonNull GitProgress progress
     ) throws GitFailureException;
 

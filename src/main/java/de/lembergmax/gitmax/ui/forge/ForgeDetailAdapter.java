@@ -12,7 +12,11 @@ import de.lembergmax.gitmax.R;
 import de.lembergmax.gitmax.databinding.ItemForgeCommentBinding;
 import de.lembergmax.gitmax.databinding.ItemForgeHeaderBinding;
 import de.lembergmax.gitmax.domain.model.ForgeComment;
+import de.lembergmax.gitmax.domain.model.RequestCheckout;
 import de.lembergmax.gitmax.ui.common.RelativeTime;
+
+import java.util.Objects;
+import java.util.function.Consumer;
 
 /**
  * Kopf mit Beschreibung, darunter das Gespräch. Alle Texte stammen von anderen Menschen und erscheinen als reiner Text, ohne
@@ -26,7 +30,14 @@ final class ForgeDetailAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
     private static final int TYPE_HEADER = 0;
     private static final int TYPE_COMMENT = 1;
 
+    private final Consumer<RequestCheckout> onCheckout;
     private ForgeDetailViewModel.State state;
+
+    ForgeDetailAdapter(
+            @NonNull final Consumer<RequestCheckout> onCheckout
+    ) {
+        this.onCheckout = Objects.requireNonNull(onCheckout, "onCheckout");
+    }
 
     void show(
             @NonNull final ForgeDetailViewModel.State next
@@ -97,6 +108,11 @@ final class ForgeDetailAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
                 : shortened(context, state.item().body()));
         binding.error.setVisibility(state.error() == null ? View.GONE : View.VISIBLE);
         binding.error.setText(state.error());
+        final RequestCheckout checkout = state.checkout();
+        binding.checkout.setVisibility(checkout == null ? View.GONE : View.VISIBLE);
+        binding.checkout.setOnClickListener(checkout == null ? null : button -> onCheckout.accept(checkout));
+        binding.checkoutNote.setVisibility(state.item().changeRequest() && !state.loading() && state.error() == null
+                && checkout == null ? View.VISIBLE : View.GONE);
         final int conversation;
         if (state.loading() || state.error() != null) {
             conversation = R.string.forge_conversation;

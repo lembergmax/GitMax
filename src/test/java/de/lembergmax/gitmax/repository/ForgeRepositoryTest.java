@@ -41,6 +41,7 @@ public final class ForgeRepositoryTest {
     private final FakeProviderClient provider = new FakeProviderClient();
     private final AtomicInteger ids = new AtomicInteger();
     private FakeServer server;
+    private final WorkspaceStore workspace = new WorkspaceStore(new MemoryKeyValueStore());
     private AccountRepository accounts;
     private RemoteRepoRepository remoteRepos;
     private ForgeRepository forge;
@@ -52,7 +53,7 @@ public final class ForgeRepositoryTest {
                 new SecretVault(new MemoryKeyValueStore(), new AesTestCipher()), type -> provider, () -> "konto-" + ids.incrementAndGet());
         remoteRepos = new RemoteRepoRepository(new JsonFileStore(folder.newFolder("cache")), accounts, type -> provider, () -> 1L);
         forge = new ForgeRepository(accounts, remoteRepos,
-                new LocalRepoRepository(new WorkspaceStore(new MemoryKeyValueStore()), new RepoStatusReader()), ForgeClient::forProvider);
+                new LocalRepoRepository(workspace, new RepoStatusReader()), ForgeClient::forProvider);
     }
 
     @After
@@ -126,6 +127,24 @@ public final class ForgeRepositoryTest {
         assertEquals("x", forge.details(account.id(), request).item().sourceBranch());
         assertEquals("Ja", forge.comments(account.id(), issue).get(0).body());
         assertTrue(server.requests().stream().allMatch(sent -> "Bearer token".equals(sent.header("Authorization"))));
+    }
+
+    @Test
+    public void theLocalCloneAndTheRefOfARequestFollowTheProvider() throws Exception {
+        final Account github = connect(ProviderType.GITHUB, "127.0.0.1", "max");
+        final Account gitlab = connect(ProviderType.GITLAB, "127.0.0.1", "max");
+        final ForgeItem request = new ForgeItem(true, "max/app", "", 7L, "", "", "", false, 0L, "", "feature", "main", "abc", true);
+        final File clone = repo("app", "http://127.0.0.1/Max/App.git");
+        workspace.addRoot(folder.getRoot());
+
+        assertEquals(clone.getAbsoluteFile(), forge.localClone(github.id(), request).orElseThrow().getAbsoluteFile());
+        assertEquals("refs/pull/7/head", forge.checkout(github.id(), request, clone).orElseThrow().requestRef());
+        assertEquals("refs/merge-requests/7/head", forge.checkout(gitlab.id(), request, clone).orElseThrow().requestRef());
+        assertTrue(forge.checkout(github.id(), request, clone).orElseThrow().fromFork());
+        assertFalse(forge.checkout("weg", request, clone).isPresent());
+        assertFalse(forge.localClone("weg", request).isPresent());
+        assertFalse(forge.checkout(github.id(),
+                new ForgeItem(true, "max/app", "", 7L, "", "", "", false, 0L, "", "", "", "", false), clone).isPresent());
     }
 
     @Test

@@ -169,7 +169,7 @@ final class BranchOperations {
      * Legt den lokalen Branch an und checkt ihn aus. JGit legt ihn an, bevor es auscheckt: Scheitert das (lokale Änderungen im
      * Weg), bliebe sonst ein Branch zurück, den niemand verlangt hat.
      */
-    private static void checkoutNewTrackingBranch(
+    static void checkoutNewTrackingBranch(
             final Git git,
             final String local,
             final String remoteBranch

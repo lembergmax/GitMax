@@ -13,13 +13,16 @@ import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.transition.MaterialSharedAxis;
 
 import de.lembergmax.gitmax.R;
 import de.lembergmax.gitmax.databinding.FragmentForgeDetailBinding;
+import de.lembergmax.gitmax.domain.model.RequestCheckout;
 import de.lembergmax.gitmax.repository.ForgeRepository;
 import de.lembergmax.gitmax.ui.common.Motion;
+import de.lembergmax.gitmax.ui.common.Tabs;
 import de.lembergmax.gitmax.ui.common.Toolbars;
 
 import java.util.Locale;
@@ -58,7 +61,7 @@ public final class ForgeDetailFragment extends Fragment {
         Toolbars.setupBack(this, binding.toolbar);
         binding.toolbar.setTitle("#" + entry.item().number());
         binding.toolbar.setOnMenuItemClickListener(this::onMenuItem);
-        final ForgeDetailAdapter adapter = new ForgeDetailAdapter();
+        final ForgeDetailAdapter adapter = new ForgeDetailAdapter(this::confirmCheckout);
         binding.list.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.list.setAdapter(adapter);
         viewModel.state().observe(getViewLifecycleOwner(), state -> {
@@ -71,6 +74,32 @@ public final class ForgeDetailFragment extends Fragment {
     public void onDestroyView() {
         binding = null;
         super.onDestroyView();
+    }
+
+    /** Fragt nach, weil sich die Arbeitskopie ändert; bei einem fremden Repo mit dem Hinweis, den Code erst zu lesen. */
+    private void confirmCheckout(
+            @NonNull final RequestCheckout checkout
+    ) {
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.forge_checkout)
+                .setMessage(checkout.fromFork()
+                        ? getString(R.string.forge_checkout_fork_body, checkout.repo().getName())
+                        : getString(R.string.forge_checkout_body, checkout.repo().getName(), checkout.sourceBranch()))
+                .setPositiveButton(R.string.forge_checkout_confirm, (dialog, which) -> checkOut(checkout))
+                .setNegativeButton(R.string.activity_cancel, null)
+                .show();
+    }
+
+    private void checkOut(
+            @NonNull final RequestCheckout checkout
+    ) {
+        if (!viewModel.checkOut(checkout)) {
+            Snackbar.make(binding.getRoot(), R.string.repo_delete_busy, Snackbar.LENGTH_LONG).show();
+            return;
+        }
+        Snackbar.make(binding.getRoot(), R.string.forge_checkout_started, Snackbar.LENGTH_LONG)
+                .setAction(R.string.clone_open_activity, view -> Tabs.open(requireActivity(), R.id.activityFragment))
+                .show();
     }
 
     private boolean onMenuItem(

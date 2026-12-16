@@ -5,6 +5,7 @@ import androidx.annotation.NonNull;
 import de.lembergmax.gitmax.domain.GitFailureException;
 import de.lembergmax.gitmax.domain.model.CloneRequest;
 import de.lembergmax.gitmax.domain.model.PushRequest;
+import de.lembergmax.gitmax.domain.model.RequestCheckout;
 import de.lembergmax.gitmax.domain.model.UpdateOutcome;
 import de.lembergmax.gitmax.domain.model.UpdateRequest;
 import de.lembergmax.gitmax.git.GitEngine;
@@ -47,6 +48,25 @@ public final class Operations {
         return new Task(OperationKind.FETCH, repo.getName(), repo, (engine, progress) -> {
             engine.fetch(repo, progress);
             return OperationOutcome.FETCHED;
+        });
+    }
+
+    /** Holt den Stand eines Requests und checkt ihn aus. */
+    @NonNull
+    public static Operation checkoutRequest(
+            @NonNull final RequestCheckout request
+    ) {
+        Objects.requireNonNull(request, "request");
+        return new Task(OperationKind.CHECKOUT, request.repo().getName(), request.repo(), (engine, progress) -> {
+            switch (engine.checkoutRequest(request, progress)) {
+                case OWN_COMMITS:
+                    return OperationOutcome.CHECKED_OUT_OWN_COMMITS;
+                case DETACHED:
+                    return OperationOutcome.CHECKED_OUT_DETACHED;
+                case BRANCH:
+                default:
+                    return OperationOutcome.CHECKED_OUT;
+            }
         });
     }
 

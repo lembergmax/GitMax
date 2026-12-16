@@ -9,12 +9,14 @@ import de.lembergmax.gitmax.domain.CloneJournal;
 import de.lembergmax.gitmax.domain.GitFailureException;
 import de.lembergmax.gitmax.domain.RemoteUrl;
 import de.lembergmax.gitmax.domain.model.ChangedFile;
+import de.lembergmax.gitmax.domain.model.CheckoutResult;
 import de.lembergmax.gitmax.domain.model.CloneRequest;
 import de.lembergmax.gitmax.domain.model.CommitRequest;
 import de.lembergmax.gitmax.domain.model.DiscardOutcome;
 import de.lembergmax.gitmax.domain.model.DiscardUndo;
 import de.lembergmax.gitmax.domain.model.GitFailureKind;
 import de.lembergmax.gitmax.domain.model.PushRequest;
+import de.lembergmax.gitmax.domain.model.RequestCheckout;
 import de.lembergmax.gitmax.domain.model.UpdateOutcome;
 import de.lembergmax.gitmax.domain.model.UpdateRequest;
 import de.lembergmax.gitmax.domain.model.WorkingTree;
@@ -30,6 +32,7 @@ import org.eclipse.jgit.api.ResetCommand;
 import org.eclipse.jgit.api.Status;
 import org.eclipse.jgit.api.TransportConfigCallback;
 import org.eclipse.jgit.api.errors.GitAPIException;
+import org.eclipse.jgit.api.errors.TransportException;
 import org.eclipse.jgit.lib.BranchConfig;
 import org.eclipse.jgit.lib.BranchTrackingStatus;
 import org.eclipse.jgit.lib.ConfigConstants;
@@ -485,6 +488,100 @@ public final class JgitEngine implements GitEngine {
         } catch (final Exception failure) {
             throw GitErrorMapper.map(failure, progress.isCancelled());
         }
+    }
+
+    @NonNull
+    @Override
+    public CheckoutResult checkoutRequest(
+            @NonNull final RequestCheckout request,
+            @NonNull final GitProgress progress
+    ) throws GitFailureException {
+        try (Git git = open(request.repo())) {
+            if (git.getRepository().getRepositoryState() != RepositoryState.SAFE) {
+                throw new GitFailureException(GitFailureKind.CONFLICT, "A merge or rebase is still in progress in the repo", null);
+            }
+            return retryingNetworkFailures(progress, () -> request.fromFork()
+                    ? checkoutForeignRequest(git, request, progress)
+                    : checkoutRequestBranch(git, request, progress));
+        } catch (final GitFailureException failure) {
+            throw failure;
+        } catch (final Exception failure) {
+            throw GitErrorMapper.map(failure, progress.isCancelled());
+        }
+    }
+
+    private CheckoutResult checkoutRequestBranch(
+            final Git git,
+            final RequestCheckout request,
+            final GitProgress progress
+    ) throws GitAPIException, IOException, GitFailureException {
+        final Repository repository = git.getRepository();
+        fetchRemote(git, Constants.DEFAULT_REMOTE_NAME, progress);
+        SeenRemoteState.forget(repository);
+        final String branch = request.sourceBranch();
+        // Den Namen nennt der Server; ausgecheckt wird nur, was nach dem Abruf wirklich da ist.
+        final Ref tracking = repository.exactRef(Constants.R_REMOTES + Constants.DEFAULT_REMOTE_NAME + "/" + branch);
+        if (tracking == null) {
+            throw new GitFailureException(GitFailureKind.REQUEST_OUTDATED, "The branch of the request is gone: " + branch, null);
+        }
+        if (repository.exactRef(Constants.R_HEADS + branch) == null) {
+            BranchOperations.checkoutNewTrackingBranch(git, branch, Constants.DEFAULT_REMOTE_NAME + "/" + branch);
+            return CheckoutResult.BRANCH;
+        }
+        git.checkout().setName(Constants.R_HEADS + branch).call();
+        final MergeResult result = git.merge()
+                .include(tracking)
+                .setFastForward(MergeCommand.FastForwardMode.FF_ONLY)
+                .call();
+        switch (result.getMergeStatus()) {
+            case ALREADY_UP_TO_DATE:
+            case FAST_FORWARD:
+                return CheckoutResult.BRANCH;
+            case ABORTED:
+                return CheckoutResult.OWN_COMMITS;
+            default:
+                throw new GitFailureException(GitFailureKind.DIRTY_TREE, "Local changes would be overwritten", null);
+        }
+    }
+
+    /**
+     * Holt nur die Referenz des Requests, ohne ein Ziel anzulegen: Die Tracking-Refs bleiben, wie sie sind, und damit auch, was
+     * als vom Nutzer gesehen gilt.
+     */
+    private CheckoutResult checkoutForeignRequest(
+            final Git git,
+            final RequestCheckout request,
+            final GitProgress progress
+    ) throws GitAPIException, IOException, GitFailureException {
+        final Repository repository = git.getRepository();
+        final String remote = Constants.DEFAULT_REMOTE_NAME;
+        final FetchResult fetched;
+        try {
+            fetched = git.fetch()
+                    .setRemote(remote)
+                    .setRefSpecs(new RefSpec(request.requestRef()))
+                    .setTimeout(TIMEOUT_SECONDS)
+                    .setProgressMonitor(new ProgressAdapter(progress))
+                    .setCredentialsProvider(credentialsFor(repository, remote))
+                    .setTransportConfigCallback(transportFor(repository, remote))
+                    .call();
+        } catch (final TransportException failure) {
+            // JGit meldet eine fehlende Referenz als Übertragungsfehler.
+            if (failure.getMessage() != null && failure.getMessage().contains(request.requestRef())) {
+                throw new GitFailureException(GitFailureKind.REQUEST_OUTDATED, "The server has no " + request.requestRef(), failure);
+            }
+            throw failure;
+        }
+        final Ref head = fetched.getAdvertisedRef(request.requestRef());
+        if (head == null) {
+            throw new GitFailureException(GitFailureKind.REQUEST_OUTDATED, "The server has no " + request.requestRef(), null);
+        }
+        final String sha = head.getObjectId().getName();
+        if (!request.expectedSha().isEmpty() && !sha.equalsIgnoreCase(request.expectedSha())) {
+            throw new GitFailureException(GitFailureKind.REQUEST_OUTDATED, "The request moved while it was shown", null);
+        }
+        git.checkout().setName(sha).call();
+        return CheckoutResult.DETACHED;
     }
 
     @Override

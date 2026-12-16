@@ -12,7 +12,13 @@ public enum OperationOutcome {
     SKIPPED_DETACHED,
     FETCHED,
     PUSHED,
-    CREATED;
+    CREATED,
+    /** Auf dem Branch des Requests. */
+    CHECKED_OUT,
+    /** Auf dem Branch des Requests, der eigene Commits behalten hat. */
+    CHECKED_OUT_OWN_COMMITS,
+    /** Losgelöst auf dem Stand eines Requests aus einem fremden Repo. */
+    CHECKED_OUT_DETACHED;
 
     /** {@code true}, wenn der Vorgang sich nicht ausgeführt hat (kein Upstream, losgelöster HEAD). */
     public boolean isSkipped() {
