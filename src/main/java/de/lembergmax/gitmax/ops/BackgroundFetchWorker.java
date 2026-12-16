@@ -1,11 +1,11 @@
 package de.lembergmax.gitmax.ops;
 
+import android.app.ActivityManager;
 import android.app.NotificationManager;
 import android.content.Context;
+import android.os.Process;
 
 import androidx.annotation.NonNull;
-import androidx.lifecycle.Lifecycle;
-import androidx.lifecycle.ProcessLifecycleOwner;
 import androidx.work.Worker;
 import androidx.work.WorkerParameters;
 
@@ -34,12 +34,18 @@ public final class BackgroundFetchWorker extends Worker {
         final List<String> news = services.backgroundFetch().run(this::isStopped);
         services.settings().setLastBackgroundFetchMillis(System.currentTimeMillis());
         // Wer die App gerade vor sich hat, sieht die Zähler in „Lokal“; eine Meldung wäre doppelt.
-        final boolean appVisible = ProcessLifecycleOwner.get().getLifecycle().getCurrentState()
-                .isAtLeast(Lifecycle.State.STARTED);
-        if (!news.isEmpty() && !appVisible) {
+        if (!news.isEmpty() && !appVisible()) {
             notifyOf(news);
         }
         return Result.success();
+    }
+
+    /** Ob gerade ein Bildschirm der App zu sehen ist; anders als der Lebenszyklus lässt sich das von jedem Thread fragen. */
+    private boolean appVisible() {
+        final List<ActivityManager.RunningAppProcessInfo> processes =
+                getApplicationContext().getSystemService(ActivityManager.class).getRunningAppProcesses();
+        return processes != null && processes.stream().anyMatch(process -> process.pid == Process.myPid()
+                && process.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND);
     }
 
     /** Ohne die Erlaubnis für Benachrichtigungen verwirft Android die Meldung still. */

@@ -6,9 +6,11 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
+import android.app.ActivityManager;
 import android.app.Application;
 import android.app.Notification;
 import android.app.NotificationManager;
+import android.os.Process;
 
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -35,6 +37,7 @@ import org.robolectric.annotation.Config;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.List;
 import java.util.concurrent.Executors;
 
 /** Prüft den Abruf im Hintergrund von der Arbeit bis zur Meldung, gegen ein lokales Bare-Repo. */
@@ -66,6 +69,8 @@ public final class BackgroundFetchWorkerTest {
         Git.cloneRepository().setURI(remote.getAbsolutePath()).setDirectory(work).call().close();
         services.workspace().addRoot(root);
         services.settings().setBackgroundFetch(AppSettings.FetchInterval.SIX_HOURS);
+        // Robolectric hält den Testprozess für sichtbar; die Arbeit läuft aber gewöhnlich ohne offene App.
+        appIs(ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED);
     }
 
     @Test
@@ -87,6 +92,17 @@ public final class BackgroundFetchWorkerTest {
         runWorker();
 
         assertNull(news());
+    }
+
+    @Test
+    public void whileTheAppIsOnScreenItFetchesButDoesNotNotify() throws Exception {
+        appIs(ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND);
+        pushFromElsewhere("b.txt");
+
+        runWorker();
+
+        assertNull(news());
+        assertEquals(1, behind());
     }
 
     @Test
@@ -155,6 +171,15 @@ public final class BackgroundFetchWorkerTest {
 
         assertEquals(0, behind());
         assertEquals(0L, services.settings().lastBackgroundFetchMillis());
+    }
+
+    private void appIs(
+            final int importance
+    ) {
+        final ActivityManager.RunningAppProcessInfo process = new ActivityManager.RunningAppProcessInfo();
+        process.pid = Process.myPid();
+        process.importance = importance;
+        shadowOf(app.getSystemService(ActivityManager.class)).setProcesses(List.of(process));
     }
 
     private ListenableWorker.Result runWorker() {
