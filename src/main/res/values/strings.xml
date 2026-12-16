@@ -1097,4 +1097,22 @@
     <string name="markdown_link_missing">No such file in this repo: %1$s</string>
     <string name="license_commonmark">commonmark-java</string>
     <string name="license_commonmark_detail">Atlassian and contributors · BSD 2-Clause License</string>
+
+    <!-- App lock -->
+    <string name="lock_setting">App lock</string>
+    <string name="lock_setting_hint">Asks for your fingerprint or screen lock before GitMax shows anything. Running operations and notifications continue.</string>
+    <string name="lock_setting_unavailable">Set up a screen lock (PIN, pattern or password) in Android to use this.</string>
+    <string name="lock_timeout_title">Ask again</string>
+    <string name="lock_timeout_immediately">As soon as you leave the app</string>
+    <string name="lock_timeout_one_minute">After 1 minute in the background</string>
+    <string name="lock_timeout_five_minutes">After 5 minutes in the background</string>
+    <string name="lock_timeout_fifteen_minutes">After 15 minutes in the background</string>
+    <string name="lock_timeout_app_start">Only when the app starts</string>
+    <string name="lock_screen_title">GitMax is locked</string>
+    <string name="lock_screen_unlock">Unlock</string>
+    <string name="lock_prompt_unlock">Unlock GitMax</string>
+    <string name="lock_prompt_enable">Turn on app lock</string>
+    <string name="lock_prompt_disable">Turn off app lock</string>
+    <string name="lock_lost_title">App lock turned off</string>
+    <string name="lock_lost_body">This device no longer has a screen lock. Set one up in Android, then turn the app lock on again in Settings.</string>
 </resources>

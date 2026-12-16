@@ -27,21 +27,42 @@ import de.lembergmax.gitmax.ui.common.Tabs;
 import de.lembergmax.gitmax.ui.crash.CrashHintDialogFragment;
 import de.lembergmax.gitmax.ui.discover.DiscoverFragment;
 import de.lembergmax.gitmax.ui.local.LocalFragment;
+import de.lembergmax.gitmax.ui.lock.AppLock;
+import de.lembergmax.gitmax.ui.lock.LockGate;
 import de.lembergmax.gitmax.ui.update.UpdateDialogFragment;
 
 import java.util.Optional;
 
 /**
- * Die einzige Activity der App: hält die Navigationsleiste (kompakt unten, breit als Rail) und den
- * Navigationsbereich für die Fragmente.
+ * Die Activity mit dem Inhalt der App: hält die Navigationsleiste (kompakt unten, breit als Rail) und den
+ * Navigationsbereich für die Fragmente. Jeder Einstieg von außen führt hierher; solange die App-Sperre greift
+ * ({@link LockGate}), wartet er.
  */
 public final class MainActivity extends AppCompatActivity {
+
+    private static final String STATE_ENTRY = "pending_entry";
+    /** Mehr geteilten Text nimmt {@link ShareTarget} ohnehin nicht an; der gemerkte Zustand bleibt so klein. */
+    private static final int MAX_KEPT_TEXT = 4096;
+
+    private AppLock lock;
+    private LockGate gate;
+    /** Was von außen kam (Teilen, Kurzbefehl, Meldung) und noch nicht ausgeführt ist. */
+    @Nullable
+    private Intent pendingEntry;
+    private boolean updateFound;
 
     @Override
     protected void onCreate(
             @Nullable final Bundle savedInstanceState
     ) {
         SplashScreen.installSplashScreen(this);
+        lock = ServiceLocator.from(this).appLock();
+        // Vor onStart, das die Sperre auswertet.
+        if (savedInstanceState == null) {
+            lock.startFresh();
+        } else {
+            lock.restore(savedInstanceState);
+        }
         Appearance.applySystemColors(this, ServiceLocator.from(this).settings());
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
@@ -53,13 +74,57 @@ public final class MainActivity extends AppCompatActivity {
         // Unterseiten (Konto verbinden, Detail …) haben einen Zurück-Pfeil und brauchen die Leiste nicht.
         navController.addOnDestinationChangedListener((controller, destination, arguments) ->
                 navigation.setVisibility(isTopLevel(destination.getId()) ? View.VISIBLE : View.GONE));
+        gate = new LockGate(this, lock);
         if (savedInstanceState == null) {
-            handleShare(getIntent());
-            handleShortcut(getIntent());
+            keepEntry(getIntent());
             searchForUpdate();
+        } else {
+            pendingEntry = savedInstanceState.getParcelable(STATE_ENTRY, Intent.class);
         }
+        gate.cover();
         // Auch bei gemerktem Zustand: Android kann die Activity nach einem Absturz mit ihm wiederherstellen.
         announceCrash();
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        // Nach dem Start der Fragmente: Ihre Dialoge sind jetzt offen.
+        gate.cover();
+    }
+
+    @Override
+    protected void onPostResume() {
+        super.onPostResume();
+        if (gate.enter()) {
+            openPendingEntry();
+            offerUpdate();
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        gate.leave();
+    }
+
+    @Override
+    public void onWindowFocusChanged(
+            final boolean hasFocus
+    ) {
+        super.onWindowFocusChanged(hasFocus);
+        gate.onWindowFocusChanged();
+    }
+
+    @Override
+    protected void onSaveInstanceState(
+            @NonNull final Bundle outState
+    ) {
+        super.onSaveInstanceState(outState);
+        lock.save(outState);
+        if (pendingEntry != null) {
+            outState.putParcelable(STATE_ENTRY, compact(pendingEntry));
+        }
     }
 
     @Override
@@ -68,8 +133,38 @@ public final class MainActivity extends AppCompatActivity {
     ) {
         super.onNewIntent(intent);
         setIntent(intent);
-        handleShare(intent);
-        handleShortcut(intent);
+        // Ausgeführt wird erst in onPostResume, das immer folgt: Vorher steht nicht fest, ob gesperrt ist.
+        keepEntry(intent);
+    }
+
+    /** Merkt einen Auftrag von außen; ein bloßer Start über das Symbol verdrängt keinen wartenden. */
+    private void keepEntry(
+            @Nullable final Intent intent
+    ) {
+        if (intent != null && intent.getAction() != null && !Intent.ACTION_MAIN.equals(intent.getAction())) {
+            pendingEntry = intent;
+        }
+    }
+
+    private void openPendingEntry() {
+        final Intent entry = pendingEntry;
+        if (entry != null) {
+            pendingEntry = null;
+            handleShare(entry);
+            handleShortcut(entry);
+        }
+    }
+
+    /** Nur, was zum Ausführen nötig ist: Fremde Apps können beliebig große Anhänge mitschicken. */
+    private static Intent compact(
+            @NonNull final Intent entry
+    ) {
+        final Intent compact = new Intent(entry.getAction()).setType(entry.getType());
+        final CharSequence text = entry.getCharSequenceExtra(Intent.EXTRA_TEXT);
+        if (text != null) {
+            compact.putExtra(Intent.EXTRA_TEXT, text.subSequence(0, Math.min(text.length(), MAX_KEPT_TEXT)).toString());
+        }
+        return compact;
     }
 
     /** Sagt einmal je Absturz, dass GitMax zuletzt unerwartet beendet wurde. */
@@ -83,10 +178,20 @@ public final class MainActivity extends AppCompatActivity {
     private void searchForUpdate() {
         final ServiceLocator services = ServiceLocator.from(this);
         services.io().execute(() -> services.updates().searchOnStart().ifPresent(release -> runOnUiThread(() -> {
-            if (!isFinishing() && !isDestroyed()) {
-                UpdateDialogFragment.show(getSupportFragmentManager(), true);
-            }
+            updateFound = true;
+            offerUpdate();
         })));
+    }
+
+    /**
+     * Bietet eine gefundene Version an, sobald die Activity einen Dialog zeigen kann: Unter dem Sperrbildschirm ist ihr Zustand
+     * schon gemerkt, ein Dialog ließe die App dort abstürzen.
+     */
+    private void offerUpdate() {
+        if (updateFound && !isFinishing() && !isDestroyed() && !getSupportFragmentManager().isStateSaved() && !lock.isLocked()) {
+            updateFound = false;
+            UpdateDialogFragment.show(getSupportFragmentManager(), true);
+        }
     }
 
     /** Setzt einen Kurzbefehl oder eine angetippte Meldung um: Bildschirm öffnen, „Alle aktualisieren“ oder filtern. */

@@ -2,10 +2,12 @@ package de.lembergmax.gitmax.storage;
 
 import androidx.annotation.NonNull;
 
+import de.lembergmax.gitmax.domain.model.LockTimeout;
+
 import java.util.Objects;
 
 /**
- * Einstellungen der App als Ganzes (nicht je Repo oder Konto): Darstellung und Netzwerk. Nichts davon ist geheim.
+ * Einstellungen der App als Ganzes (nicht je Repo oder Konto): Darstellung, Netzwerk und App-Sperre. Nichts davon ist geheim.
  * Unbekannte oder fehlende Werte fallen still auf den Standard zurück.
  */
 public final class AppSettings {
@@ -48,6 +50,9 @@ public final class AppSettings {
     private static final String KEY_UPDATE_LAST = "settings.update_check_last";
     private static final String KEY_SYSTEM_COLORS = "settings.system_colors";
     private static final String KEY_WIFI_ONLY = "settings.wifi_only";
+    private static final String KEY_APP_LOCK = "settings.app_lock";
+    private static final String KEY_LOCK_TIMEOUT = "settings.app_lock_timeout";
+    private static final String KEY_LOCK_LOST = "settings.app_lock_lost";
     private static final String TRUE = "true";
     private static final String FALSE = "false";
 
@@ -167,5 +172,45 @@ public final class AppSettings {
             final boolean enabled
     ) {
         store.put(KEY_WIFI_ONLY, enabled ? TRUE : FALSE);
+    }
+
+    /** {@code true}, wenn die App vor dem Anzeigen nach Fingerabdruck oder Bildschirmsperre fragt; standardmäßig aus. */
+    public boolean appLock() {
+        return TRUE.equals(store.get(KEY_APP_LOCK).orElse(FALSE));
+    }
+
+    public void setAppLock(
+            final boolean enabled
+    ) {
+        store.put(KEY_APP_LOCK, enabled ? TRUE : FALSE);
+    }
+
+    /** Wann nach dem Verlassen erneut gefragt wird; standardmäßig nach fünf Minuten. */
+    @NonNull
+    public LockTimeout lockTimeout() {
+        final String raw = store.get(KEY_LOCK_TIMEOUT).orElse("");
+        for (final LockTimeout timeout : LockTimeout.values()) {
+            if (timeout.name().equals(raw)) {
+                return timeout;
+            }
+        }
+        return LockTimeout.FIVE_MINUTES;
+    }
+
+    public void setLockTimeout(
+            @NonNull final LockTimeout timeout
+    ) {
+        store.put(KEY_LOCK_TIMEOUT, Objects.requireNonNull(timeout, "timeout").name());
+    }
+
+    /** {@code true}, solange noch nicht gemeldet wurde, dass sich die Sperre ohne Bildschirmsperre ausgeschaltet hat. */
+    public boolean appLockLost() {
+        return TRUE.equals(store.get(KEY_LOCK_LOST).orElse(FALSE));
+    }
+
+    public void setAppLockLost(
+            final boolean lost
+    ) {
+        store.put(KEY_LOCK_LOST, lost ? TRUE : FALSE);
     }
 }
