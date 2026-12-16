@@ -772,6 +772,49 @@ public final class JgitEngineTest {
     }
 
     @Test
+    public void forcePushStillRefusesCommitsThatOnlyTheBackgroundFetchSaw() throws Exception {
+        final File work = engineClone("work");
+        commit(work, "lokal.txt", "lokal", "Lokal");
+        pushFromOther("fern.txt", "fern", "Fern");
+        final String remoteBefore = remoteHead("main");
+        engine.fetchInBackground(work, GitProgress.NONE);
+        // Ein zweiter Abruf im Hintergrund darf den festgehaltenen Stand nicht nachziehen.
+        engine.fetchInBackground(work, GitProgress.NONE);
+
+        final GitFailureException refused = assertThrows(GitFailureException.class, () ->
+                engine.push(new PushRequest(work, false, true), GitProgress.NONE));
+
+        assertEquals(GitFailureKind.REMOTE_CHANGED, refused.kind());
+        assertEquals(remoteBefore, remoteHead("main"));
+    }
+
+    @Test
+    public void afterAFetchByTheUserABackgroundFetchNoLongerHoldsTheForcePushBack() throws Exception {
+        final File work = engineClone("work");
+        commit(work, "lokal.txt", "lokal", "Lokal");
+        pushFromOther("fern.txt", "fern", "Fern");
+        engine.fetchInBackground(work, GitProgress.NONE);
+        engine.fetch(work, GitProgress.NONE);
+
+        engine.push(new PushRequest(work, false, true), GitProgress.NONE);
+
+        assertEquals(headOf(work), remoteHead("main"));
+    }
+
+    @Test
+    public void amendingAPushedCommitStillWorksAfterABackgroundFetchThatBroughtNothing() throws Exception {
+        final File work = engineClone("work");
+        commit(work, "lokal.txt", "lokal", "Lokal");
+        engine.push(new PushRequest(work, false, false), GitProgress.NONE);
+        engine.commit(new CommitRequest(work, "Lokal, besser formuliert", IDENTITY, true));
+        engine.fetchInBackground(work, GitProgress.NONE);
+
+        engine.push(new PushRequest(work, false, true), GitProgress.NONE);
+
+        assertEquals(headOf(work), remoteHead("main"));
+    }
+
+    @Test
     public void pushOfANewBranchSetsTheUpstream() throws Exception {
         final File work = engineClone("work");
         try (Git git = Git.open(work)) {

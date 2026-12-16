@@ -42,6 +42,15 @@ public interface GitEngine {
             @NonNull GitProgress progress
     ) throws GitFailureException;
 
+    /**
+     * Ruft ab, ohne dass der Nutzer es verlangt hat. Ein späterer erzwungener Push behandelt das Geholte weiter als unbekannt
+     * und überschreibt es nicht.
+     */
+    void fetchInBackground(
+            @NonNull File repo,
+            @NonNull GitProgress progress
+    ) throws GitFailureException;
+
     /** Änderungen des Repos, gruppiert für die Commit-Ansicht. */
     @NonNull
     WorkingTree status(

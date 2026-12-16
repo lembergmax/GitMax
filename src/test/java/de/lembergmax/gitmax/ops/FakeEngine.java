@@ -117,6 +117,14 @@ final class FakeEngine implements GitEngine {
     }
 
     @Override
+    public void fetchInBackground(
+            final File repo,
+            final GitProgress progress
+    ) throws GitFailureException {
+        work(repo.getName(), progress);
+    }
+
+    @Override
     public void push(
             final PushRequest request,
             final GitProgress progress
