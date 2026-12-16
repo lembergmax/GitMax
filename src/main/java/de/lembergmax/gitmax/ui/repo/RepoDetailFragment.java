@@ -42,6 +42,7 @@ import de.lembergmax.gitmax.ui.advanced.ConflictsFragment;
 import de.lembergmax.gitmax.ui.advanced.DiffFragment;
 import de.lembergmax.gitmax.ui.advanced.DiffViewModel;
 import de.lembergmax.gitmax.ui.files.FilesFragment;
+import de.lembergmax.gitmax.ui.forge.ForgeCreateFragment;
 import de.lembergmax.gitmax.ui.forge.ForgeListFragment;
 
 import java.util.ArrayList;
@@ -224,6 +225,10 @@ public final class RepoDetailFragment extends Fragment {
         final MenuItem forge = menu.findItem(R.id.action_forge);
         forge.setVisible(!selecting && state.forge() != null);
         forge.setTitle(state.forge() == ProviderType.GITLAB ? R.string.forge_title_gitlab : R.string.forge_title_github);
+        final MenuItem newRequest = menu.findItem(R.id.action_new_request);
+        newRequest.setVisible(!selecting && viewModel.offersNewRequest());
+        newRequest.setTitle(state.forge() == ProviderType.GITLAB
+                ? R.string.repo_menu_new_request_gitlab : R.string.repo_menu_new_request_github);
         menu.findItem(R.id.action_open_web).setVisible(!selecting && state.webUrl() != null);
         menu.findItem(R.id.action_copy_link).setVisible(!selecting && state.webUrl() != null);
         menu.findItem(R.id.action_force_push).setVisible(!selecting);
@@ -246,6 +251,10 @@ public final class RepoDetailFragment extends Fragment {
             final Bundle arguments = new Bundle();
             arguments.putString(ForgeListFragment.ARG_DIRECTORY, viewModel.directory().getAbsolutePath());
             NavHostFragment.findNavController(this).navigate(R.id.forgeListFragment, arguments);
+        } else if (id == R.id.action_new_request) {
+            final Bundle arguments = new Bundle();
+            arguments.putString(ForgeCreateFragment.ARG_DIRECTORY, viewModel.directory().getAbsolutePath());
+            NavHostFragment.findNavController(this).navigate(R.id.forgeCreateFragment, arguments);
         } else if (id == R.id.action_advanced) {
             final Bundle arguments = new Bundle();
             arguments.putString(AdvancedFragment.ARG_DIRECTORY, viewModel.directory().getAbsolutePath());

@@ -4,16 +4,21 @@ import androidx.annotation.NonNull;
 
 import de.lembergmax.gitmax.domain.RemoteUrl;
 import de.lembergmax.gitmax.domain.model.Account;
+import de.lembergmax.gitmax.domain.model.BranchCleanup;
 import de.lembergmax.gitmax.domain.model.ForgeComment;
 import de.lembergmax.gitmax.domain.model.ForgeDetails;
 import de.lembergmax.gitmax.domain.model.ForgeItem;
 import de.lembergmax.gitmax.domain.model.ForgeProject;
+import de.lembergmax.gitmax.domain.model.ForgeSettings;
 import de.lembergmax.gitmax.domain.model.LocalRepo;
+import de.lembergmax.gitmax.domain.model.MergeCommand;
+import de.lembergmax.gitmax.domain.model.NewChangeRequest;
 import de.lembergmax.gitmax.domain.model.ProviderType;
 import de.lembergmax.gitmax.domain.model.RemoteRepo;
 import de.lembergmax.gitmax.domain.model.RequestCheckout;
 import de.lembergmax.gitmax.git.AccountCredentials;
 import de.lembergmax.gitmax.provider.ForgeClient;
+import de.lembergmax.gitmax.provider.ForgeRefusedException;
 import de.lembergmax.gitmax.provider.ProviderException;
 import de.lembergmax.gitmax.storage.VaultException;
 
@@ -26,8 +31,9 @@ import java.util.Optional;
 import java.util.function.Function;
 
 /**
- * Pull-/Merge-Requests und Issues zu lokalen Repos und über alle Konten. Ordnet ein Repo über die Adresse seines Remotes einem
- * Konto zu; Anfragen gehen mit dessen Token nur an dessen API-Adresse. Alle Methoden blockieren.
+ * Pull-/Merge-Requests und Issues zu lokalen Repos und über alle Konten, samt Anlegen, Kommentieren und Mergen. Ordnet ein Repo
+ * über die Adresse seines Remotes einem Konto zu; Anfragen gehen mit dessen Token nur an dessen API-Adresse. Alle Methoden
+ * blockieren.
  */
 public final class ForgeRepository {
 
@@ -117,6 +123,14 @@ public final class ForgeRepository {
         return new Overview(found, failed);
     }
 
+    /** Der Anbieter eines Kontos; leer, wenn es entfernt wurde. */
+    @NonNull
+    public Optional<ProviderType> provider(
+            @NonNull final String accountId
+    ) {
+        return accounts.find(accountId).map(account -> account.endpoint().provider());
+    }
+
     @NonNull
     public ForgeDetails details(
             @NonNull final String accountId,
@@ -133,6 +147,85 @@ public final class ForgeRepository {
     ) throws ProviderException {
         final Account account = account(accountId);
         return ask(account, (client, token) -> client.comments(account.endpoint(), token, item));
+    }
+
+    /** Standard-Branch und zulässige Arten zu mergen eines Repos. */
+    @NonNull
+    public ForgeSettings settings(
+            @NonNull final Target target
+    ) throws ProviderException {
+        return ask(target.account(), (client, token) -> client.settings(target.account().endpoint(), token, target.project()));
+    }
+
+    /** Wie {@link #settings(Target)} für das Projekt eines Eintrags. */
+    @NonNull
+    public ForgeSettings settings(
+            @NonNull final String accountId,
+            @NonNull final ForgeItem item
+    ) throws ProviderException {
+        final Account account = account(accountId);
+        return ask(account, (client, token) -> client.settings(account.endpoint(), token,
+                new ForgeProject(item.project(), item.projectId())));
+    }
+
+    /**
+     * Der Standard-Branch aus der zuletzt geladenen Repo-Liste, ohne Anfrage an den Server; leer, wenn das Repo dort nicht
+     * vorkommt.
+     */
+    @NonNull
+    public Optional<String> knownDefaultBranch(
+            @NonNull final Target target
+    ) {
+        return cachedRepo(target.account(), target.project().path())
+                .map(RemoteRepo::defaultBranch)
+                .filter(branch -> !branch.isEmpty());
+    }
+
+    @NonNull
+    public List<String> branches(
+            @NonNull final Target target
+    ) throws ProviderException {
+        return ask(target.account(), (client, token) -> client.branches(target.account().endpoint(), token, target.project()));
+    }
+
+    @NonNull
+    public Optional<String> branchHead(
+            @NonNull final Target target,
+            @NonNull final String branch
+    ) throws ProviderException {
+        return ask(target.account(), (client, token) ->
+                client.branchHead(target.account().endpoint(), token, target.project(), branch));
+    }
+
+    @NonNull
+    public Entry create(
+            @NonNull final Target target,
+            @NonNull final NewChangeRequest request
+    ) throws ProviderException, ForgeRefusedException {
+        return new Entry(target.account().id(), ask(target.account(), (client, token) ->
+                client.create(target.account().endpoint(), token, target.project(), request)));
+    }
+
+    public void comment(
+            @NonNull final String accountId,
+            @NonNull final ForgeItem item,
+            @NonNull final String body
+    ) throws ProviderException, ForgeRefusedException {
+        final Account account = account(accountId);
+        ask(account, (client, token) -> {
+            client.comment(account.endpoint(), token, item, body);
+            return Boolean.TRUE;
+        });
+    }
+
+    @NonNull
+    public BranchCleanup merge(
+            @NonNull final String accountId,
+            @NonNull final ForgeItem item,
+            @NonNull final MergeCommand command
+    ) throws ProviderException, ForgeRefusedException {
+        final Account account = account(accountId);
+        return ask(account, (client, token) -> client.merge(account.endpoint(), token, item, command));
     }
 
     /** Das lokale Repo, dessen Remote {@code origin} dieses Projekt ist; leer, wenn es nicht geklont ist. */
@@ -175,19 +268,23 @@ public final class ForgeRepository {
                 item.headSha()));
     }
 
-    /** Eine Anfrage mit dem Token des Kontos. */
-    private interface Request<T> {
+    /**
+     * Eine Anfrage mit dem Token des Kontos.
+     *
+     * @param <R> womit sie außer einer {@link ProviderException} noch scheitern kann; bei lesenden Zugriffen nichts Geprüftes
+     */
+    private interface Request<T, R extends Exception> {
 
         T send(
                 ForgeClient client,
                 String token
-        ) throws ProviderException;
+        ) throws ProviderException, R;
     }
 
-    private <T> T ask(
+    private <T, R extends Exception> T ask(
             final Account account,
-            final Request<T> request
-    ) throws ProviderException {
+            final Request<T, R> request
+    ) throws ProviderException, R {
         final Optional<String> token;
         try {
             token = accounts.token(account.id());
@@ -223,11 +320,16 @@ public final class ForgeRepository {
             final Account account,
             final String path
     ) {
+        return cachedRepo(account, path).map(RemoteRepo::remoteId).orElse("");
+    }
+
+    private Optional<RemoteRepo> cachedRepo(
+            final Account account,
+            final String path
+    ) {
         return remoteRepos.cached(account.id()).repos().stream()
                 .filter(repo -> repo.fullPath().equalsIgnoreCase(path))
-                .map(RemoteRepo::remoteId)
-                .findFirst()
-                .orElse("");
+                .findFirst();
     }
 
     private static List<Entry> entries(

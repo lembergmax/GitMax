@@ -83,6 +83,26 @@ final class Http {
         return send("POST", url, headers, jsonBody, readTimeoutMs);
     }
 
+    /** Wie {@link #postJson}, als {@code PUT}. */
+    @NonNull
+    static Response putJson(
+            @NonNull final String url,
+            @NonNull final Map<String, String> headers,
+            @NonNull final String jsonBody,
+            final int readTimeoutMs
+    ) throws IOException {
+        return send("PUT", url, headers, jsonBody, readTimeoutMs);
+    }
+
+    @NonNull
+    static Response delete(
+            @NonNull final String url,
+            @NonNull final Map<String, String> headers,
+            final int readTimeoutMs
+    ) throws IOException {
+        return send("DELETE", url, headers, null, readTimeoutMs);
+    }
+
     /**
      * Schickt die Anfrage. Weiterleitungen verfolgt GitMax selbst und nur für {@code GET} innerhalb desselben Hosts: Die
      * Anmeldung steht im Header, und ob eine Plattform sie bei einem Hostwechsel selbst entfernt, ist ihre Sache. Alles

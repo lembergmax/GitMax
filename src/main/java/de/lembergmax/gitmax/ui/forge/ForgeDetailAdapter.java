@@ -13,10 +13,10 @@ import de.lembergmax.gitmax.databinding.ItemForgeCommentBinding;
 import de.lembergmax.gitmax.databinding.ItemForgeHeaderBinding;
 import de.lembergmax.gitmax.domain.model.ForgeComment;
 import de.lembergmax.gitmax.domain.model.RequestCheckout;
+import de.lembergmax.gitmax.domain.model.RequestState;
 import de.lembergmax.gitmax.ui.common.RelativeTime;
 
 import java.util.Objects;
-import java.util.function.Consumer;
 
 /**
  * Kopf mit Beschreibung, darunter das Gespräch. Alle Texte stammen von anderen Menschen und erscheinen als reiner Text, ohne
@@ -24,34 +24,48 @@ import java.util.function.Consumer;
  */
 final class ForgeDetailAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
+    /** Die Knöpfe im Kopf. */
+    interface Actions {
+
+        void onCheckout(
+                @NonNull RequestCheckout checkout
+        );
+
+        void onMerge();
+    }
+
     /** Längere Texte werden gekürzt; das Layout eines riesigen Textes hielte die Oberfläche an. */
     private static final int MAX_TEXT = 20_000;
     private static final int FULL_PAGE = 100;
     private static final int TYPE_HEADER = 0;
     private static final int TYPE_COMMENT = 1;
 
-    private final Consumer<RequestCheckout> onCheckout;
+    private final Actions actions;
     private ForgeDetailViewModel.State state;
 
     ForgeDetailAdapter(
-            @NonNull final Consumer<RequestCheckout> onCheckout
+            @NonNull final Actions actions
     ) {
-        this.onCheckout = Objects.requireNonNull(onCheckout, "onCheckout");
+        this.actions = Objects.requireNonNull(actions, "actions");
     }
 
     void show(
             @NonNull final ForgeDetailViewModel.State next
     ) {
         final int before = getItemCount();
+        final boolean sameConversation = state != null && state.comments().equals(next.comments());
         state = next;
         if (before == 0) {
             notifyItemRangeInserted(0, getItemCount());
             return;
         }
-        // Der Kopf ändert sich, das Gespräch kommt als Ganzes; ein Abgleich Zeile für Zeile lohnt nicht.
         notifyItemChanged(0);
-        notifyItemRangeRemoved(1, before - 1);
-        notifyItemRangeInserted(1, getItemCount() - 1);
+        // Das Gespräch kommt als Ganzes; ein Abgleich Zeile für Zeile lohnt nicht. Unverändert bleibt es stehen, damit die
+        // Liste beim Senden oder Mergen nicht springt.
+        if (!sameConversation) {
+            notifyItemRangeRemoved(1, before - 1);
+            notifyItemRangeInserted(1, getItemCount() - 1);
+        }
     }
 
     @Override
@@ -110,7 +124,8 @@ final class ForgeDetailAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
         binding.error.setText(state.error());
         final RequestCheckout checkout = state.checkout();
         binding.checkout.setVisibility(checkout == null ? View.GONE : View.VISIBLE);
-        binding.checkout.setOnClickListener(checkout == null ? null : button -> onCheckout.accept(checkout));
+        binding.checkout.setOnClickListener(checkout == null ? null : button -> actions.onCheckout(checkout));
+        bindMerge(binding, context);
         binding.checkoutNote.setVisibility(state.item().changeRequest() && !state.loading() && state.error() == null
                 && checkout == null ? View.VISIBLE : View.GONE);
         final int conversation;
@@ -122,6 +137,29 @@ final class ForgeDetailAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
             conversation = state.comments().size() >= FULL_PAGE ? R.string.forge_conversation_cut : R.string.forge_conversation;
         }
         binding.conversation.setText(conversation);
+    }
+
+    private void bindMerge(
+            final ItemForgeHeaderBinding binding,
+            final Context context
+    ) {
+        binding.merge.setVisibility(state.canMerge() ? View.VISIBLE : View.GONE);
+        binding.merge.setEnabled(!state.merging());
+        binding.merge.setOnClickListener(button -> actions.onMerge());
+        final int note;
+        if (state.state() == RequestState.MERGED) {
+            note = R.string.forge_state_merged;
+        } else if (state.state() == RequestState.CLOSED) {
+            note = R.string.forge_state_closed;
+        } else if (state.loaded() && state.item().changeRequest() && state.item().draft()) {
+            note = R.string.forge_blocker_draft;
+        } else {
+            note = 0;
+        }
+        binding.stateNote.setVisibility(note == 0 ? View.GONE : View.VISIBLE);
+        binding.stateNote.setText(note == 0 ? "" : context.getString(note));
+        binding.writeError.setVisibility(state.writeError() == null ? View.GONE : View.VISIBLE);
+        binding.writeError.setText(state.writeError());
     }
 
     private static void bindComment(

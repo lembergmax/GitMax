@@ -55,6 +55,21 @@ public final class HttpTest {
     }
 
     @Test
+    public void neverFollowsARedirectOfAPutOrDelete() throws Exception {
+        try (FakeServer server = new FakeServer()) {
+            server.on("/aendern", FakeServer.Reply.status(307, "", Map.of("Location", "/anderswo")));
+            server.on("/anderswo", FakeServer.Reply.ok("zweiter Versuch"));
+
+            assertEquals(307, Http.putJson(server.url() + "/aendern", AUTH, "{\"a\":1}", 5_000).status());
+            assertEquals(307, Http.delete(server.url() + "/aendern", AUTH, 5_000).status());
+
+            assertEquals(List.of("PUT", "DELETE"), server.requests().stream().map(FakeServer.Recorded::method).toList());
+            assertEquals("{\"a\":1}", server.requests().get(0).body());
+            assertEquals("Bearer geheim", server.requests().get(1).header("Authorization"));
+        }
+    }
+
+    @Test
     public void givesUpAfterAFewRedirects() throws Exception {
         try (FakeServer server = new FakeServer()) {
             server.on("/schleife", FakeServer.Reply.status(302, "", Map.of("Location", "/schleife")));
