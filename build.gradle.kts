@@ -419,6 +419,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.livedata)
     implementation(libs.androidx.recyclerview)
     implementation(libs.androidx.swiperefreshlayout)
+    implementation(libs.androidx.work.runtime)
 
     implementation(libs.jgit.ssh.apache)
     // Ed25519 für MINA SSHD: die Android-Plattform bringt es nicht verlässlich mit (JDK 15+ schon, Android nicht).
@@ -440,6 +441,7 @@ dependencies {
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(libs.androidx.fragment.testing)
     testImplementation(libs.androidx.navigation.testing)
+    testImplementation(libs.androidx.work.testing)
     // Die Test-Activity für FragmentScenario steht nur im Debug-Build (und damit nur in den Unit-Tests), nie im Release.
     debugImplementation(libs.androidx.fragment.testing.manifest)
 

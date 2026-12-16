@@ -67,7 +67,7 @@ public final class MainActivity extends AppCompatActivity {
         handleShortcut(intent);
     }
 
-    /** Setzt einen Kurzbefehl des App-Symbols um: Bildschirm öffnen oder „Alle aktualisieren“ anstoßen. */
+    /** Setzt einen Kurzbefehl oder eine angetippte Meldung um: Bildschirm öffnen, „Alle aktualisieren“ oder filtern. */
     private void handleShortcut(
             @Nullable final Intent intent
     ) {
@@ -78,6 +78,7 @@ public final class MainActivity extends AppCompatActivity {
         final int tab;
         switch (action) {
             case ShortcutActions.UPDATE_ALL:
+            case ShortcutActions.SHOW_BEHIND:
                 tab = R.id.localFragment;
                 break;
             case ShortcutActions.OPEN_DISCOVER:
@@ -96,7 +97,9 @@ public final class MainActivity extends AppCompatActivity {
             final Fragment host = getSupportFragmentManager().findFragmentById(R.id.nav_host);
             if (host != null) {
                 // Das Ergebnis bleibt im Fragment-Manager liegen, bis „Lokal“ darauf wartet (auch bei kaltem Start).
-                host.getChildFragmentManager().setFragmentResult(LocalFragment.RESULT_UPDATE_ALL, new Bundle());
+                final String request = action.equals(ShortcutActions.SHOW_BEHIND)
+                        ? LocalFragment.RESULT_SHOW_BEHIND : LocalFragment.RESULT_UPDATE_ALL;
+                host.getChildFragmentManager().setFragmentResult(request, new Bundle());
             }
         }
     }

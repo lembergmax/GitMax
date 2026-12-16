@@ -16,6 +16,9 @@ public final class ShortcutActions {
     /** Öffnet „Aktivität“. */
     public static final String OPEN_ACTIVITY = "de.lembergmax.gitmax.action.OPEN_ACTIVITY";
 
+    /** Öffnet „Lokal“ mit den Repos, die hinterherhängen (Ziel der Benachrichtigung über Neues). */
+    public static final String SHOW_BEHIND = "de.lembergmax.gitmax.action.SHOW_BEHIND";
+
     private ShortcutActions() {
     }
 }

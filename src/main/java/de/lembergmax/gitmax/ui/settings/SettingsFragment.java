@@ -1,11 +1,16 @@
 package de.lembergmax.gitmax.ui.settings;
 
 import android.app.Activity;
+import android.content.Context;
 import android.os.Bundle;
 import android.view.View;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.core.app.NotificationManagerCompat;
 import androidx.fragment.app.Fragment;
 import androidx.navigation.fragment.NavHostFragment;
 
@@ -16,10 +21,13 @@ import de.lembergmax.gitmax.BuildConfig;
 import de.lembergmax.gitmax.R;
 import de.lembergmax.gitmax.ServiceLocator;
 import de.lembergmax.gitmax.databinding.FragmentSettingsBinding;
+import de.lembergmax.gitmax.ops.BackgroundFetchSchedule;
 import de.lembergmax.gitmax.storage.AppSettings;
 import de.lembergmax.gitmax.ui.common.Appearance;
 import de.lembergmax.gitmax.ui.common.Languages;
 import de.lembergmax.gitmax.ui.common.Motion;
+import de.lembergmax.gitmax.ui.common.NotificationPermission;
+import de.lembergmax.gitmax.ui.common.RelativeTime;
 
 /**
  * Einstieg in die Einstellungen. Wächst mit den Meilensteinen: Konten, Arbeitsordner, Commit-Identität,
@@ -27,6 +35,7 @@ import de.lembergmax.gitmax.ui.common.Motion;
  */
 public final class SettingsFragment extends Fragment {
 
+    private ActivityResultLauncher<String> notificationPermission;
     private FragmentSettingsBinding binding;
     private AppSettings settings;
 
@@ -43,6 +52,11 @@ public final class SettingsFragment extends Fragment {
         setExitTransition(Motion.fadeThrough(requireContext()));
         setReenterTransition(Motion.fadeThrough(requireContext()));
         setReturnTransition(Motion.fadeThrough(requireContext()));
+        notificationPermission = registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
+            if (binding != null) {
+                renderBackgroundFetch(settings.backgroundFetch(), binding.switchWifiOnly.isChecked());
+            }
+        });
     }
 
     @Override
@@ -93,8 +107,17 @@ public final class SettingsFragment extends Fragment {
         });
 
         binding.switchWifiOnly.setChecked(settings.wifiOnly());
-        binding.switchWifiOnly.setOnCheckedChangeListener((button, checked) ->
-                saveInBackground(() -> settings.setWifiOnly(checked)));
+        binding.switchWifiOnly.setOnCheckedChangeListener((button, checked) -> {
+            saveAndReschedule(() -> settings.setWifiOnly(checked));
+            renderBackgroundFetch(settings.backgroundFetch(), checked);
+        });
+
+        binding.rowBackgroundFetch.icon.setImageResource(R.drawable.ic_history);
+        binding.rowBackgroundFetch.title.setText(R.string.settings_background_fetch);
+        binding.rowBackgroundFetch.getRoot().setOnClickListener(row -> chooseBackgroundFetch());
+        binding.switchBackgroundMobile.setChecked(settings.backgroundFetchOnMobileData());
+        binding.switchBackgroundMobile.setOnCheckedChangeListener((button, checked) ->
+                saveAndReschedule(() -> settings.setBackgroundFetchOnMobileData(checked)));
 
         binding.rowAbout.icon.setImageResource(R.drawable.ic_description);
         binding.rowAbout.title.setText(R.string.about_title);
@@ -105,6 +128,7 @@ public final class SettingsFragment extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
+        renderBackgroundFetch(settings.backgroundFetch(), binding.switchWifiOnly.isChecked());
         updateSummaries();
     }
 
@@ -147,6 +171,97 @@ public final class SettingsFragment extends Fragment {
                 })
                 .setNegativeButton(R.string.activity_close, null)
                 .show();
+    }
+
+    private void chooseBackgroundFetch() {
+        final AppSettings.FetchInterval[] intervals = AppSettings.FetchInterval.values();
+        final String[] labels = new String[intervals.length];
+        int checked = 0;
+        for (int index = 0; index < intervals.length; index += 1) {
+            labels[index] = getString(intervalLabel(intervals[index]));
+            if (intervals[index] == settings.backgroundFetch()) {
+                checked = index;
+            }
+        }
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.settings_background_fetch)
+                .setSingleChoiceItems(labels, checked, (dialog, which) -> {
+                    dialog.dismiss();
+                    applyBackgroundFetch(intervals[which]);
+                })
+                .setNegativeButton(R.string.activity_close, null)
+                .show();
+    }
+
+    private void applyBackgroundFetch(
+            @NonNull final AppSettings.FetchInterval interval
+    ) {
+        final Context app = requireContext().getApplicationContext();
+        saveInBackground(() -> {
+            settings.setBackgroundFetch(interval);
+            BackgroundFetchSchedule.apply(app, settings);
+        });
+        renderBackgroundFetch(interval, binding.switchWifiOnly.isChecked());
+        // Ohne Erlaubnis läuft der Abruf, meldet aber nichts: deshalb beim Einschalten fragen.
+        if (interval != AppSettings.FetchInterval.OFF && NotificationPermission.shouldAsk(app)) {
+            NotificationPermission.markAsked(app);
+            notificationPermission.launch(NotificationPermission.permission());
+        }
+    }
+
+    /** Speichert und stellt den Abruf im Hintergrund auf den neuen Stand, falls er an ist. */
+    private void saveAndReschedule(
+            @NonNull final Runnable save
+    ) {
+        final Context app = requireContext().getApplicationContext();
+        saveInBackground(() -> {
+            save.run();
+            if (settings.backgroundFetch() != AppSettings.FetchInterval.OFF) {
+                BackgroundFetchSchedule.apply(app, settings);
+            }
+        });
+    }
+
+    /**
+     * @param interval gerade gewählter Abstand; das Speichern läuft noch im Hintergrund
+     * @param wifiOnly Stand des Schalters „Nur im WLAN“, der auch für den Abruf im Hintergrund gilt
+     */
+    private void renderBackgroundFetch(
+            @NonNull final AppSettings.FetchInterval interval,
+            final boolean wifiOnly
+    ) {
+        String summary = getString(intervalLabel(interval));
+        if (interval != AppSettings.FetchInterval.OFF) {
+            final long last = settings.lastBackgroundFetchMillis();
+            if (last > 0L) {
+                summary = getString(R.string.settings_background_last, summary,
+                        RelativeTime.format(requireContext(), last, System.currentTimeMillis()));
+            }
+            if (!NotificationManagerCompat.from(requireContext()).areNotificationsEnabled()) {
+                summary = getString(R.string.settings_background_no_notifications, summary);
+            }
+        }
+        binding.rowBackgroundFetch.summary.setText(summary);
+        binding.switchBackgroundMobile.setEnabled(interval != AppSettings.FetchInterval.OFF && !wifiOnly);
+        binding.hintBackgroundMobile.setText(wifiOnly ? R.string.settings_background_mobile_overridden
+                : R.string.settings_background_mobile_hint);
+    }
+
+    @StringRes
+    private static int intervalLabel(
+            @NonNull final AppSettings.FetchInterval interval
+    ) {
+        switch (interval) {
+            case HOURLY:
+                return R.string.settings_background_hourly;
+            case SIX_HOURS:
+                return R.string.settings_background_six_hours;
+            case DAILY:
+                return R.string.settings_background_daily;
+            case OFF:
+            default:
+                return R.string.settings_background_off;
+        }
     }
 
     private void chooseLanguage() {

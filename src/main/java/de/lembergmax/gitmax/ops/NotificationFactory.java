@@ -12,6 +12,7 @@ import androidx.core.app.NotificationCompat;
 
 import de.lembergmax.gitmax.R;
 import de.lembergmax.gitmax.ui.MainActivity;
+import de.lembergmax.gitmax.ui.ShortcutActions;
 
 import java.util.List;
 import java.util.Objects;
@@ -22,9 +23,11 @@ final class NotificationFactory {
     static final int ID_RUNNING = 1;
     static final int ID_RESULT = 2;
     static final int ID_CLONE_PAUSED = 3;
+    static final int ID_NEWS = 4;
 
     private static final String CHANNEL_RUNNING = "git_running";
     private static final String CHANNEL_RESULTS = "git_results";
+    private static final String CHANNEL_NEWS = "git_news";
     private static final int PERCENT = 100;
 
     private final Context context;
@@ -46,6 +49,10 @@ final class NotificationFactory {
         results.setDescription(context.getString(R.string.notification_channel_results_description));
         manager.createNotificationChannel(running);
         manager.createNotificationChannel(results);
+        final NotificationChannel news = new NotificationChannel(CHANNEL_NEWS,
+                context.getString(R.string.notification_channel_news), NotificationManager.IMPORTANCE_DEFAULT);
+        news.setDescription(context.getString(R.string.notification_channel_news_description));
+        manager.createNotificationChannel(news);
     }
 
     /**
@@ -120,6 +127,24 @@ final class NotificationFactory {
                         .bigText(context.getString(R.string.notification_timeout_body)))
                 .setAutoCancel(true)
                 .setCategory(NotificationCompat.CATEGORY_ERROR)
+                .build();
+    }
+
+    /** Repos, die beim Abruf im Hintergrund neue Commits bekommen haben; ein Tipp zeigt sie in „Lokal“. */
+    @NonNull
+    Notification news(
+            @NonNull final List<String> repos
+    ) {
+        final String names = String.join(", ", repos);
+        return base(CHANNEL_NEWS)
+                .setContentTitle(context.getResources().getQuantityString(R.plurals.notification_news_title, repos.size(), repos.size()))
+                .setContentText(names)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(names))
+                .setContentIntent(PendingIntent.getActivity(context, 0,
+                        new Intent(context, MainActivity.class).setAction(ShortcutActions.SHOW_BEHIND),
+                        PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT))
+                .setAutoCancel(true)
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
                 .build();
     }
 

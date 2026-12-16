@@ -70,6 +70,20 @@
                 android:text="@string/settings_wifi_only_hint" />
 
             <include
+                android:id="@+id/row_background_fetch"
+                layout="@layout/item_setting" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switch_background_mobile"
+                style="@style/Widget.GitMax.SettingSwitch"
+                android:drawableStart="@drawable/ic_cloud_download"
+                android:text="@string/settings_background_mobile" />
+
+            <TextView
+                android:id="@+id/hint_background_mobile"
+                style="@style/Widget.GitMax.SettingHint" />
+
+            <include
                 android:id="@+id/row_about"
                 layout="@layout/item_setting" />
         </LinearLayout>

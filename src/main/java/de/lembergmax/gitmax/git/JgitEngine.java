@@ -479,6 +479,24 @@ public final class JgitEngine implements GitEngine {
         try (Git git = open(repo)) {
             final String remote = remoteOf(git.getRepository());
             retryingNetworkFailures(progress, () -> fetchRemote(git, remote, progress));
+            SeenRemoteState.forget(git.getRepository());
+        } catch (final GitFailureException failure) {
+            throw failure;
+        } catch (final Exception failure) {
+            throw GitErrorMapper.map(failure, progress.isCancelled());
+        }
+    }
+
+    @Override
+    public void fetchInBackground(
+            @NonNull final File repo,
+            @NonNull final GitProgress progress
+    ) throws GitFailureException {
+        try (Git git = open(repo)) {
+            // Vor dem Abruf, damit auch ein abgebrochener nichts als „gesehen“ hinterlässt.
+            SeenRemoteState.keep(git.getRepository());
+            final String remote = remoteOf(git.getRepository());
+            retryingNetworkFailures(progress, () -> fetchRemote(git, remote, progress));
         } catch (final GitFailureException failure) {
             throw failure;
         } catch (final Exception failure) {
@@ -523,6 +541,7 @@ public final class JgitEngine implements GitEngine {
             return UpdateOutcome.SKIPPED_NO_UPSTREAM;
         }
         fetchRemote(git, branchConfig.getRemote(), progress);
+        SeenRemoteState.forget(repository);
 
         final BranchTrackingStatus tracking = BranchTrackingStatus.of(repository, branch);
         if (tracking == null || tracking.getBehindCount() == 0) {
@@ -958,7 +977,7 @@ public final class JgitEngine implements GitEngine {
             final Repository repository
     ) throws IOException {
         final String trackingRef = new BranchConfig(repository.getConfig(), repository.getBranch()).getRemoteTrackingBranch();
-        return trackingRef == null ? Optional.empty() : Optional.ofNullable(repository.resolve(trackingRef));
+        return trackingRef == null ? Optional.empty() : SeenRemoteState.lastSeen(repository, trackingRef);
     }
 
     /**
@@ -983,6 +1002,7 @@ public final class JgitEngine implements GitEngine {
 
         // Vorab abrufen: steht das Remote vor dem lokalen Stand, ist Pushen der falsche Weg.
         fetchRemote(git, remote, progress);
+        SeenRemoteState.forget(repository);
         final BranchTrackingStatus tracking = BranchTrackingStatus.of(repository, branch);
         if (!request.force() && tracking != null && tracking.getBehindCount() > 0) {
             throw new GitFailureException(GitFailureKind.NOT_FAST_FORWARD,
