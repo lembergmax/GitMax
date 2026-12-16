@@ -4,6 +4,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import de.lembergmax.gitmax.domain.model.LockTimeout;
+
 import org.junit.Test;
 
 /** Prüft Standardwerte, Speichern und das Verhalten bei unlesbaren Werten. */
@@ -83,5 +85,35 @@ public final class AppSettingsTest {
         store.put("settings.theme", "NEON");
 
         assertEquals(AppSettings.ThemeMode.SYSTEM, new AppSettings(store).themeMode());
+    }
+
+    @Test
+    public void theAppLockIsOffByDefaultAndAsksAgainAfterFiveMinutes() {
+        final MemoryKeyValueStore store = new MemoryKeyValueStore();
+        final AppSettings first = new AppSettings(store);
+        assertFalse(first.appLock());
+        assertEquals(LockTimeout.FIVE_MINUTES, first.lockTimeout());
+        assertFalse(first.appLockLost());
+
+        first.setAppLock(true);
+        first.setLockTimeout(LockTimeout.IMMEDIATELY);
+        first.setAppLockLost(true);
+
+        final AppSettings second = new AppSettings(store);
+        assertTrue(second.appLock());
+        assertEquals(LockTimeout.IMMEDIATELY, second.lockTimeout());
+        assertTrue(second.appLockLost());
+        second.setAppLock(false);
+        second.setAppLockLost(false);
+        assertFalse(second.appLock());
+        assertFalse(second.appLockLost());
+    }
+
+    @Test
+    public void anUnknownLockTimeoutFallsBackToFiveMinutes() {
+        final MemoryKeyValueStore store = new MemoryKeyValueStore();
+        store.put("settings.app_lock_timeout", "NEVER");
+
+        assertEquals(LockTimeout.FIVE_MINUTES, new AppSettings(store).lockTimeout());
     }
 }

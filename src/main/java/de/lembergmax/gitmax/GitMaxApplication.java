@@ -32,6 +32,8 @@ public final class GitMaxApplication extends Application {
         crashes.install();
         JgitEnvironment.install(this);
         services = new ServiceLocator(this, crashes);
+        // Vor der ersten Activity: Die Sperre muss mitzählen, wann die App zu sehen ist.
+        registerActivityLifecycleCallbacks(services.appLock());
         Appearance.applyNightMode(services.settings().themeMode());
         // Vor dem ersten neuen Vorgang aufräumen, damit kein halber Klon einem neuen im Weg steht.
         services.io().execute(services::cleanUpInterruptedClones);

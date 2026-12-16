@@ -1169,4 +1169,21 @@
     <string name="forge_permission_comment_github">The token may not comment here. A fine-grained token needs “Pull requests: Read and write” (on issues “Issues: Read and write”), a classic token the “repo” scope.</string>
     <string name="forge_permission_merge_github">The token may not merge here. A fine-grained token needs “Contents: Read and write” and “Pull requests: Read and write”, a classic token the “repo” scope, and your account needs write access to the repo.</string>
     <string name="forge_permission_gitlab">GitLab does not allow this. The token needs the “api” scope, and your role in the project must permit it (merging usually needs at least Developer).</string>
+    <!-- App lock -->
+    <string name="lock_setting">App lock</string>
+    <string name="lock_setting_hint">Asks for your fingerprint or screen lock before GitMax shows anything. Running operations and notifications continue.</string>
+    <string name="lock_setting_unavailable">Set up a screen lock (PIN, pattern or password) in Android to use this.</string>
+    <string name="lock_timeout_title">Ask again</string>
+    <string name="lock_timeout_immediately">As soon as you leave the app</string>
+    <string name="lock_timeout_one_minute">After 1 minute in the background</string>
+    <string name="lock_timeout_five_minutes">After 5 minutes in the background</string>
+    <string name="lock_timeout_fifteen_minutes">After 15 minutes in the background</string>
+    <string name="lock_timeout_app_start">Only when the app starts</string>
+    <string name="lock_screen_title">GitMax is locked</string>
+    <string name="lock_screen_unlock">Unlock</string>
+    <string name="lock_prompt_unlock">Unlock GitMax</string>
+    <string name="lock_prompt_enable">Turn on app lock</string>
+    <string name="lock_prompt_disable">Turn off app lock</string>
+    <string name="lock_lost_title">App lock turned off</string>
+    <string name="lock_lost_body">This device no longer has a screen lock. Set one up in Android, then turn the app lock on again in Settings.</string>
 </resources>

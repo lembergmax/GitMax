@@ -1168,4 +1168,21 @@
     <string name="forge_permission_comment_github">Der Token darf hier nicht kommentieren. Ein Fine-grained-Token braucht „Pull requests: Read and write“ (bei Issues „Issues: Read and write“), ein klassischer Token das Recht „repo“.</string>
     <string name="forge_permission_merge_github">Der Token darf hier nicht mergen. Ein Fine-grained-Token braucht „Contents: Read and write“ und „Pull requests: Read and write“, ein klassischer Token das Recht „repo“, und dein Konto braucht Schreibzugriff auf das Repo.</string>
     <string name="forge_permission_gitlab">GitLab erlaubt das nicht. Der Token braucht das Recht „api“, und deine Rolle im Projekt muss es zulassen (zum Mergen meist mindestens Developer).</string>
+    <!-- App lock -->
+    <string name="lock_setting">App-Sperre</string>
+    <string name="lock_setting_hint">Fragt nach Fingerabdruck oder Bildschirmsperre, bevor GitMax etwas anzeigt. Laufende Vorgänge und Benachrichtigungen laufen weiter.</string>
+    <string name="lock_setting_unavailable">Richte in Android eine Bildschirmsperre ein (PIN, Muster oder Passwort), um das zu nutzen.</string>
+    <string name="lock_timeout_title">Erneut fragen</string>
+    <string name="lock_timeout_immediately">Sofort beim Verlassen</string>
+    <string name="lock_timeout_one_minute">Nach 1 Minute im Hintergrund</string>
+    <string name="lock_timeout_five_minutes">Nach 5 Minuten im Hintergrund</string>
+    <string name="lock_timeout_fifteen_minutes">Nach 15 Minuten im Hintergrund</string>
+    <string name="lock_timeout_app_start">Nur beim App-Start</string>
+    <string name="lock_screen_title">GitMax ist gesperrt</string>
+    <string name="lock_screen_unlock">Entsperren</string>
+    <string name="lock_prompt_unlock">GitMax entsperren</string>
+    <string name="lock_prompt_enable">App-Sperre einschalten</string>
+    <string name="lock_prompt_disable">App-Sperre ausschalten</string>
+    <string name="lock_lost_title">App-Sperre ausgeschaltet</string>
+    <string name="lock_lost_body">Dieses Gerät hat keine Bildschirmsperre mehr. Richte in Android eine ein und schalte die App-Sperre in den Einstellungen wieder ein.</string>
 </resources>

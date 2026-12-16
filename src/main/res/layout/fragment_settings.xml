@@ -40,6 +40,22 @@
                 android:id="@+id/row_ssh"
                 layout="@layout/item_setting" />
 
+            <!-- saveEnabled=false: Den Stand bestimmt die gespeicherte Einstellung, nicht der gemerkte Zustand der Ansicht. -->
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switch_app_lock"
+                style="@style/Widget.GitMax.SettingSwitch"
+                android:drawableStart="@drawable/ic_lock"
+                android:saveEnabled="false"
+                android:text="@string/lock_setting" />
+
+            <TextView
+                android:id="@+id/hint_app_lock"
+                style="@style/Widget.GitMax.SettingHint" />
+
+            <include
+                android:id="@+id/row_lock_timeout"
+                layout="@layout/item_setting" />
+
             <include
                 android:id="@+id/row_theme"
                 layout="@layout/item_setting" />

@@ -256,6 +256,7 @@ val coverageFloors = mapOf(
     "de.lembergmax.gitmax.update" to (0.88 to 0.79),
     "de.lembergmax.gitmax.ui.update" to (0.86 to 0.70),
     "de.lembergmax.gitmax.ui.forge" to (0.84 to 0.63),
+    "de.lembergmax.gitmax.ui.lock" to (0.97 to 0.92),
     "de.lembergmax.gitmax.provider" to (0.92 to 0.83),
     "de.lembergmax.gitmax.repository" to (0.94 to 0.79),
     "de.lembergmax.gitmax.storage" to (0.86 to 0.83),
@@ -419,6 +420,8 @@ dependencies {
     implementation(libs.androidx.core)
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.appcompat)
+    // App-Sperre: Fingerabdruck oder Bildschirmsperre über den Dialog des Systems.
+    implementation(libs.androidx.biometric)
     implementation(libs.material)
     implementation(libs.androidx.activity)
     implementation(libs.androidx.fragment)

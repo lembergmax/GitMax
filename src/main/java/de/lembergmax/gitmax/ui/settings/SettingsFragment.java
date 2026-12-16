@@ -29,6 +29,7 @@ import de.lembergmax.gitmax.ui.common.Languages;
 import de.lembergmax.gitmax.ui.common.Motion;
 import de.lembergmax.gitmax.ui.common.NotificationPermission;
 import de.lembergmax.gitmax.ui.common.RelativeTime;
+import de.lembergmax.gitmax.ui.lock.LockSettingsSection;
 import de.lembergmax.gitmax.ui.update.UpdateDialogFragment;
 
 import java.util.Optional;
@@ -42,6 +43,7 @@ public final class SettingsFragment extends Fragment {
     private ActivityResultLauncher<String> notificationPermission;
     private FragmentSettingsBinding binding;
     private AppSettings settings;
+    private LockSettingsSection appLock;
 
     public SettingsFragment() {
         super(R.layout.fragment_settings);
@@ -61,6 +63,7 @@ public final class SettingsFragment extends Fragment {
                 renderBackgroundFetch(settings.backgroundFetch(), binding.switchWifiOnly.isChecked());
             }
         });
+        appLock = new LockSettingsSection(this, ServiceLocator.from(requireContext()).appLock(), savedInstanceState);
     }
 
     @Override
@@ -82,6 +85,8 @@ public final class SettingsFragment extends Fragment {
         binding.rowSsh.icon.setImageResource(R.drawable.ic_key);
         binding.rowSsh.title.setText(R.string.ssh_keys_title);
         binding.rowSsh.getRoot().setOnClickListener(row -> openDeeper(R.id.sshKeysFragment));
+
+        appLock.bind(binding);
 
         settings = ServiceLocator.from(requireContext()).settings();
         binding.rowTheme.icon.setImageResource(R.drawable.ic_dark_mode);
@@ -147,10 +152,20 @@ public final class SettingsFragment extends Fragment {
         renderUpdateRow();
         renderCrashRow();
         updateSummaries();
+        appLock.render();
+    }
+
+    @Override
+    public void onSaveInstanceState(
+            @NonNull final Bundle outState
+    ) {
+        super.onSaveInstanceState(outState);
+        appLock.save(outState);
     }
 
     @Override
     public void onDestroyView() {
+        appLock.unbind();
         binding = null;
         super.onDestroyView();
     }
