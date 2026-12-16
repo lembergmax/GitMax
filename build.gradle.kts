@@ -45,8 +45,8 @@ android {
         // Java-17-Klassenbibliothek ab Android 14 mitbringt (z. B. InputStream.readNBytes → API 33).
         minSdk = 34
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -248,6 +248,7 @@ val coverageFloors = mapOf(
     "de.lembergmax.gitmax.ops" to (0.87 to 0.74),
     "de.lembergmax.gitmax.update" to (0.88 to 0.79),
     "de.lembergmax.gitmax.ui.update" to (0.86 to 0.70),
+    "de.lembergmax.gitmax.ui.forge" to (0.84 to 0.63),
     "de.lembergmax.gitmax.provider" to (0.92 to 0.83),
     "de.lembergmax.gitmax.repository" to (0.94 to 0.79),
     "de.lembergmax.gitmax.storage" to (0.86 to 0.83),

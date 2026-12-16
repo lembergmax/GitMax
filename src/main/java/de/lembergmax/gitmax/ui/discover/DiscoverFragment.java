@@ -203,6 +203,8 @@ public final class DiscoverFragment extends Fragment {
             viewModel.setSort(DiscoverViewModel.Sort.RECENT);
         } else if (id == R.id.sort_name) {
             viewModel.setSort(DiscoverViewModel.Sort.NAME);
+        } else if (id == R.id.action_my_requests) {
+            NavHostFragment.findNavController(this).navigate(R.id.forgeListFragment);
         } else if (id == R.id.action_clone_url) {
             askForUrl();
         } else {
@@ -353,6 +355,7 @@ public final class DiscoverFragment extends Fragment {
         final android.view.Menu menu = binding.toolbar.getMenu();
         menu.findItem(R.id.action_clone_selected).setVisible(selecting);
         menu.findItem(R.id.action_select_all).setVisible(selecting);
+        menu.findItem(R.id.action_my_requests).setVisible(!selecting);
         menu.findItem(R.id.action_search).setVisible(!selecting);
         menu.findItem(R.id.action_sort).setVisible(!selecting);
         menu.findItem(R.id.action_clone_url).setVisible(!selecting);

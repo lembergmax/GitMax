@@ -38,6 +38,11 @@
         </menu>
     </item>
     <item
+        android:id="@+id/action_my_requests"
+        android:icon="@drawable/ic_call_merge"
+        android:title="@string/forge_overview_title"
+        app:showAsAction="ifRoom" />
+    <item
         android:id="@+id/action_clone_url"
         android:title="@string/discover_clone_by_url"
         app:showAsAction="never" />

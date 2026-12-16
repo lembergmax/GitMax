@@ -121,4 +121,18 @@
         android:name="de.lembergmax.gitmax.ui.accounts.AccountDetailFragment"
         android:label="@string/account_detail_title" />
 
+
+    <fragment
+        android:id="@+id/forgeListFragment"
+        android:name="de.lembergmax.gitmax.ui.forge.ForgeListFragment">
+        <argument
+            android:name="directory"
+            android:defaultValue="@null"
+            app:argType="string"
+            app:nullable="true" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/forgeDetailFragment"
+        android:name="de.lembergmax.gitmax.ui.forge.ForgeDetailFragment" />
 </navigation>
