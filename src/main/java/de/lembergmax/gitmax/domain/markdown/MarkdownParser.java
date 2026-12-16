@@ -28,7 +28,7 @@ public final class MarkdownParser {
      * Höchstzahl Zellen aller Tabellen zusammen. Der Parser füllt jede Zeile bis zur Spaltenzahl des Kopfes mit leeren Zellen
      * auf; ein breiter Kopf über Zehntausenden kurzen Zeilen ergäbe sonst aus 200 000 Zeichen Hunderte Millionen Objekte.
      */
-    static final int MAX_TABLE_CELLS = 50_000;
+    private static final int MAX_TABLE_CELLS = 50_000;
 
     /** Tiefer verschachtelt wird nicht gelesen; das begrenzt auch die Rekursion beim Ablaufen des Baums. */
     private static final int MAX_NESTING = 32;

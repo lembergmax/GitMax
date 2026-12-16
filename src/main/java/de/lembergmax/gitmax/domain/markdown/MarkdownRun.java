@@ -51,11 +51,4 @@ public record MarkdownRun(
     ) {
         return from == 0 && to == text.length() ? this : new MarkdownRun(text.substring(from, to), styles, link);
     }
-
-    /** {@code true}, wenn sich beide Stücke ohne Verlust zu einem verbinden lassen. */
-    boolean sameStyleAs(
-            final MarkdownRun other
-    ) {
-        return !styles.contains(Style.IMAGE) && styles.equals(other.styles) && link.equals(other.link);
-    }
 }

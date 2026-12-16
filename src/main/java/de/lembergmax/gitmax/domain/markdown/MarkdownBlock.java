@@ -69,25 +69,12 @@ public record MarkdownBlock(
             @NonNull Optional<Marker> marker,
             boolean continued
     ) {
-
-        /** Ganz außen, ohne Zeichen. */
-        public static final Placement TOP = new Placement(0, 0, Optional.empty(), false);
     }
 
     public MarkdownBlock {
         Objects.requireNonNull(type, "type");
         Objects.requireNonNull(placement, "placement");
         runs = List.copyOf(runs);
-    }
-
-    /** Der reine Text ohne Auszeichnung. */
-    @NonNull
-    public String text() {
-        final StringBuilder text = new StringBuilder();
-        for (final MarkdownRun run : runs) {
-            text.append(run.text());
-        }
-        return text.toString();
     }
 
     /** {@code true} für Abschnitte, die nicht umbrechen, sondern waagerecht scrollen. */

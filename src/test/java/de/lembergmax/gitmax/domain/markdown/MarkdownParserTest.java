@@ -28,10 +28,17 @@ public final class MarkdownParserTest {
         return blocks.get(0);
     }
 
+    /** Der reine Text eines Abschnitts ohne Auszeichnung. */
+    private static String text(
+            final MarkdownBlock block
+    ) {
+        return block.runs().stream().map(MarkdownRun::text).collect(Collectors.joining());
+    }
+
     private static List<String> texts(
             final List<MarkdownBlock> blocks
     ) {
-        return blocks.stream().map(MarkdownBlock::text).collect(Collectors.toList());
+        return blocks.stream().map(MarkdownParserTest::text).collect(Collectors.toList());
     }
 
     private static MarkdownRun run(
@@ -58,7 +65,7 @@ public final class MarkdownParserTest {
     public void inlineStylesNestAndCombine() {
         final MarkdownBlock block = only("a **fett _und kursiv_** ~~weg~~ `x*y` z");
 
-        assertEquals("a fett und kursiv weg x*y z", block.text());
+        assertEquals("a fett und kursiv weg x*y z", text(block));
         assertEquals(Set.of(MarkdownRun.Style.BOLD), run(block, "fett ").styles());
         assertEquals(Set.of(MarkdownRun.Style.BOLD, MarkdownRun.Style.ITALIC), run(block, "und kursiv").styles());
         assertEquals(Set.of(MarkdownRun.Style.STRIKETHROUGH), run(block, "weg").styles());
@@ -71,8 +78,8 @@ public final class MarkdownParserTest {
         final List<MarkdownBlock> blocks = parse("```java\nif (a) {\n    <b>\n\n}\n```\n\n    eingerückt\n");
 
         assertEquals(MarkdownBlock.Type.CODE, blocks.get(0).type());
-        assertEquals("if (a) {\n    <b>\n\n}", blocks.get(0).text());
-        assertEquals("eingerückt", blocks.get(1).text());
+        assertEquals("if (a) {\n    <b>\n\n}", text(blocks.get(0)));
+        assertEquals("eingerückt", text(blocks.get(1)));
         assertTrue(blocks.get(1).isPreformatted());
     }
 
@@ -133,7 +140,7 @@ public final class MarkdownParserTest {
                 Name   │  Zahl │ Mitte
                 ───────┼───────┼──────
                 a      │     1 │   x
-                bc | d │ 12345 │  yz""", table.text());
+                bc | d │ 12345 │  yz""", text(table));
         assertTrue(run(table, "Name").styles().contains(MarkdownRun.Style.BOLD));
         assertEquals(Set.of(MarkdownRun.Style.CODE), run(table, "bc").styles());
     }
@@ -143,7 +150,7 @@ public final class MarkdownParserTest {
         final String word = "wort ".repeat(12).strip();
         final MarkdownBlock table = only("| A | B |\n|---|---|\n| " + word + " | x<br>y |\n| " + "z".repeat(40) + " | |\n");
 
-        final List<String> lines = table.text().lines().toList();
+        final List<String> lines = text(table).lines().toList();
         assertEquals("wort wort wort wort wort wort    │ x", lines.get(2));
         assertEquals("wort wort wort wort wort wort    │ y", lines.get(3));
         assertEquals("z".repeat(32) + " │ ", lines.get(4));
@@ -154,7 +161,7 @@ public final class MarkdownParserTest {
     public void imagesBecomePlaceholdersAndKeepOnlyTheOuterLink() {
         final MarkdownBlock block = only("![Logo](https://example.invalid/track.png) [![CI](b.svg)](https://ci.invalid) ![](c.png)");
 
-        assertEquals("[Logo] [CI] []", block.text());
+        assertEquals("[Logo] [CI] []", text(block));
         assertEquals(Set.of(MarkdownRun.Style.IMAGE), run(block, "[Logo]").styles());
         assertEquals(Optional.empty(), run(block, "[Logo]").link());
         assertEquals(Optional.of(new MarkdownLink.Web("https://ci.invalid")), run(block, "[CI]").link());
@@ -170,7 +177,7 @@ public final class MarkdownParserTest {
         assertEquals(Optional.of(new MarkdownLink.RepoFile("src/A.java")), run(block, "datei").link());
         assertEquals(Optional.of(new MarkdownLink.Web("https://auto.invalid")), run(block, "https://auto.invalid").link());
         assertEquals(Optional.of(new MarkdownLink.RepoFile("docs/api.md")), run(block, "ref").link());
-        assertTrue(block.text().contains("js raus"));
+        assertTrue(text(block).contains("js raus"));
         assertEquals(4, block.runs().stream().filter(run -> run.link().isPresent()).count());
     }
 
@@ -181,8 +188,8 @@ public final class MarkdownParserTest {
 
         assertEquals(2, blocks.size());
         assertEquals(MarkdownBlock.Type.HTML, blocks.get(0).type());
-        assertEquals("<div onclick=\"x()\">\n<script>alert(1)</script>\n</div>", blocks.get(0).text());
-        assertEquals("H<sub>2</sub>O\nneu", blocks.get(1).text());
+        assertEquals("<div onclick=\"x()\">\n<script>alert(1)</script>\n</div>", text(blocks.get(0)));
+        assertEquals("H<sub>2</sub>O\nneu", text(blocks.get(1)));
     }
 
     @Test
@@ -227,8 +234,8 @@ public final class MarkdownParserTest {
 
         assertTrue(blocks.size() >= 4);
         for (final MarkdownBlock block : blocks) {
-            assertTrue(block.text().length() <= MarkdownChunks.TEXT_CHARS);
-            assertTrue(block.text().startsWith("Wort"));
+            assertTrue(text(block).length() <= MarkdownChunks.TEXT_CHARS);
+            assertTrue(text(block).startsWith("Wort"));
         }
         assertFalse(blocks.get(0).placement().continued());
         assertTrue(blocks.get(0).placement().marker().isPresent());
@@ -254,8 +261,8 @@ public final class MarkdownParserTest {
 
         assertTrue(blocks.size() >= 6);
         assertTrue(blocks.stream().allMatch(block -> block.type() == MarkdownBlock.Type.CODE));
-        assertTrue(blocks.stream().allMatch(block -> block.text().lines().count() <= MarkdownChunks.BLOCK_LINES));
-        assertTrue(blocks.stream().allMatch(block -> block.text().lines().allMatch(line -> line.length() <= MarkdownChunks.LINE_CHARS)));
+        assertTrue(blocks.stream().allMatch(block -> text(block).lines().count() <= MarkdownChunks.BLOCK_LINES));
+        assertTrue(blocks.stream().allMatch(block -> text(block).lines().allMatch(line -> line.length() <= MarkdownChunks.LINE_CHARS)));
         assertEquals(code.replace("\n", ""), String.join("", texts(blocks)).replace("\n", ""));
     }
 
@@ -264,8 +271,8 @@ public final class MarkdownParserTest {
         final List<MarkdownBlock> blocks = parse("😀".repeat(5_000) + "\n\n```\n" + "a" + "😀".repeat(3_000) + "\n```\n");
 
         for (final MarkdownBlock block : blocks) {
-            assertFalse(Character.isHighSurrogate(block.text().charAt(block.text().length() - 1)));
-            assertFalse(Character.isLowSurrogate(block.text().charAt(0)));
+            assertFalse(Character.isHighSurrogate(text(block).charAt(text(block).length() - 1)));
+            assertFalse(Character.isLowSurrogate(text(block).charAt(0)));
         }
     }
 
