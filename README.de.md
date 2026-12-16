@@ -103,7 +103,7 @@ Verlauf mit Filtern und Diff · Branches (wechseln, anlegen, umbenennen, lösche
 
 **Abkürzungen:** Branch wechseln per Tipp auf den Branch im Repo-Kopf · alle Änderungen verwerfen, mit Rückgängig · mehrere Dateien auswählen · eine neue Datei *ignorieren* · das Repo im Browser öffnen oder den Link kopieren · *Alle aktualisieren*, *Entdecken* und *Aktivität* auf dem App-Symbol. *Frühere Stände* (Erweitert) nimmt Reset, Rebase oder Amend zurück.
 
-**Pull-Requests und Issues** (nur lesen): im Repo-Menü für dieses Repo, oder unter *Entdecken* für die offenen Requests all deiner Konten. Branches, Prüfergebnis, Beschreibung und Gespräch; zum Antworten im Browser öffnen.
+**Pull-Requests und Issues** (nur lesen): im Repo-Menü für dieses Repo, oder unter *Entdecken* für die offenen Requests all deiner Konten. Branches, Prüfergebnis, Beschreibung und Gespräch; zum Antworten im Browser öffnen. Bei geklonten Repos lässt sich der Branch eines Requests auschecken (aus einem Fork nur als losgelöster Commit).
 
 **Abruf im Hintergrund** (Einstellungen, standardmäßig aus): stündlich, alle sechs Stunden oder täglich, nur in ungemessenen Netzen, sofern du mobile Daten nicht erlaubst. Eine Benachrichtigung nennt die Repos mit neuen Commits; zusammengeführt wird nichts. Einzelne Repos lassen sich ausnehmen.
 
@@ -128,7 +128,7 @@ adb install -r build/outputs/apk/debug/GitMax-debug.apk
 
 Voraussetzungen: JDK 21 und das Android SDK (Plattform 36, Build-Tools 36.1.0); der SDK-Pfad steht in `local.properties` (`sdk.dir=…`). Unter Windows `gradlew.bat`. Ein signierter Release-Build braucht einen eigenen Keystore, siehe [Bauen und testen](#bauen-und-testen).
 
-> **Stand:** GitMax 0.3.0 ist eine frühe Fassung. Sie wurde auf einem Android-15-Emulator gegen lokale Testserver (HTTP und SSH) entwickelt und geprüft. Echte GitHub- und GitLab-Konten und echte Geräte werden noch getestet; rechne mit Ecken und Kanten und melde, was dir auffällt.
+> **Stand:** GitMax 0.4.0 ist eine frühe Fassung. Sie wurde auf einem Android-15-Emulator gegen lokale Testserver (HTTP und SSH) entwickelt und geprüft. Echte GitHub- und GitLab-Konten und echte Geräte werden noch getestet; rechne mit Ecken und Kanten und melde, was dir auffällt.
 
 ## Erste Schritte
 
