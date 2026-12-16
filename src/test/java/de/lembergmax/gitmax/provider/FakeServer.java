@@ -99,7 +99,10 @@ public final class FakeServer implements AutoCloseable {
         return "http://127.0.0.1:" + socket.getLocalPort();
     }
 
-    /** Registriert die Antwort für einen Pfad; mit {@code ?query} gilt sie nur für genau diese Anfrage. */
+    /**
+     * Registriert die Antwort für einen Pfad; mit {@code ?query} gilt sie nur für genau diese Anfrage, mit vorangestellter
+     * Methode ({@code "POST /pfad"}) nur für diese und geht der Antwort ohne Methode vor.
+     */
     public FakeServer on(
             final String pathAndOptionalQuery,
             final Reply reply
@@ -157,7 +160,7 @@ public final class FakeServer implements AutoCloseable {
             }
             final String pathAndQuery = parts.length > 1 ? parts[1] : "/";
             requests.add(new Recorded(parts[0], pathAndQuery, headers, readBody(reader, headers)));
-            write(connection.getOutputStream(), replyFor(pathAndQuery));
+            write(connection.getOutputStream(), replyFor(parts[0], pathAndQuery));
         } catch (final IOException failure) {
             // Der Client hat die Verbindung vorzeitig geschlossen; für den Test ohne Bedeutung.
         }
@@ -187,15 +190,18 @@ public final class FakeServer implements AutoCloseable {
     }
 
     private Reply replyFor(
+            final String method,
             final String pathAndQuery
     ) {
-        final Reply exact = replies.get(pathAndQuery);
-        if (exact != null) {
-            return exact;
-        }
         final int question = pathAndQuery.indexOf('?');
         final String path = question < 0 ? pathAndQuery : pathAndQuery.substring(0, question);
-        return replies.getOrDefault(path, Reply.status(404, "{\"message\":\"Not Found\"}"));
+        for (final String key : new String[]{method + " " + pathAndQuery, method + " " + path, pathAndQuery, path}) {
+            final Reply reply = replies.get(key);
+            if (reply != null) {
+                return reply;
+            }
+        }
+        return Reply.status(404, "{\"message\":\"Not Found\"}");
     }
 
     private static void write(
@@ -222,6 +228,14 @@ public final class FakeServer implements AutoCloseable {
                 return "OK";
             case 201:
                 return "Created";
+            case 204:
+                return "No Content";
+            case 307:
+                return "Temporary Redirect";
+            case 405:
+                return "Method Not Allowed";
+            case 409:
+                return "Conflict";
             case 400:
                 return "Bad Request";
             case 422:

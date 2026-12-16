@@ -3,20 +3,30 @@ package de.lembergmax.gitmax.provider;
 import androidx.annotation.NonNull;
 
 import de.lembergmax.gitmax.domain.model.AccountEndpoint;
+import de.lembergmax.gitmax.domain.model.BranchCleanup;
 import de.lembergmax.gitmax.domain.model.CiState;
 import de.lembergmax.gitmax.domain.model.ForgeComment;
 import de.lembergmax.gitmax.domain.model.ForgeDetails;
 import de.lembergmax.gitmax.domain.model.ForgeItem;
 import de.lembergmax.gitmax.domain.model.ForgeProject;
+import de.lembergmax.gitmax.domain.model.ForgeSettings;
+import de.lembergmax.gitmax.domain.model.MergeBlocker;
+import de.lembergmax.gitmax.domain.model.MergeCommand;
+import de.lembergmax.gitmax.domain.model.MergeMethod;
+import de.lembergmax.gitmax.domain.model.NewChangeRequest;
+import de.lembergmax.gitmax.domain.model.RequestState;
 
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
 /** {@link ForgeClient} für GitHub und GitHub Enterprise. */
 final class GithubForge implements ForgeClient {
@@ -110,9 +120,32 @@ final class GithubForge implements ForgeClient {
     ) throws ProviderException {
         final String context = "GitHub pull";
         final String repo = repo(endpoint, item.project());
-        final ForgeItem full = pull(BaseProviderClient.parseObject(
-                ForgeRequests.body(repo + "/pulls/" + item.number(), headers(token), token, context), context), item.project());
-        return new ForgeDetails(full, ciState(repo, full.headSha(), token));
+        final JSONObject answer = BaseProviderClient.parseObject(
+                ForgeRequests.body(repo + "/pulls/" + item.number(), headers(token), token, context), context);
+        final ForgeItem full = pull(answer, item.project());
+        final RequestState state = answer.optBoolean("merged") ? RequestState.MERGED
+                : "closed".equals(answer.optString("state")) ? RequestState.CLOSED : RequestState.OPEN;
+        return new ForgeDetails(full, ciState(repo, full.headSha(), token), state, blocker(answer), false);
+    }
+
+    private static MergeBlocker blocker(
+            final JSONObject pull
+    ) {
+        switch (pull.optString("mergeable_state")) {
+            case "dirty":
+                return MergeBlocker.CONFLICT;
+            case "blocked":
+                return MergeBlocker.BLOCKED;
+            case "behind":
+                return MergeBlocker.BEHIND;
+            case "draft":
+                return MergeBlocker.DRAFT;
+            case "unknown":
+                return MergeBlocker.PENDING;
+            default:
+                // „clean“, „has_hooks“ und „unstable“ (nicht vorgeschriebene Prüfungen rot) lassen sich mergen.
+                return MergeBlocker.NONE;
+        }
     }
 
     @NonNull
@@ -132,6 +165,202 @@ final class GithubForge implements ForgeClient {
         }
         result.sort(Comparator.comparingLong(ForgeComment::createdMillis));
         return result;
+    }
+
+    @NonNull
+    @Override
+    public ForgeSettings settings(
+            @NonNull final AccountEndpoint endpoint,
+            @NonNull final String token,
+            @NonNull final ForgeProject project
+    ) throws ProviderException {
+        final String context = "GitHub repo";
+        final JSONObject answer = BaseProviderClient.parseObject(
+                ForgeRequests.body(repo(endpoint, project.path()), headers(token), token, context), context);
+        // Die Schalter fehlen, wenn das Token sie nicht sehen darf; dann entscheidet der Server beim Mergen.
+        final List<MergeMethod> methods = new ArrayList<>();
+        if (answer.optBoolean("allow_merge_commit", true)) {
+            methods.add(MergeMethod.MERGE);
+        }
+        if (answer.optBoolean("allow_squash_merge", true)) {
+            methods.add(MergeMethod.SQUASH);
+        }
+        if (answer.optBoolean("allow_rebase_merge", true)) {
+            methods.add(MergeMethod.REBASE);
+        }
+        return new ForgeSettings(Json.stringOr(answer, "default_branch", ""),
+                methods.isEmpty() ? List.of(MergeMethod.MERGE) : methods, answer.optBoolean("delete_branch_on_merge"));
+    }
+
+    @NonNull
+    @Override
+    public List<String> branches(
+            @NonNull final AccountEndpoint endpoint,
+            @NonNull final String token,
+            @NonNull final ForgeProject project
+    ) throws ProviderException {
+        final JSONArray items = array(repo(endpoint, project.path()) + "/branches?per_page=" + ForgeRequests.PAGE,
+                token, "GitHub branches");
+        final List<String> names = new ArrayList<>();
+        for (int index = 0; index < items.length(); index += 1) {
+            final JSONObject item = items.optJSONObject(index);
+            if (item != null) {
+                names.add(Json.stringOr(item, "name", ""));
+            }
+        }
+        return names;
+    }
+
+    @NonNull
+    @Override
+    public Optional<String> branchHead(
+            @NonNull final AccountEndpoint endpoint,
+            @NonNull final String token,
+            @NonNull final ForgeProject project,
+            @NonNull final String branch
+    ) throws ProviderException {
+        final String context = "GitHub branch";
+        final Http.Response response = ForgeRequests.send(repo(endpoint, project.path()) + "/git/ref/heads/" + path(branch),
+                headers(token), token, context);
+        if (response.status() == 404) {
+            return Optional.empty();
+        }
+        if (!response.isSuccess()) {
+            throw ProviderErrors.fromResponse(response, context, token);
+        }
+        final JSONObject target = BaseProviderClient.parseObject(response.body(), context).optJSONObject("object");
+        return Optional.ofNullable(target == null ? null : Json.string(target, "sha"));
+    }
+
+    @NonNull
+    @Override
+    public ForgeItem create(
+            @NonNull final AccountEndpoint endpoint,
+            @NonNull final String token,
+            @NonNull final ForgeProject project,
+            @NonNull final NewChangeRequest request
+    ) throws ProviderException, ForgeRefusedException {
+        final String context = "GitHub create pull";
+        final JSONObject body = new JSONObject();
+        try {
+            body.put("title", request.title());
+            body.put("head", request.sourceBranch());
+            body.put("base", request.targetBranch());
+            body.put("body", request.description());
+            body.put("draft", request.draft());
+        } catch (final JSONException impossible) {
+            throw ProviderErrors.malformed(context, impossible);
+        }
+        final Http.Response response = ForgeRequests.write("POST", repo(endpoint, project.path()) + "/pulls", headers(token),
+                body.toString(), token, context);
+        if (!response.isSuccess()) {
+            throw ForgeRefusals.of(response, context, token, GithubForge::createRefusal);
+        }
+        return pull(BaseProviderClient.parseObject(response.body(), context), project.path());
+    }
+
+    private static ForgeRefusedException.Reason createRefusal(
+            final int status,
+            final String message
+    ) {
+        if (message.contains("already exists")) {
+            return ForgeRefusedException.Reason.ALREADY_OPEN;
+        }
+        if (message.contains("no commits between")) {
+            return ForgeRefusedException.Reason.NO_COMMITS;
+        }
+        if (message.contains("draft") && message.contains("not supported")) {
+            return ForgeRefusedException.Reason.DRAFT_UNSUPPORTED;
+        }
+        if (message.contains("head invalid") || message.contains("base invalid")) {
+            return ForgeRefusedException.Reason.BRANCH_UNKNOWN;
+        }
+        return ForgeRefusedException.Reason.REJECTED;
+    }
+
+    @Override
+    public void comment(
+            @NonNull final AccountEndpoint endpoint,
+            @NonNull final String token,
+            @NonNull final ForgeItem item,
+            @NonNull final String body
+    ) throws ProviderException, ForgeRefusedException {
+        final String context = "GitHub comment";
+        final JSONObject payload = new JSONObject();
+        try {
+            payload.put("body", body);
+        } catch (final JSONException impossible) {
+            throw ProviderErrors.malformed(context, impossible);
+        }
+        final Http.Response response = ForgeRequests.write("POST",
+                repo(endpoint, item.project()) + "/issues/" + item.number() + "/comments", headers(token), payload.toString(),
+                token, context);
+        if (!response.isSuccess()) {
+            throw ForgeRefusals.of(response, context, token, (status, message) -> ForgeRefusedException.Reason.REJECTED);
+        }
+    }
+
+    @NonNull
+    @Override
+    public BranchCleanup merge(
+            @NonNull final AccountEndpoint endpoint,
+            @NonNull final String token,
+            @NonNull final ForgeItem item,
+            @NonNull final MergeCommand command
+    ) throws ProviderException, ForgeRefusedException {
+        final String context = "GitHub merge";
+        final JSONObject payload = new JSONObject();
+        try {
+            payload.put("sha", command.expectedSha());
+            payload.put("merge_method", command.method().name().toLowerCase(Locale.ROOT));
+        } catch (final JSONException impossible) {
+            throw ProviderErrors.malformed(context, impossible);
+        }
+        final String repo = repo(endpoint, item.project());
+        final Http.Response response = ForgeRequests.write("PUT", repo + "/pulls/" + item.number() + "/merge", headers(token),
+                payload.toString(), token, context);
+        if (!response.isSuccess()) {
+            throw ForgeRefusals.of(response, context, token, GithubForge::mergeRefusal);
+        }
+        return command.deleteSourceBranch() ? deleteSourceBranch(repo, item, token) : BranchCleanup.NONE;
+    }
+
+    private static ForgeRefusedException.Reason mergeRefusal(
+            final int status,
+            final String message
+    ) {
+        if (status == 409 || message.contains("head branch was modified")) {
+            return ForgeRefusedException.Reason.HEAD_CHANGED;
+        }
+        if (status == 405) {
+            // „Merge commits are not allowed on this repository.“, ebenso für Squash und Rebase.
+            return message.contains("not allowed on this repository")
+                    ? ForgeRefusedException.Reason.METHOD_NOT_ALLOWED : ForgeRefusedException.Reason.NOT_MERGEABLE;
+        }
+        return ForgeRefusedException.Reason.REJECTED;
+    }
+
+    /**
+     * Läuft nach dem Merge und wirft deshalb nie: Gemergt ist gemergt. Ein Branch, den es schon nicht mehr gibt, gilt als
+     * gelöscht.
+     */
+    private static BranchCleanup deleteSourceBranch(
+            final String repo,
+            final ForgeItem item,
+            final String token
+    ) {
+        if (item.fromFork() || item.sourceBranch().isEmpty() || item.sourceBranch().equals(item.targetBranch())) {
+            return BranchCleanup.FAILED;
+        }
+        try {
+            final Http.Response response = ForgeRequests.write("DELETE", repo + "/git/refs/heads/" + path(item.sourceBranch()),
+                    headers(token), "", token, "GitHub delete branch");
+            final boolean gone = response.isSuccess()
+                    || response.status() == 422 && response.body().contains("Reference does not exist");
+            return gone ? BranchCleanup.DELETED : BranchCleanup.FAILED;
+        } catch (final ProviderException unreachable) {
+            return BranchCleanup.FAILED;
+        }
     }
 
     private static void addComments(
@@ -271,11 +500,18 @@ final class GithubForge implements ForgeClient {
             final AccountEndpoint endpoint,
             final String project
     ) {
-        final StringBuilder url = new StringBuilder(endpoint.apiBaseUrl()).append("/repos");
-        for (final String segment : project.split("/")) {
-            url.append('/').append(ForgeRequests.encode(segment));
+        return endpoint.apiBaseUrl() + "/repos/" + path(project);
+    }
+
+    /** Jeder Teil einzeln verschlüsselt, die Schrägstriche bleiben. */
+    private static String path(
+            final String value
+    ) {
+        final StringBuilder path = new StringBuilder();
+        for (final String segment : value.split("/")) {
+            path.append(path.length() == 0 ? "" : "/").append(ForgeRequests.encode(segment));
         }
-        return url.toString();
+        return path.toString();
     }
 
     private static Map<String, String> headers(

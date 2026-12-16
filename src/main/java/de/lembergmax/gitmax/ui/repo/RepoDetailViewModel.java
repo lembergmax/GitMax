@@ -40,6 +40,7 @@ import de.lembergmax.gitmax.ops.OperationState;
 import de.lembergmax.gitmax.ops.OperationTexts;
 import de.lembergmax.gitmax.git.ssh.KnownHostsStore;
 import de.lembergmax.gitmax.ops.Operations;
+import de.lembergmax.gitmax.repository.ForgeRepository;
 import de.lembergmax.gitmax.repository.RepoRemover;
 import de.lembergmax.gitmax.ui.common.Event;
 
@@ -165,6 +166,7 @@ public final class RepoDetailViewModel extends AndroidViewModel {
     private boolean branchesPending;
     private boolean switching;
     private ProviderType forge;
+    private String defaultBranch;
     private long dismissedFailureId;
     private int loadGeneration;
 
@@ -234,6 +236,18 @@ public final class RepoDetailViewModel extends AndroidViewModel {
         return directory;
     }
 
+    /**
+     * Ob sich aus dem aktuellen Branch ein Pull-/Merge-Request anlegen lässt: Er ist nicht der Standard-Branch. Ohne
+     * geladene Repo-Liste gelten {@code main} und {@code master} als solcher.
+     */
+    boolean offersNewRequest() {
+        if (forge == null || status == null || status.detached()) {
+            return false;
+        }
+        return defaultBranch != null ? !status.branch().equals(defaultBranch)
+                : !status.branch().equals("main") && !status.branch().equals("master");
+    }
+
     @Override
     protected void onCleared() {
         services.operations().entries().removeObserver(operationObserver);
@@ -250,9 +264,9 @@ public final class RepoDetailViewModel extends AndroidViewModel {
             WorkingTree newTree = null;
             boolean undoable = false;
             final String page = readWebUrl();
-            final ProviderType provider = services.forge().target(directory)
-                    .map(target -> target.account().endpoint().provider())
-                    .orElse(null);
+            final Optional<ForgeRepository.Target> target = services.forge().target(directory);
+            final ProviderType provider = target.map(found -> found.account().endpoint().provider()).orElse(null);
+            final String knownDefault = target.flatMap(services.forge()::knownDefaultBranch).orElse(null);
             boolean failed = false;
             final boolean lfs = readUsesLfs();
             final LfsMissing missing = readLfsMissing();
@@ -279,6 +293,7 @@ public final class RepoDetailViewModel extends AndroidViewModel {
                 canUndoDiscard = loadUndoable;
                 webUrl = page;
                 forge = provider;
+                defaultBranch = knownDefault;
                 if (loadedTree != null) {
                     // Was inzwischen nicht mehr geändert ist (committet, verworfen, von außen), fällt aus der Auswahl.
                     selection.retainAll(selectableKeys(loadedTree));
