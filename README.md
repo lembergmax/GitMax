@@ -98,19 +98,27 @@ Most Git apps for Android either hide your repos inside private app storage or m
 | **Clone** | One or many repos from *Discover* into one target folder (`Folder/Repo`; on a name clash `Folder/Repo-owner`). Also by URL, or via *Share* from another app. Continues in a foreground service when the app is in the background. Shallow clone, submodules and SSH are options. An interrupted clone is kept and can be resumed, even after the app was closed. |
 | **Update** | `fetch --prune`, then fast-forward, merge or rebase (set per repo). If local changes are in the way: *stash and update* or stop. *Update all* in one tap. Conflicts never pass silently and never stop a batch. |
 | **Commit** | Stage files one by one or take everything along, commit identity per repo or account, amend. *Commit and push* in one step. |
-| **Push** | Current branch to its upstream. If the remote moved on you are told to update first, never a silent force push. *Force push* (repo menu, after typing the repo name) exists for amended or rebased history and only overwrites if the remote still matches what you last fetched. |
+| **Push** | Current branch to its upstream. If the remote moved on you are told to update first, never a silent force push. *Force push* (repo menu, after typing the repo name) exists for amended or rebased history and only overwrites if the remote still matches what you yourself last fetched. |
 
 **Advanced** (repo menu › Advanced)
 
 History with filters and diff · branches (switch, create, rename, delete, merge, rebase) · stash · tags · remotes (also switch between https and ssh) · conflict resolution (my version, theirs, both, or edit by hand; continue, skip or abort) · reset, revert, cherry-pick · submodules · `.gitignore` and personal excludes · remove untracked files · compact Git data · blame · create a new repo (locally and at the provider, with first push) · SSH keys and known servers · delete a repo from the device.
 
+**Shortcuts:** switch branches by tapping the branch in the repo header · discard all changes, with undo · select several files · *Ignore* a new file · open the repo in the browser or copy its link · *Update all*, *Discover* and *Activity* on the app icon. *Earlier states* (Advanced) takes back a reset, rebase or amend.
+
+**Background fetch** (Settings, off by default): hourly, every six hours or daily, on unmetered networks unless you allow mobile data. A notification names the repos that got new commits; nothing is merged. Single repos can be left out.
+
 **Files:** file tree with Git markers, viewer and a simple editor (line numbers, find and replace, syntax colouring, line endings and BOM are preserved, atomic saves) and *Save and commit*.
 
-**Settings:** workspace folders, accounts, SSH keys, theme (system, light, dark), system colours, language (system, English, Deutsch), *Wi-Fi only* for transfers, licences.
+**Settings:** workspace folders, accounts, SSH keys, theme (system, light, dark), system colours, language (system, English, Deutsch), *Wi-Fi only* for transfers, background fetch, updates, licences.
 
 ## Install
 
-GitMax is distributed as source. Build the APK yourself and install it (*Install from unknown sources* has to be allowed for the app you open it with, or use `adb`):
+Download the APK from [Releases](https://github.com/lembergmax/GitMax/releases) and open it on the phone (*Install from unknown sources* has to be allowed for the app you open it with). From then on GitMax updates itself: it looks for a new release when it starts, at most once a day (you can turn that off), and with *Check for updates* in Settings. It downloads the APK from GitHub, checks its size, checksum, version and signing certificate, and Android asks you before installing.
+
+A build you made yourself is signed with another key and does not update itself. To switch to the released APK, uninstall that build once (your repos stay in their folders; accounts, keys and settings are set up again).
+
+To build it yourself:
 
 ```bash
 git clone https://github.com/lembergmax/GitMax.git
@@ -121,7 +129,7 @@ adb install -r build/outputs/apk/debug/GitMax-debug.apk
 
 Requirements: JDK 21 and the Android SDK (platform 36, build-tools 36.1.0); put the SDK path into `local.properties` (`sdk.dir=…`). On Windows use `gradlew.bat`. A signed release build needs your own keystore, see [Build and test](#build-and-test).
 
-> **Status:** GitMax 0.1.0 is a first release. It was developed and tested on an Android 15 emulator against local test servers (HTTP and SSH). Real GitHub and GitLab accounts and physical devices are still being tested, so expect rough edges and please report what you find.
+> **Status:** GitMax 0.2.0 is an early release. It was developed and tested on an Android 15 emulator against local test servers (HTTP and SSH). Real GitHub and GitLab accounts and physical devices are still being tested, so expect rough edges and please report what you find.
 
 ## First steps
 
@@ -159,7 +167,7 @@ flowchart TD
 - Tokens and SSH keys live **only** in the `SecretVault`, encrypted with an Android Keystore key (AES-256-GCM, the secret's name is bound as associated data). They never appear in logs, remote URLs, `.git/config`, backups or error messages; remote URLs are stripped of credentials.
 - Credentials are only handed to the host of the account they belong to, so a redirect to a foreign host cannot receive your token. HTTP redirects are followed only for `GET` and only on the same host.
 - Cloud backup and device-to-device transfer are switched off completely (`allowBackup=false`, empty extraction rules). SSH passphrase prompts block screenshots.
-- No analytics, no crash reporting, no ads. Network traffic goes only to your Git hosts and the providers' APIs.
+- No analytics, no crash reporting, no ads. Network traffic goes only to your Git hosts, the providers' APIs and, for the update check of a released build, to GitHub (`api.github.com` and its download hosts, without any account or data of yours; it can be turned off).
 - **HTTPS is the default and the rule.** Plain `http://` exists only for a self-hosted server that offers no HTTPS: you enter it as `http://address` when connecting, GitMax asks you to confirm the unencrypted connection, and the account shows a warning. It is never possible for github.com or gitlab.com, and your token is never sent over HTTP to any server that you did not connect that way.
 - Destructive actions ask first and say what is lost; the irreversible ones (force push, delete from device) ask you to type the repo name.
 - *Wi-Fi only* (Settings) stops transfers on mobile data until you choose *Try anyway*.
