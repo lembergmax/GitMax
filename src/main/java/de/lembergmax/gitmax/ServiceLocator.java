@@ -71,7 +71,7 @@ public final class ServiceLocator {
     private final GitAdvanced advanced;
     private final OperationRepository operations;
     private final BackgroundFetch backgroundFetch;
-    private final ForgeRepository forge;
+    private ForgeRepository forge;
     private UpdateService updates;
     private final RepoSettingsStore repoSettings;
     private final AppSettings settings;
@@ -200,8 +200,16 @@ public final class ServiceLocator {
 
     /** Pull-/Merge-Requests und Issues bei den Anbietern. */
     @NonNull
-    public ForgeRepository forge() {
+    public synchronized ForgeRepository forge() {
         return forge;
+    }
+
+    /** Ersetzt die Anbindung in Tests: Sie nutzt dann ein Test-Konto statt des Android-Keystores. */
+    @VisibleForTesting
+    public synchronized void replaceForge(
+            @NonNull final ForgeRepository replacement
+    ) {
+        forge = Objects.requireNonNull(replacement, "replacement");
     }
 
     /** Sucht, lädt und prüft neue Versionen der App. */

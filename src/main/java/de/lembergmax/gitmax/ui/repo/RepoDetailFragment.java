@@ -30,6 +30,7 @@ import de.lembergmax.gitmax.domain.model.BranchInfo;
 import de.lembergmax.gitmax.domain.model.ChangedFile;
 import de.lembergmax.gitmax.domain.model.DiscardOutcome;
 import de.lembergmax.gitmax.domain.model.GitFailureKind;
+import de.lembergmax.gitmax.domain.model.ProviderType;
 import de.lembergmax.gitmax.ops.OperationEntry;
 import de.lembergmax.gitmax.ui.common.Event;
 import de.lembergmax.gitmax.ui.common.HostKeyDialog;
@@ -41,6 +42,7 @@ import de.lembergmax.gitmax.ui.advanced.ConflictsFragment;
 import de.lembergmax.gitmax.ui.advanced.DiffFragment;
 import de.lembergmax.gitmax.ui.advanced.DiffViewModel;
 import de.lembergmax.gitmax.ui.files.FilesFragment;
+import de.lembergmax.gitmax.ui.forge.ForgeListFragment;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -219,6 +221,9 @@ public final class RepoDetailFragment extends Fragment {
         menu.findItem(R.id.action_fetch).setVisible(!selecting);
         menu.findItem(R.id.action_advanced).setVisible(!selecting);
         menu.findItem(R.id.action_copy_path).setVisible(!selecting);
+        final MenuItem forge = menu.findItem(R.id.action_forge);
+        forge.setVisible(!selecting && state.forge() != null);
+        forge.setTitle(state.forge() == ProviderType.GITLAB ? R.string.forge_title_gitlab : R.string.forge_title_github);
         menu.findItem(R.id.action_open_web).setVisible(!selecting && state.webUrl() != null);
         menu.findItem(R.id.action_copy_link).setVisible(!selecting && state.webUrl() != null);
         menu.findItem(R.id.action_force_push).setVisible(!selecting);
@@ -237,6 +242,10 @@ public final class RepoDetailFragment extends Fragment {
             final Bundle arguments = new Bundle();
             arguments.putString(FilesFragment.ARG_DIRECTORY, viewModel.directory().getAbsolutePath());
             NavHostFragment.findNavController(this).navigate(R.id.filesFragment, arguments);
+        } else if (id == R.id.action_forge) {
+            final Bundle arguments = new Bundle();
+            arguments.putString(ForgeListFragment.ARG_DIRECTORY, viewModel.directory().getAbsolutePath());
+            NavHostFragment.findNavController(this).navigate(R.id.forgeListFragment, arguments);
         } else if (id == R.id.action_advanced) {
             final Bundle arguments = new Bundle();
             arguments.putString(AdvancedFragment.ARG_DIRECTORY, viewModel.directory().getAbsolutePath());

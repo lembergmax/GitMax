@@ -29,6 +29,7 @@ import de.lembergmax.gitmax.domain.model.DiscardOutcome;
 import de.lembergmax.gitmax.domain.model.DiscardUndo;
 import de.lembergmax.gitmax.domain.model.GitFailureKind;
 import de.lembergmax.gitmax.domain.model.LocalRepo;
+import de.lembergmax.gitmax.domain.model.ProviderType;
 import de.lembergmax.gitmax.domain.model.PushRequest;
 import de.lembergmax.gitmax.domain.model.RepoStatus;
 import de.lembergmax.gitmax.domain.model.UpdateRequest;
@@ -77,6 +78,7 @@ public final class RepoDetailViewModel extends AndroidViewModel {
      * @param webUrl     die Seite des Repos beim Anbieter, {@code null} ohne Remote
      * @param selection  die ausgewählten Zeilen der Änderungsliste (Schlüssel aus {@link RepoDetailAdapter#keyOf}), leer ohne Auswahl
      * @param switching  der Branch wird gerade gewechselt
+     * @param forge      der Anbieter, bei dem das Repo liegt und für den ein Konto verbunden ist, sonst {@code null}
      */
     public record UiState(
             @NonNull String name,
@@ -91,7 +93,8 @@ public final class RepoDetailViewModel extends AndroidViewModel {
             boolean canUndoDiscard,
             @Nullable String webUrl,
             @NonNull Set<String> selection,
-            boolean switching
+            boolean switching,
+            @Nullable ProviderType forge
     ) {
     }
 
@@ -157,6 +160,7 @@ public final class RepoDetailViewModel extends AndroidViewModel {
     private final Set<String> selection = new LinkedHashSet<>();
     private boolean branchesPending;
     private boolean switching;
+    private ProviderType forge;
     private long dismissedFailureId;
     private int loadGeneration;
 
@@ -242,6 +246,9 @@ public final class RepoDetailViewModel extends AndroidViewModel {
             WorkingTree newTree = null;
             boolean undoable = false;
             final String page = readWebUrl();
+            final ProviderType provider = services.forge().target(directory)
+                    .map(target -> target.account().endpoint().provider())
+                    .orElse(null);
             boolean failed = false;
             final boolean lfs = readUsesLfs();
             try {
@@ -265,6 +272,7 @@ public final class RepoDetailViewModel extends AndroidViewModel {
                 usesLfs = lfs;
                 canUndoDiscard = loadUndoable;
                 webUrl = page;
+                forge = provider;
                 if (loadedTree != null) {
                     // Was inzwischen nicht mehr geändert ist (committet, verworfen, von außen), fällt aus der Auswahl.
                     selection.retainAll(selectableKeys(loadedTree));
@@ -829,6 +837,7 @@ public final class RepoDetailViewModel extends AndroidViewModel {
 
     private void publish() {
         state.setValue(new UiState(directory.getName(), directory.getAbsolutePath(), loading, unreadable,
-                status, tree, active, visibleFailure(), usesLfs, canUndoDiscard, webUrl, Set.copyOf(selection), switching));
+                status, tree, active, visibleFailure(), usesLfs, canUndoDiscard, webUrl, Set.copyOf(selection), switching,
+                forge));
     }
 }

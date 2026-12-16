@@ -60,6 +60,11 @@
         android:visible="false"
         app:showAsAction="never" />
     <item
+        android:id="@+id/action_forge"
+        android:title="@string/forge_title_github"
+        android:visible="false"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_open_web"
         android:title="@string/repo_menu_open_web"
         android:visible="false"
