@@ -244,6 +244,7 @@ val jacocoUnitTestReport = tasks.register<JacocoReport>("jacocoUnitTestReport") 
 // liegen deshalb zwei Punkte unter der lokalen Messung.
 val coverageFloors = mapOf(
     "de.lembergmax.gitmax.domain" to (0.98 to 0.93),
+    "de.lembergmax.gitmax.domain.markdown" to (0.97 to 0.90),
     "de.lembergmax.gitmax.domain.model" to (0.98 to 0.88),
     "de.lembergmax.gitmax.domain.syntax" to (0.99 to 0.94),
     "de.lembergmax.gitmax.git" to (0.87 to 0.76),
@@ -427,6 +428,11 @@ dependencies {
     implementation(libs.androidx.recyclerview)
     implementation(libs.androidx.swiperefreshlayout)
     implementation(libs.androidx.work.runtime)
+    // Markdown-Vorschau im Datei-Viewer: nur der Parser, gezeichnet wird mit eigenen Ansichten.
+    implementation(libs.commonmark)
+    implementation(libs.commonmark.ext.gfm.strikethrough)
+    implementation(libs.commonmark.ext.gfm.tables)
+    implementation(libs.commonmark.ext.task.list.items)
 
     implementation(libs.jgit.ssh.apache)
     // Ed25519 für MINA SSHD: die Android-Plattform bringt es nicht verlässlich mit (JDK 15+ schon, Android nicht).

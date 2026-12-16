@@ -1050,4 +1050,20 @@
     <string name="forge_checkout_confirm">Auschecken</string>
     <string name="forge_checkout_started">Gestartet</string>
     <string name="forge_checkout_not_cloned">Klone dieses Repo, um den Branch auszuchecken.</string>
+
+    <!-- Markdown-Vorschau -->
+    <string name="markdown_preview">Vorschau</string>
+    <string name="markdown_source">Quelltext</string>
+    <string name="markdown_too_large">Zu groß für eine Vorschau; angezeigt wird der Quelltext.</string>
+    <string name="markdown_failed">Keine Vorschau für diese Datei; angezeigt wird der Quelltext.</string>
+    <string name="markdown_image">[Bild: %1$s]</string>
+    <string name="markdown_image_unnamed">[Bild]</string>
+    <string name="markdown_task_open">Offene Aufgabe</string>
+    <string name="markdown_task_done">Erledigte Aufgabe</string>
+    <string name="markdown_link_title">Diese Adresse öffnen?</string>
+    <string name="markdown_link_open">Öffnen</string>
+    <string name="markdown_link_no_app">Keine App kann diese Adresse öffnen.</string>
+    <string name="markdown_link_missing">Diese Datei gibt es im Repo nicht: %1$s</string>
+    <string name="license_commonmark">commonmark-java</string>
+    <string name="license_commonmark_detail">Atlassian und Mitwirkende · BSD-2-Klausel-Lizenz</string>
 </resources>
