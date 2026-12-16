@@ -248,6 +248,8 @@ val coverageFloors = mapOf(
     "de.lembergmax.gitmax.domain.model" to (0.98 to 0.88),
     "de.lembergmax.gitmax.domain.syntax" to (0.99 to 0.94),
     "de.lembergmax.gitmax.crash" to (0.96 to 0.94),
+    "de.lembergmax.gitmax.download" to (0.95 to 0.86),
+    "de.lembergmax.gitmax.ui.releases" to (0.93 to 0.82),
     "de.lembergmax.gitmax.ui.crash" to (0.98 to 1.00),
     "de.lembergmax.gitmax.git" to (0.87 to 0.76),
     "de.lembergmax.gitmax.git.lfs" to (0.88 to 0.69),

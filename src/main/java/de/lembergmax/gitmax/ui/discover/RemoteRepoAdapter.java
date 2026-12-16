@@ -10,6 +10,7 @@ import android.view.LayoutInflater;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
+import androidx.appcompat.widget.PopupMenu;
 import androidx.core.view.ViewCompat;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
@@ -42,6 +43,11 @@ final class RemoteRepoAdapter extends ListAdapter<DiscoverViewModel.Row, RemoteR
         );
 
         void onLongClick(
+                @NonNull DiscoverViewModel.Row row
+        );
+
+        /** „Releases“ aus dem Menü der Zeile. */
+        void onReleases(
                 @NonNull DiscoverViewModel.Row row
         );
     }
@@ -146,6 +152,16 @@ final class RemoteRepoAdapter extends ListAdapter<DiscoverViewModel.Row, RemoteR
             binding.getRoot().setOnLongClickListener(view -> {
                 listener.onLongClick(row);
                 return true;
+            });
+            binding.more.setContentDescription(context.getString(R.string.discover_row_more, repo.name()));
+            binding.more.setOnClickListener(anchor -> {
+                final PopupMenu menu = new PopupMenu(context, anchor);
+                menu.inflate(R.menu.menu_remote_repo_item);
+                menu.setOnMenuItemClickListener(item -> {
+                    listener.onReleases(row);
+                    return true;
+                });
+                menu.show();
             });
         }
 

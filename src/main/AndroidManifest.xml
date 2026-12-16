@@ -87,5 +87,11 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!-- Dateien aus Releases nach „Downloads“ laden. -->
+        <service
+            android:name=".download.ReleaseDownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
     </application>
 </manifest>

@@ -26,6 +26,7 @@ import com.google.android.material.transition.MaterialSharedAxis;
 import de.lembergmax.gitmax.R;
 import de.lembergmax.gitmax.databinding.FragmentRepoDetailBinding;
 import de.lembergmax.gitmax.domain.IgnoreRules;
+import de.lembergmax.gitmax.domain.ReleaseAddress;
 import de.lembergmax.gitmax.domain.model.BranchInfo;
 import de.lembergmax.gitmax.domain.model.ChangedFile;
 import de.lembergmax.gitmax.domain.model.DiscardOutcome;
@@ -44,6 +45,7 @@ import de.lembergmax.gitmax.ui.advanced.DiffViewModel;
 import de.lembergmax.gitmax.ui.files.FilesFragment;
 import de.lembergmax.gitmax.ui.forge.ForgeCreateFragment;
 import de.lembergmax.gitmax.ui.forge.ForgeListFragment;
+import de.lembergmax.gitmax.ui.releases.ReleaseArguments;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -229,6 +231,9 @@ public final class RepoDetailFragment extends Fragment {
         newRequest.setVisible(!selecting && viewModel.offersNewRequest());
         newRequest.setTitle(state.forge() == ProviderType.GITLAB
                 ? R.string.repo_menu_new_request_gitlab : R.string.repo_menu_new_request_github);
+        // Mit Konto, oder öffentlich auf github.com und gitlab.com.
+        menu.findItem(R.id.action_releases).setVisible(!selecting
+                && (state.forge() != null || ReleaseAddress.parse(state.webUrl()).isPresent()));
         menu.findItem(R.id.action_open_web).setVisible(!selecting && state.webUrl() != null);
         menu.findItem(R.id.action_copy_link).setVisible(!selecting && state.webUrl() != null);
         menu.findItem(R.id.action_force_push).setVisible(!selecting);
@@ -255,6 +260,9 @@ public final class RepoDetailFragment extends Fragment {
             final Bundle arguments = new Bundle();
             arguments.putString(ForgeCreateFragment.ARG_DIRECTORY, viewModel.directory().getAbsolutePath());
             NavHostFragment.findNavController(this).navigate(R.id.forgeCreateFragment, arguments);
+        } else if (id == R.id.action_releases) {
+            NavHostFragment.findNavController(this).navigate(R.id.releasesFragment,
+                    ReleaseArguments.forDirectory(viewModel.directory()));
         } else if (id == R.id.action_advanced) {
             final Bundle arguments = new Bundle();
             arguments.putString(AdvancedFragment.ARG_DIRECTORY, viewModel.directory().getAbsolutePath());

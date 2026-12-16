@@ -153,4 +153,10 @@
             android:name="directory"
             app:argType="string" />
     </fragment>
+
+    <!-- Releases eines Repos; die Argumente baut ReleaseArguments. -->
+    <fragment
+        android:id="@+id/releasesFragment"
+        android:name="de.lembergmax.gitmax.ui.releases.ReleasesFragment"
+        android:label="@string/releases_title" />
 </navigation>

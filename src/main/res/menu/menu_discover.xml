@@ -46,4 +46,8 @@
         android:id="@+id/action_clone_url"
         android:title="@string/discover_clone_by_url"
         app:showAsAction="never" />
+    <item
+        android:id="@+id/action_releases_url"
+        android:title="@string/releases_by_address"
+        app:showAsAction="never" />
 </menu>
