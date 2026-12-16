@@ -944,4 +944,7 @@
     <string name="repo_menu_copy_link">Link kopieren</string>
     <string name="repo_link_copied">Link kopiert</string>
     <string name="repo_web_no_browser">Keine App gefunden, die Webseiten öffnen kann.</string>
+    <string name="repo_switch_title">Branch wechseln</string>
+    <string name="repo_switch_description">Branch wechseln, aktuell: %1$s</string>
+    <string name="repo_switched">Gewechselt zu %1$s</string>
 </resources>

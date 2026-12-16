@@ -41,12 +41,17 @@
 
             <TextView
                 android:id="@+id/branch"
-                android:layout_width="match_parent"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackground"
+                android:drawablePadding="@dimen/space_1"
                 android:ellipsize="end"
+                android:gravity="center_vertical"
                 android:maxLines="1"
+                android:minHeight="48dp"
                 android:textAppearance="@style/TextAppearance.GitMax.Code"
-                android:textColor="?attr/colorOnSurface" />
+                android:textColor="?attr/colorOnSurface"
+                app:drawableTint="?attr/colorOnSurfaceVariant" />
 
             <TextView
                 android:id="@+id/summary"

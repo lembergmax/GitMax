@@ -26,6 +26,7 @@ import com.google.android.material.transition.MaterialSharedAxis;
 import de.lembergmax.gitmax.R;
 import de.lembergmax.gitmax.databinding.FragmentRepoDetailBinding;
 import de.lembergmax.gitmax.domain.IgnoreRules;
+import de.lembergmax.gitmax.domain.model.BranchInfo;
 import de.lembergmax.gitmax.domain.model.ChangedFile;
 import de.lembergmax.gitmax.domain.model.DiscardOutcome;
 import de.lembergmax.gitmax.domain.model.GitFailureKind;
@@ -156,6 +157,12 @@ public final class RepoDetailFragment extends Fragment {
             }
         });
         viewModel.discardOutcomes().observe(getViewLifecycleOwner(), this::showDiscardOutcome);
+        viewModel.branchChoices().observe(getViewLifecycleOwner(), event -> {
+            final List<BranchInfo> branches = event == null ? null : event.consume();
+            if (branches != null) {
+                showBranchPicker(branches);
+            }
+        });
         viewModel.deletions().observe(getViewLifecycleOwner(), event -> {
             if (event != null && event.consume() != null) {
                 getParentFragmentManager().setFragmentResult(RESULT_DELETED_KEY, new Bundle());
@@ -351,6 +358,31 @@ public final class RepoDetailFragment extends Fragment {
         return all;
     }
 
+    /** Die Auswahl im Kopf: der aktuelle Branch ist markiert, ein Tipp auf einen anderen wechselt sofort. */
+    private void showBranchPicker(
+            @NonNull final List<BranchInfo> branches
+    ) {
+        if (branches.isEmpty()) {
+            Snackbar.make(binding.getRoot(), R.string.branches_empty_body, Snackbar.LENGTH_LONG).show();
+            return;
+        }
+        final String[] names = branches.stream().map(BranchInfo::name).toArray(String[]::new);
+        int current = -1;
+        for (int index = 0; index < names.length; index += 1) {
+            if (branches.get(index).current()) {
+                current = index;
+            }
+        }
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.repo_switch_title)
+                .setSingleChoiceItems(names, current, (dialog, which) -> {
+                    dialog.dismiss();
+                    viewModel.switchBranch(branches.get(which));
+                })
+                .setNegativeButton(R.string.activity_cancel, null)
+                .show();
+    }
+
     private void showDiscardPrompt(
             @NonNull final RepoDetailViewModel.DiscardPrompt prompt
     ) {
@@ -448,6 +480,11 @@ public final class RepoDetailFragment extends Fragment {
         @Override
         public void onCommit() {
             CommitSheetFragment.show(getChildFragmentManager());
+        }
+
+        @Override
+        public void onBranchClick() {
+            viewModel.requestBranches();
         }
 
         @Override
