@@ -37,6 +37,13 @@ final class ReleaseAdapter extends ListAdapter<ReleaseAdapter.Item, RecyclerView
         @NonNull
         String id();
 
+        /** Alle Zeilenarten sind Records; der Listenvergleich verlässt sich auf deren {@code equals}. */
+        @Override
+        boolean equals(Object other);
+
+        @Override
+        int hashCode();
+
         record Head(
                 @NonNull String id,
                 @NonNull Release release
