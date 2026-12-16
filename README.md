@@ -106,6 +106,8 @@ History with filters and diff · branches (switch, create, rename, delete, merge
 
 **Shortcuts:** switch branches by tapping the branch in the repo header · discard all changes, with undo · select several files · *Ignore* a new file · open the repo in the browser or copy its link · *Update all*, *Discover* and *Activity* on the app icon. *Earlier states* (Advanced) takes back a reset, rebase or amend.
 
+**Pull requests and issues** (read-only): from the repo menu for that repo, or in *Discover* for the open requests of all your accounts. Branches, check results, description and the conversation; open in the browser to reply.
+
 **Background fetch** (Settings, off by default): hourly, every six hours or daily, on unmetered networks unless you allow mobile data. A notification names the repos that got new commits; nothing is merged. Single repos can be left out.
 
 **Files:** file tree with Git markers, viewer and a simple editor (line numbers, find and replace, syntax colouring, line endings and BOM are preserved, atomic saves) and *Save and commit*.
@@ -129,7 +131,7 @@ adb install -r build/outputs/apk/debug/GitMax-debug.apk
 
 Requirements: JDK 21 and the Android SDK (platform 36, build-tools 36.1.0); put the SDK path into `local.properties` (`sdk.dir=…`). On Windows use `gradlew.bat`. A signed release build needs your own keystore, see [Build and test](#build-and-test).
 
-> **Status:** GitMax 0.2.0 is an early release. It was developed and tested on an Android 15 emulator against local test servers (HTTP and SSH). Real GitHub and GitLab accounts and physical devices are still being tested, so expect rough edges and please report what you find.
+> **Status:** GitMax 0.3.0 is an early release. It was developed and tested on an Android 15 emulator against local test servers (HTTP and SSH). Real GitHub and GitLab accounts and physical devices are still being tested, so expect rough edges and please report what you find.
 
 ## First steps
 
