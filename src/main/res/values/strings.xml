@@ -1184,6 +1184,7 @@
     <string name="lock_prompt_unlock">Unlock GitMax</string>
     <string name="lock_prompt_enable">Turn on app lock</string>
     <string name="lock_prompt_disable">Turn off app lock</string>
+    <string name="lock_prompt_loosen">Confirm to be asked less often</string>
     <string name="lock_lost_title">App lock turned off</string>
     <string name="lock_lost_body">This device no longer has a screen lock. Set one up in Android, then turn the app lock on again in Settings.</string>
 </resources>

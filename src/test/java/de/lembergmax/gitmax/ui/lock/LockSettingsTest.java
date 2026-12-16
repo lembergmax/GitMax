@@ -166,13 +166,44 @@ public final class LockSettingsTest {
             final ListView choices = dialog.getListView();
             assertEquals(LockTimeout.values().length, choices.getCount());
             assertEquals(LockTimeout.FIVE_MINUTES.ordinal(), choices.getCheckedItemPosition());
-            choices.performItemClick(null, LockTimeout.APP_START.ordinal(), 0L);
+            choices.performItemClick(null, LockTimeout.IMMEDIATELY.ordinal(), 0L);
 
             assertFalse(dialog.isShowing());
+            assertTrue(prompts.shown().isEmpty());
+            assertEquals(LockTimeout.IMMEDIATELY, settings.lockTimeout());
+            assertEquals(fragment.getString(R.string.lock_timeout_immediately),
+                    binding.rowLockTimeout.summary.getText().toString());
+        });
+    }
+
+    @Test
+    public void askingLessOftenNeedsASuccessfulPrompt() {
+        turnOnAndUnlock();
+
+        open().onFragment(fragment -> {
+            final FragmentSettingsBinding binding = bind(fragment);
+            chooseTimeout(binding, LockTimeout.APP_START);
+
+            assertEquals(List.of(R.string.lock_prompt_loosen), prompts.shown());
+            assertEquals(LockTimeout.FIVE_MINUTES, settings.lockTimeout());
+            prompts.cancel();
+            prompts.succeed();
+            assertEquals(LockTimeout.FIVE_MINUTES, settings.lockTimeout());
+
+            chooseTimeout(binding, LockTimeout.APP_START);
+            prompts.succeed();
             assertEquals(LockTimeout.APP_START, settings.lockTimeout());
             assertEquals(fragment.getString(R.string.lock_timeout_app_start),
                     binding.rowLockTimeout.summary.getText().toString());
         });
+    }
+
+    private static void chooseTimeout(
+            final FragmentSettingsBinding binding,
+            final LockTimeout timeout
+    ) {
+        binding.rowLockTimeout.getRoot().performClick();
+        ((AlertDialog) ShadowDialog.getLatestDialog()).getListView().performItemClick(null, timeout.ordinal(), 0L);
     }
 
     @Test

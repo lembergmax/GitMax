@@ -1183,6 +1183,7 @@
     <string name="lock_prompt_unlock">GitMax entsperren</string>
     <string name="lock_prompt_enable">App-Sperre einschalten</string>
     <string name="lock_prompt_disable">App-Sperre ausschalten</string>
+    <string name="lock_prompt_loosen">Bestätige, um seltener gefragt zu werden</string>
     <string name="lock_lost_title">App-Sperre ausgeschaltet</string>
     <string name="lock_lost_body">Dieses Gerät hat keine Bildschirmsperre mehr. Richte in Android eine ein und schalte die App-Sperre in den Einstellungen wieder ein.</string>
 </resources>

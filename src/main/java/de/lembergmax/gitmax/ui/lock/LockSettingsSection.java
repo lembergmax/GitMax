@@ -24,6 +24,7 @@ import java.util.Objects;
 public final class LockSettingsSection implements UnlockPrompts.Listener {
 
     private static final String STATE_CHANGE = "app_lock.change";
+    private static final String STATE_TIMEOUT = "app_lock.timeout";
 
     private final Fragment host;
     private final AppLock lock;
@@ -31,6 +32,9 @@ public final class LockSettingsSection implements UnlockPrompts.Listener {
     /** Was nach der laufenden Abfrage gelten soll; {@code null}, wenn keine läuft. */
     @Nullable
     private Boolean wanted;
+    /** Die lockerere Zeit, die nach der laufenden Abfrage gelten soll; {@code null}, wenn keine gewählt ist. */
+    @Nullable
+    private LockTimeout wantedTimeout;
     @Nullable
     private FragmentSettingsBinding binding;
 
@@ -46,6 +50,9 @@ public final class LockSettingsSection implements UnlockPrompts.Listener {
         if (savedInstanceState != null && savedInstanceState.containsKey(STATE_CHANGE)) {
             this.wanted = savedInstanceState.getBoolean(STATE_CHANGE);
         }
+        if (savedInstanceState != null && savedInstanceState.containsKey(STATE_TIMEOUT)) {
+            this.wantedTimeout = LockTimeout.valueOf(savedInstanceState.getString(STATE_TIMEOUT));
+        }
     }
 
     public void save(
@@ -53,6 +60,9 @@ public final class LockSettingsSection implements UnlockPrompts.Listener {
     ) {
         if (wanted != null) {
             outState.putBoolean(STATE_CHANGE, wanted);
+        }
+        if (wantedTimeout != null) {
+            outState.putString(STATE_TIMEOUT, wantedTimeout.name());
         }
     }
 
@@ -92,15 +102,17 @@ public final class LockSettingsSection implements UnlockPrompts.Listener {
 
     @Override
     public void onUnlocked() {
-        if (wanted == null) {
+        if (wantedTimeout != null) {
+            lock.setTimeout(wantedTimeout);
+        } else if (wanted == null) {
             return;
-        }
-        if (wanted) {
+        } else if (wanted) {
             lock.turnOn();
         } else {
             lock.turnOff();
         }
         wanted = null;
+        wantedTimeout = null;
         render();
     }
 
@@ -109,6 +121,7 @@ public final class LockSettingsSection implements UnlockPrompts.Listener {
             @NonNull final CharSequence message
     ) {
         wanted = null;
+        wantedTimeout = null;
         render();
         if (binding != null && message.length() > 0) {
             Snackbar.make(binding.getRoot(), message, Snackbar.LENGTH_LONG).show();
@@ -122,6 +135,7 @@ public final class LockSettingsSection implements UnlockPrompts.Listener {
             render();
             return;
         }
+        wantedTimeout = null;
         wanted = enable;
         prompt.show(enable ? R.string.lock_prompt_enable : R.string.lock_prompt_disable);
     }
@@ -140,11 +154,24 @@ public final class LockSettingsSection implements UnlockPrompts.Listener {
                 .setTitle(R.string.lock_timeout_title)
                 .setSingleChoiceItems(labels, checked, (dialog, which) -> {
                     dialog.dismiss();
-                    lock.setTimeout(timeouts[which]);
-                    render();
+                    select(timeouts[which]);
                 })
                 .setNegativeButton(R.string.activity_close, null)
                 .show();
+    }
+
+    /** Seltener zu fragen lockert die Sperre und braucht deshalb dieselbe Abfrage wie das Ausschalten. */
+    private void select(
+            @NonNull final LockTimeout chosen
+    ) {
+        wanted = null;
+        if (chosen.compareTo(lock.timeout()) > 0) {
+            wantedTimeout = chosen;
+            prompt.show(R.string.lock_prompt_loosen);
+        } else {
+            lock.setTimeout(chosen);
+            render();
+        }
     }
 
     @StringRes

@@ -1,6 +1,6 @@
 package de.lembergmax.gitmax.domain.model;
 
-/** Wann die App-Sperre nach dem Verlassen der App erneut fragt. Beim Start der App fragt sie immer. */
+/** Wann die App-Sperre nach dem Verlassen der App erneut fragt. Beim Start der App fragt sie immer. Die Werte stehen von streng nach locker. */
 public enum LockTimeout {
     /** Schon beim kürzesten Verlassen. */
     IMMEDIATELY(0L),
