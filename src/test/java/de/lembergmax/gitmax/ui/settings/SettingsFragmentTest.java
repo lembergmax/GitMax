@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
+import android.app.NotificationManager;
 import android.widget.ListView;
 
 import androidx.appcompat.app.AlertDialog;
@@ -24,6 +25,9 @@ import de.lembergmax.gitmax.databinding.FragmentSettingsBinding;
 import de.lembergmax.gitmax.storage.AppSettings;
 import de.lembergmax.gitmax.ui.FreshViewModels;
 import de.lembergmax.gitmax.ui.Screens;
+import de.lembergmax.gitmax.ui.common.RelativeTime;
+
+import static org.robolectric.Shadows.shadowOf;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -83,6 +87,39 @@ public final class SettingsFragmentTest {
             assertEquals(fragment.getString(R.string.settings_background_mobile_overridden),
                     binding.hintBackgroundMobile.getText().toString());
             Screens.await(() -> settings.wifiOnly());
+        });
+    }
+
+    @Test
+    public void theSwitchesForMobileDataAndTheUpdateSearchAreSaved() {
+        settings.setBackgroundFetch(AppSettings.FetchInterval.HOURLY);
+        WorkManagerTestInitHelper.initializeTestWorkManager(app);
+
+        Screens.launch(SettingsFragment.class).onFragment(fragment -> {
+            final FragmentSettingsBinding binding = FragmentSettingsBinding.bind(fragment.requireView());
+            assertTrue(binding.switchUpdateCheck.isChecked());
+
+            binding.switchBackgroundMobile.setChecked(true);
+            binding.switchUpdateCheck.setChecked(false);
+
+            Screens.await(() -> settings.backgroundFetchOnMobileData() && !settings.checkForUpdates());
+        });
+    }
+
+    @Test
+    public void theRowsSayWhenUpdatesWereLastSoughtAndThatNotificationsAreOff() {
+        settings.setLastUpdateCheckMillis(System.currentTimeMillis());
+        settings.setBackgroundFetch(AppSettings.FetchInterval.DAILY);
+        shadowOf(app.getSystemService(NotificationManager.class)).setNotificationsEnabled(false);
+
+        Screens.launch(SettingsFragment.class).onFragment(fragment -> {
+            final FragmentSettingsBinding binding = FragmentSettingsBinding.bind(fragment.requireView());
+
+            assertEquals(fragment.getString(R.string.settings_update_summary_last, BuildConfig.VERSION_NAME,
+                    RelativeTime.format(fragment.requireContext(), settings.lastUpdateCheckMillis(), System.currentTimeMillis())),
+                    binding.rowUpdate.summary.getText().toString());
+            assertEquals(fragment.getString(R.string.settings_background_no_notifications,
+                    fragment.getString(R.string.settings_background_daily)), summary(binding));
         });
     }
 
