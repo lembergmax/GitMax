@@ -19,6 +19,7 @@ import de.lembergmax.gitmax.git.ssh.SshTransports;
 import de.lembergmax.gitmax.ops.OperationHistory;
 import de.lembergmax.gitmax.ops.AndroidNetworkPolicy;
 import de.lembergmax.gitmax.ops.BackgroundFetch;
+import de.lembergmax.gitmax.provider.ForgeClient;
 import de.lembergmax.gitmax.provider.GithubReleases;
 import de.lembergmax.gitmax.update.AndroidApkInspector;
 import de.lembergmax.gitmax.update.ApkDownload;
@@ -27,6 +28,7 @@ import de.lembergmax.gitmax.ops.OperationQueue;
 import de.lembergmax.gitmax.ops.OperationRepository;
 import de.lembergmax.gitmax.provider.ProviderClients;
 import de.lembergmax.gitmax.repository.AccountRepository;
+import de.lembergmax.gitmax.repository.ForgeRepository;
 import de.lembergmax.gitmax.repository.IdentityResolver;
 import de.lembergmax.gitmax.repository.LocalRepoRepository;
 import de.lembergmax.gitmax.repository.RemoteRepoRepository;
@@ -69,6 +71,7 @@ public final class ServiceLocator {
     private final GitAdvanced advanced;
     private final OperationRepository operations;
     private final BackgroundFetch backgroundFetch;
+    private final ForgeRepository forge;
     private UpdateService updates;
     private final RepoSettingsStore repoSettings;
     private final AppSettings settings;
@@ -127,6 +130,7 @@ public final class ServiceLocator {
                 new AndroidNetworkPolicy(app, settings)
         );
         this.operations = new OperationRepository(app, queue, cloneJournal, io);
+        this.forge = new ForgeRepository(accounts, remoteRepos, localRepos, ForgeClient::forProvider);
         this.backgroundFetch = new BackgroundFetch(localRepos, repoSettings, engine, advanced, queue,
                 new SharedPreferencesKeyValueStore(app, STATE_FILE));
         this.updates = new UpdateService(new GithubReleases(GithubReleases.LATEST), new ApkDownload(ApkDownload.GITHUB_ONLY),
@@ -192,6 +196,12 @@ public final class ServiceLocator {
     @NonNull
     public OperationRepository operations() {
         return operations;
+    }
+
+    /** Pull-/Merge-Requests und Issues bei den Anbietern. */
+    @NonNull
+    public ForgeRepository forge() {
+        return forge;
     }
 
     /** Sucht, lädt und prüft neue Versionen der App. */

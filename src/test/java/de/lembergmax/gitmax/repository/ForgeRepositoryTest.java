@@ -1,0 +1,158 @@
+package de.lembergmax.gitmax.repository;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
+
+import de.lembergmax.gitmax.domain.model.Account;
+import de.lembergmax.gitmax.domain.model.AccountEndpoint;
+import de.lembergmax.gitmax.domain.model.ForgeItem;
+import de.lembergmax.gitmax.domain.model.ProviderType;
+import de.lembergmax.gitmax.domain.model.RemoteRepo;
+import de.lembergmax.gitmax.git.RepoStatusReader;
+import de.lembergmax.gitmax.provider.FakeServer;
+import de.lembergmax.gitmax.provider.ForgeClient;
+import de.lembergmax.gitmax.provider.ProviderException;
+import de.lembergmax.gitmax.provider.ProviderProfile;
+import de.lembergmax.gitmax.storage.AesTestCipher;
+import de.lembergmax.gitmax.storage.JsonFileStore;
+import de.lembergmax.gitmax.storage.MemoryKeyValueStore;
+import de.lembergmax.gitmax.storage.SecretVault;
+import de.lembergmax.gitmax.storage.WorkspaceStore;
+
+import org.eclipse.jgit.api.Git;
+import org.eclipse.jgit.transport.URIish;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import java.io.File;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+
+public final class ForgeRepositoryTest {
+
+    @Rule
+    public final TemporaryFolder folder = new TemporaryFolder();
+
+    private final FakeProviderClient provider = new FakeProviderClient();
+    private final AtomicInteger ids = new AtomicInteger();
+    private FakeServer server;
+    private AccountRepository accounts;
+    private RemoteRepoRepository remoteRepos;
+    private ForgeRepository forge;
+
+    @Before
+    public void setUp() throws Exception {
+        server = new FakeServer();
+        accounts = new AccountRepository(new MemoryKeyValueStore(),
+                new SecretVault(new MemoryKeyValueStore(), new AesTestCipher()), type -> provider, () -> "konto-" + ids.incrementAndGet());
+        remoteRepos = new RemoteRepoRepository(new JsonFileStore(folder.newFolder("cache")), accounts, type -> provider, () -> 1L);
+        forge = new ForgeRepository(accounts, remoteRepos,
+                new LocalRepoRepository(new WorkspaceStore(new MemoryKeyValueStore()), new RepoStatusReader()), ForgeClient::forProvider);
+    }
+
+    @After
+    public void tearDown() {
+        server.close();
+    }
+
+    @Test
+    public void aRepoBelongsToTheAccountOfItsServerAndPrefersTheOwnersAccount() throws Exception {
+        connect(ProviderType.GITHUB, "127.0.0.1", "fremd");
+        final Account owner = connect(ProviderType.GITHUB, "127.0.0.1", "max");
+
+        final ForgeRepository.Target https = forge.target(repo("a", "http://127.0.0.1/max/app.git")).orElseThrow();
+        final ForgeRepository.Target ssh = forge.target(repo("b", "git@127.0.0.1:max/app.git")).orElseThrow();
+
+        assertEquals(owner.id(), https.account().id());
+        assertEquals("max/app", https.project().path());
+        assertEquals("", https.project().id());
+        assertEquals("max/app", ssh.project().path());
+    }
+
+    @Test
+    public void withoutRemoteOrAccountThereIsNoTarget() throws Exception {
+        connect(ProviderType.GITHUB, "127.0.0.1", "max");
+
+        assertFalse(forge.target(repo("fremd", "https://example.invalid/max/app.git")).isPresent());
+        assertFalse(forge.target(repo("ohne", null)).isPresent());
+    }
+
+    @Test
+    public void theProjectNumberComesFromTheCachedList() throws Exception {
+        final Account account = connect(ProviderType.GITLAB, "127.0.0.1", "max");
+        provider.returnsRepos(List.of(new RemoteRepo(account.id(), "42", "app", "Gruppe/App", "", false, false, false, "main",
+                "http://127.0.0.1/gruppe/app.git", "", "", 0L)));
+        remoteRepos.refresh(account, de.lembergmax.gitmax.provider.GitProviderClient.ListListener.NONE);
+
+        assertEquals("42", forge.target(repo("app", "http://127.0.0.1/gruppe/app.git")).orElseThrow().project().id());
+    }
+
+    @Test
+    public void theOverviewKeepsWhatWorksAndNamesWhatDidNot() throws Exception {
+        connect(ProviderType.GITHUB, "127.0.0.1", "max");
+        final Account lab = connect(ProviderType.GITLAB, "127.0.0.1", "max");
+        server.on("/search/issues", FakeServer.Reply.ok("{\"items\":[{\"number\":1,\"title\":\"Alt\",\"created_at\":\"2026-01-01T00:00:00Z\","
+                + "\"html_url\":\"https://github.com/max/a/pull/1\",\"repository_url\":\"x/repos/max/a\"},"
+                + "{\"number\":2,\"title\":\"Neu\",\"created_at\":\"2026-02-01T00:00:00Z\","
+                + "\"html_url\":\"https://github.com/max/a/pull/2\",\"repository_url\":\"x/repos/max/a\"}]}"));
+        server.on("/merge_requests", FakeServer.Reply.status(401, "{}"));
+
+        final ForgeRepository.Overview overview = forge.mine();
+
+        assertEquals(List.of("Neu", "Alt"), overview.entries().stream().map(entry -> entry.item().title()).toList());
+        assertEquals(List.of(lab.id()), overview.failed().stream().map(Account::id).toList());
+        assertEquals(Account.Status.TOKEN_REJECTED, accounts.find(lab.id()).orElseThrow().status());
+    }
+
+    @Test
+    public void listsDetailsAndCommentsUseTheTokenOfTheAccount() throws Exception {
+        final Account account = connect(ProviderType.GITHUB, "127.0.0.1", "max");
+        server.on("/repos/max/app/pulls", FakeServer.Reply.ok("[{\"number\":5,\"title\":\"PR\"}]"));
+        server.on("/repos/max/app/issues", FakeServer.Reply.ok("[{\"number\":6,\"title\":\"Bug\"}]"));
+        server.on("/repos/max/app/pulls/5", FakeServer.Reply.ok("{\"number\":5,\"head\":{\"sha\":\"abc\",\"ref\":\"x\"}}"));
+        server.on("/repos/max/app/commits/abc/check-runs", FakeServer.Reply.ok("{\"check_runs\":[]}"));
+        server.on("/repos/max/app/commits/abc/status", FakeServer.Reply.ok("{\"total_count\":0}"));
+        server.on("/repos/max/app/issues/6/comments", FakeServer.Reply.ok("[{\"body\":\"Ja\"}]"));
+        final ForgeRepository.Target target = forge.target(repo("app", "http://127.0.0.1/max/app.git")).orElseThrow();
+
+        final ForgeItem request = forge.changeRequests(target).get(0).item();
+        final ForgeItem issue = forge.issues(target).get(0).item();
+
+        assertEquals("x", forge.details(account.id(), request).item().sourceBranch());
+        assertEquals("Ja", forge.comments(account.id(), issue).get(0).body());
+        assertTrue(server.requests().stream().allMatch(sent -> "Bearer token".equals(sent.header("Authorization"))));
+    }
+
+    @Test
+    public void aRemovedAccountIsReportedAsSuch() {
+        assertEquals(ProviderException.Kind.UNAUTHORIZED, assertThrows(ProviderException.class, () ->
+                forge.comments("weg", new ForgeItem(false, "a/b", "", 1L, "", "", "", false, 0L, "", "", "", "", false))).kind());
+    }
+
+    private Account connect(
+            final ProviderType type,
+            final String host,
+            final String login
+    ) throws Exception {
+        provider.returnsProfile(new ProviderProfile(login, ids.get() + 1L, login, login + "@example.org", List.of()));
+        return accounts.connect(new AccountEndpoint(type, host, server.url()), "token");
+    }
+
+    private File repo(
+            final String name,
+            final String origin
+    ) throws Exception {
+        final File directory = folder.newFolder(name);
+        try (Git git = Git.init().setDirectory(directory).call()) {
+            if (origin != null) {
+                git.remoteAdd().setName("origin").setUri(new URIish(origin)).call();
+            }
+        }
+        return directory;
+    }
+}
