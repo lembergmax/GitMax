@@ -122,7 +122,10 @@ final class SyntaxController {
             return;
         }
         if (layout == null || layout.getLineCount() == 0) {
-            viewChanged();
+            // Unsichtbar (Markdown-Vorschau) entsteht kein Layout; wer den Text wieder zeigt, ruft viewChanged() auf.
+            if (scroll.getVisibility() == View.VISIBLE) {
+                viewChanged();
+            }
             return;
         }
         final int top = scroll.getScrollY() - topInScroll();

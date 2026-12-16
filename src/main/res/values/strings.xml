@@ -1080,4 +1080,21 @@
     <string name="search_files_truncated">Only the first %1$d matches are shown. Narrow the search to see the others.</string>
     <string name="search_files_skipped">Not searched: %1$s</string>
     <string name="history_this_file">History of this file</string>
+
+    <!-- Markdown preview -->
+    <string name="markdown_preview">Preview</string>
+    <string name="markdown_source">Source</string>
+    <string name="markdown_too_large">Too large for a preview; showing the source.</string>
+    <string name="markdown_failed">No preview for this file; showing the source.</string>
+    <string name="markdown_image">[Image: %1$s]</string>
+    <string name="markdown_image_unnamed">[Image]</string>
+    <string name="markdown_number" translatable="false">%1$d.</string>
+    <string name="markdown_task_open">Open task</string>
+    <string name="markdown_task_done">Done task</string>
+    <string name="markdown_link_title">Open this address?</string>
+    <string name="markdown_link_open">Open</string>
+    <string name="markdown_link_no_app">No app can open this address.</string>
+    <string name="markdown_link_missing">No such file in this repo: %1$s</string>
+    <string name="license_commonmark">commonmark-java</string>
+    <string name="license_commonmark_detail">Atlassian and contributors · BSD 2-Clause License</string>
 </resources>

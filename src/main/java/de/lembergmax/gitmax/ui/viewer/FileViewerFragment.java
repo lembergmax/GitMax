@@ -1,5 +1,8 @@
 package de.lembergmax.gitmax.ui.viewer;
 
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.InputType;
@@ -29,6 +32,7 @@ import androidx.core.widget.NestedScrollView;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.fragment.NavHostFragment;
+import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -40,7 +44,10 @@ import de.lembergmax.gitmax.ServiceLocator;
 import de.lembergmax.gitmax.databinding.DialogNewFolderBinding;
 import de.lembergmax.gitmax.databinding.FragmentFileViewerBinding;
 import de.lembergmax.gitmax.domain.GitLfs;
+import de.lembergmax.gitmax.domain.markdown.MarkdownLink;
+import de.lembergmax.gitmax.domain.markdown.MarkdownParser;
 import de.lembergmax.gitmax.domain.syntax.SyntaxLanguage;
+import de.lembergmax.gitmax.storage.RepoFiles;
 import de.lembergmax.gitmax.storage.SharedPreferencesKeyValueStore;
 import de.lembergmax.gitmax.storage.TextFileIo;
 import de.lembergmax.gitmax.ui.advanced.HistoryFragment;
@@ -51,6 +58,7 @@ import de.lembergmax.gitmax.ui.common.Motion;
 import de.lembergmax.gitmax.ui.common.Toolbars;
 import de.lembergmax.gitmax.ui.repo.RepoDetailFragment;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -59,7 +67,8 @@ import java.util.regex.Pattern;
 
 /**
  * Zeigt eine Datei und bearbeitet sie: Text mit Zeilennummern, Suchen und Ersetzen, Zeilensprung,
- * Zeilenumbruch, Bild-Vorschau und Hinweise für Binär- und zu große Dateien.
+ * Zeilenumbruch, Bild-Vorschau und Hinweise für Binär- und zu große Dateien. Markdown-Dateien zeigt er
+ * wahlweise als Vorschau oder als Quelltext; bearbeitet wird immer der Quelltext.
  */
 public final class FileViewerFragment extends Fragment {
 
@@ -77,8 +86,10 @@ public final class FileViewerFragment extends Fragment {
 
     private static final String STATE_FILE = "gitmax_state";
     private static final String KEY_WRAP = "viewer.wrap";
+    private static final String KEY_PREVIEW = "viewer.markdown.preview";
     private static final String STATE_EDITING = "editing";
     private static final String STATE_DIRTY = "dirty";
+    private static final String STATE_SOURCE_FORCED = "sourceForced";
     private static final int MAX_MATCHES = 5000;
     private static final String[] KEYS = {"⇥", "(", ")", "[", "]", "{", "}", "<", ">", "\"", "'", ";", ":", "=", "/", "\\", "-", "_", "#"};
 
@@ -98,7 +109,12 @@ public final class FileViewerFragment extends Fragment {
     private boolean openInEditMode;
     /** Noch anzuspringende Zeile; 0, sobald erledigt. */
     private int openAtLine;
+    private boolean previewWanted = true;
+    /** Beim Sprung zu einer Zeile gilt der Quelltext, ohne die gemerkte Wahl zu ändern. */
+    private boolean sourceForced;
     private SyntaxController syntax;
+    private MarkdownAdapter preview;
+    private AlertDialog linkDialog;
 
     private final List<Integer> matches = new ArrayList<>();
     private int currentMatch = -1;
@@ -119,9 +135,11 @@ public final class FileViewerFragment extends Fragment {
         if (savedInstanceState != null) {
             editing = savedInstanceState.getBoolean(STATE_EDITING);
             dirty = savedInstanceState.getBoolean(STATE_DIRTY);
+            sourceForced = savedInstanceState.getBoolean(STATE_SOURCE_FORCED);
         } else {
             openInEditMode = requireArguments().getBoolean(ARG_EDIT);
             openAtLine = requireArguments().getInt(ARG_LINE);
+            sourceForced = openAtLine > 0;
         }
     }
 
@@ -132,6 +150,7 @@ public final class FileViewerFragment extends Fragment {
         super.onSaveInstanceState(outState);
         outState.putBoolean(STATE_EDITING, editing);
         outState.putBoolean(STATE_DIRTY, dirty);
+        outState.putBoolean(STATE_SOURCE_FORCED, sourceForced);
     }
 
     @Override
@@ -148,6 +167,7 @@ public final class FileViewerFragment extends Fragment {
         viewModel = new ViewModelProvider(this).get(FileViewerViewModel.class);
         preferences = new SharedPreferencesKeyValueStore(requireContext(), STATE_FILE);
         wrap = !"0".equals(preferences.get(KEY_WRAP).orElse("1"));
+        previewWanted = !sourceForced && !"0".equals(preferences.get(KEY_PREVIEW).orElse("1"));
         final String directory = requireArguments().getString(ARG_DIRECTORY);
         final String path = requireArguments().getString(ARG_PATH);
         if (directory == null || path == null) {
@@ -172,6 +192,7 @@ public final class FileViewerFragment extends Fragment {
         applyWrap();
         setupAutoIndent();
         setupFind();
+        setupPreview();
         buildKeyBar();
         InsetsPadding.apply(binding.keyBar, false, true, false);
 
@@ -184,6 +205,7 @@ public final class FileViewerFragment extends Fragment {
         requireActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(), leaveGuard);
 
         viewModel.state().observe(getViewLifecycleOwner(), this::render);
+        viewModel.preview().observe(getViewLifecycleOwner(), ready -> refreshMode());
         viewModel.saveOutcomes().observe(getViewLifecycleOwner(), this::onSaveOutcome);
         ViewCompat.setOnApplyWindowInsetsListener(binding.getRoot(), (root, insets) -> {
             final boolean keyboard = insets.isVisible(WindowInsetsCompat.Type.ime());
@@ -195,6 +217,11 @@ public final class FileViewerFragment extends Fragment {
     @Override
     public void onDestroyView() {
         syntax.stop();
+        if (linkDialog != null) {
+            linkDialog.dismiss();
+            linkDialog = null;
+        }
+        preview = null;
         // Ungespeicherte Eingaben überstehen die Drehung des Bildschirms im ViewModel.
         viewModel.keepDraft(editing && dirty ? String.valueOf(binding.code.getText()) : null);
         binding = null;
@@ -208,8 +235,6 @@ public final class FileViewerFragment extends Fragment {
     private void render(
             @NonNull final FileViewerViewModel.UiState state
     ) {
-        binding.progress.setVisibility(state.content() == FileViewerViewModel.Content.LOADING ? View.VISIBLE : View.INVISIBLE);
-        binding.textScroll.setVisibility(state.content() == FileViewerViewModel.Content.TEXT ? View.VISIBLE : View.GONE);
         binding.image.setVisibility(state.content() == FileViewerViewModel.Content.IMAGE ? View.VISIBLE : View.GONE);
         binding.info.setVisibility(isInfo(state.content()) ? View.VISIBLE : View.GONE);
 
@@ -240,7 +265,174 @@ public final class FileViewerFragment extends Fragment {
             default:
                 break;
         }
+        showMode(state);
+    }
+
+    /* ------------------------------------------------------------------------------------------ */
+    /* Markdown-Vorschau                                                                          */
+    /* ------------------------------------------------------------------------------------------ */
+
+    private void setupPreview() {
+        preview = new MarkdownAdapter(requireContext(), this::openLink);
+        binding.preview.setLayoutManager(new LinearLayoutManager(requireContext()));
+        binding.preview.setAdapter(preview);
+        binding.preview.addItemDecoration(preview.quoteBars());
+        binding.preview.setItemAnimator(null);
+        binding.mode.addOnButtonCheckedListener((group, checkedId, checked) -> {
+            final boolean wanted = checkedId == R.id.mode_preview;
+            // Auch das Setzen des Knopfs beim Zeichnen meldet sich hier; nur eine neue Wahl zählt.
+            if (checked && wanted != previewWanted) {
+                previewWanted = wanted;
+                sourceForced = false;
+                preferences.put(KEY_PREVIEW, wanted ? "1" : "0");
+                refreshMode();
+            }
+        });
+    }
+
+    private void refreshMode() {
+        final FileViewerViewModel.UiState state = viewModel.state().getValue();
+        if (state != null) {
+            showMode(state);
+        }
+    }
+
+    /** Vorschau oder Quelltext, samt Umschalter, Ladeanzeige, Hinweis und Menü. */
+    private void showMode(
+            @NonNull final FileViewerViewModel.UiState state
+    ) {
+        final boolean isText = state.content() == FileViewerViewModel.Content.TEXT;
+        final boolean available = hasPreview(state);
+        final boolean shown = showsPreview(state);
+        binding.mode.setVisibility(available && !editing ? View.VISIBLE : View.GONE);
+        binding.mode.check(previewWanted ? R.id.mode_preview : R.id.mode_source);
+        binding.textScroll.setVisibility(isText && !shown ? View.VISIBLE : View.GONE);
+        binding.preview.setVisibility(shown ? View.VISIBLE : View.GONE);
+        boolean waiting = state.content() == FileViewerViewModel.Content.LOADING;
+        if (shown) {
+            if (binding.findBar.getVisibility() == View.VISIBLE) {
+                toggleFindBar(false);
+            }
+            final String source = state.text().text();
+            viewModel.requestPreview(source);
+            final FileViewerViewModel.Preview ready = viewModel.preview().getValue();
+            if (ready != null) {
+                // Nach dem Speichern bleibt die alte Vorschau stehen, bis die neue fertig ist.
+                ready.blocks().ifPresent(preview::submit);
+            }
+            waiting = ready == null || !ready.source().equals(source);
+        } else if (isText) {
+            syntax.viewChanged();
+        }
+        binding.progress.setVisibility(waiting ? View.VISIBLE : View.INVISIBLE);
+        showPreviewHint(state);
         updateMenu(state);
+    }
+
+    private boolean showsPreview(
+            @NonNull final FileViewerViewModel.UiState state
+    ) {
+        return previewWanted && !editing && hasPreview(state);
+    }
+
+    /** {@code true}, wenn sich für den gezeigten Text eine Vorschau bauen lässt. */
+    private boolean hasPreview(
+            @NonNull final FileViewerViewModel.UiState state
+    ) {
+        final TextFileIo.Result text = state.text();
+        return state.content() == FileViewerViewModel.Content.TEXT && text != null
+                && MarkdownParser.isMarkdownFile(viewModel.file().getName())
+                && text.text().length() <= MarkdownParser.MAX_CHARS
+                && GitLfs.parsePointer(text.text()).isEmpty()
+                && !previewFailed(text.text());
+    }
+
+    private boolean previewFailed(
+            @NonNull final String source
+    ) {
+        final FileViewerViewModel.Preview ready = viewModel.preview().getValue();
+        return ready != null && ready.blocks().isEmpty() && ready.source().equals(source);
+    }
+
+    /** Sagt, warum eine Markdown-Datei nur als Quelltext erscheint; ein Hinweis zum Schreibschutz geht vor. */
+    private void showPreviewHint(
+            @NonNull final FileViewerViewModel.UiState state
+    ) {
+        final TextFileIo.Result text = state.text();
+        if (readOnlyHintVisible || state.content() != FileViewerViewModel.Content.TEXT || text == null
+                || !MarkdownParser.isMarkdownFile(viewModel.file().getName())) {
+            return;
+        }
+        final boolean tooLarge = text.text().length() > MarkdownParser.MAX_CHARS;
+        final boolean failed = previewFailed(text.text());
+        binding.hint.setVisibility(tooLarge || failed ? View.VISIBLE : View.GONE);
+        if (tooLarge) {
+            binding.hint.setText(R.string.markdown_too_large);
+        } else if (failed) {
+            binding.hint.setText(R.string.markdown_failed);
+        }
+    }
+
+    private void openLink(
+            @NonNull final MarkdownLink link
+    ) {
+        if (link instanceof final MarkdownLink.Web web) {
+            confirmWebLink(web.address());
+        } else if (link instanceof final MarkdownLink.RepoFile file) {
+            openRepoFile(file.path());
+        }
+    }
+
+    /** Eine Webseite öffnet sich erst, nachdem die vollständige Adresse gezeigt und bestätigt wurde. */
+    private void confirmWebLink(
+            @NonNull final String address
+    ) {
+        if (linkDialog != null && linkDialog.isShowing()) {
+            return;
+        }
+        linkDialog = new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.markdown_link_title)
+                .setMessage(address)
+                .setPositiveButton(R.string.markdown_link_open, (dialog, which) -> openInBrowser(address))
+                .setNegativeButton(R.string.activity_cancel, null)
+                .show();
+    }
+
+    private void openInBrowser(
+            @NonNull final String address
+    ) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(address)));
+        } catch (final ActivityNotFoundException noBrowser) {
+            Snackbar.make(binding.getRoot(), R.string.markdown_link_no_app, Snackbar.LENGTH_LONG).show();
+        }
+    }
+
+    /** Öffnet eine verlinkte Datei des Repos in einem weiteren Viewer. */
+    private void openRepoFile(
+            @NonNull final String path
+    ) {
+        final String directory = requireArguments().getString(ARG_DIRECTORY);
+        if (!isRepoFile(directory, path)) {
+            Snackbar.make(binding.getRoot(), getString(R.string.markdown_link_missing, path), Snackbar.LENGTH_LONG).show();
+            return;
+        }
+        final Bundle arguments = new Bundle();
+        arguments.putString(ARG_DIRECTORY, directory);
+        arguments.putString(ARG_PATH, path);
+        NavHostFragment.findNavController(this).navigate(R.id.fileViewerFragment, arguments);
+    }
+
+    /** Prüft den Pfad noch einmal am Dateisystem: Ein Verweis darf auch über eine Verknüpfung nicht aus dem Repo führen. */
+    private static boolean isRepoFile(
+            @NonNull final String directory,
+            @NonNull final String path
+    ) {
+        try {
+            return new RepoFiles(new File(directory)).resolve(path).isFile();
+        } catch (final RepoFiles.FilesException notAllowed) {
+            return false;
+        }
     }
 
     private static boolean isInfo(
@@ -339,10 +531,12 @@ public final class FileViewerFragment extends Fragment {
         menu.findItem(R.id.action_save).setEnabled(dirty);
         menu.findItem(R.id.action_undo).setVisible(editing);
         menu.findItem(R.id.action_redo).setVisible(editing);
-        menu.findItem(R.id.action_find).setVisible(isText);
-        menu.findItem(R.id.action_wrap).setVisible(isText);
+        // Suchen, Umbruch und Zeilensprung gehören zum Quelltext.
+        final boolean source = isText && !showsPreview(state);
+        menu.findItem(R.id.action_find).setVisible(source);
+        menu.findItem(R.id.action_wrap).setVisible(source);
         menu.findItem(R.id.action_wrap).setChecked(wrap);
-        menu.findItem(R.id.action_goto_line).setVisible(isText);
+        menu.findItem(R.id.action_goto_line).setVisible(source);
         menu.findItem(R.id.action_save_and_commit).setVisible(editing);
         menu.findItem(R.id.action_blame).setVisible(isText && !editing);
         menu.findItem(R.id.action_history).setVisible(!editing && state.content() != FileViewerViewModel.Content.ERROR);
@@ -375,10 +569,11 @@ public final class FileViewerFragment extends Fragment {
     private void enterEditMode() {
         editing = true;
         applyMode();
+        // Erst den Quelltext zeigen: Eine ausgeblendete Ansicht nimmt keinen Fokus an.
+        refreshMode();
         binding.code.requestFocus();
         final InputMethodManager keyboard = requireContext().getSystemService(InputMethodManager.class);
         keyboard.showSoftInput(binding.code, InputMethodManager.SHOW_IMPLICIT);
-        refreshMenu();
     }
 
     private void openBlame() {
@@ -401,7 +596,7 @@ public final class FileViewerFragment extends Fragment {
         applyMode();
         hideKeyboard();
         binding.keyBar.setVisibility(View.GONE);
-        refreshMenu();
+        refreshMode();
     }
 
     private void refreshMenu() {

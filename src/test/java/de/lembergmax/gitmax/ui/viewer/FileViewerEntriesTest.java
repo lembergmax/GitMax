@@ -90,6 +90,24 @@ public final class FileViewerEntriesTest {
     }
 
     @Test
+    public void aMarkdownFileOpenedAtALineShowsItsSource() throws Exception {
+        Files.write(new File(repo, "src/notes.md").toPath(), content.getBytes(StandardCharsets.UTF_8));
+        final Bundle arguments = arguments();
+        arguments.putString(FileViewerFragment.ARG_PATH, "src/notes.md");
+        arguments.putInt(FileViewerFragment.ARG_LINE, 200);
+
+        Screens.launch(FileViewerFragment.class, arguments).onFragment(fragment -> {
+            final View root = fragment.requireView();
+            final EditText code = root.findViewById(R.id.code);
+
+            Screens.await(() -> code.getSelectionStart() == content.indexOf("Zeile 200\n"));
+
+            assertEquals(View.VISIBLE, root.findViewById(R.id.text_scroll).getVisibility());
+            assertEquals(View.GONE, root.findViewById(R.id.preview).getVisibility());
+        });
+    }
+
+    @Test
     public void theMenuLeadsToTheHistoryOfTheFileUnlessItIsBeingEdited() {
         Screens.launch(FileViewerFragment.class, arguments()).onFragment(fragment -> {
             final View root = fragment.requireView();

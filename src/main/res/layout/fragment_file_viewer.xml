@@ -25,6 +25,37 @@
             android:visibility="invisible" />
     </com.google.android.material.appbar.AppBarLayout>
 
+    <!-- Nur für Markdown-Dateien. Die Wahl steht in den Einstellungen der App, nicht im Zustand der Ansicht: Ein
+         wiederhergestellter Knopf überschriebe sonst eine neuere Wahl. -->
+    <com.google.android.material.button.MaterialButtonToggleGroup
+        android:id="@+id/mode"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="@dimen/screen_gutter"
+        android:paddingEnd="@dimen/screen_gutter"
+        android:visibility="gone"
+        app:selectionRequired="true"
+        app:singleSelection="true">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/mode_preview"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:saveEnabled="false"
+            android:text="@string/markdown_preview" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/mode_source"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:saveEnabled="false"
+            android:text="@string/markdown_source" />
+    </com.google.android.material.button.MaterialButtonToggleGroup>
+
     <TextView
         android:id="@+id/hint"
         android:layout_width="match_parent"
@@ -177,6 +208,16 @@
                     android:textColor="?attr/colorOnSurface" />
             </FrameLayout>
         </androidx.core.widget.NestedScrollView>
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/preview"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:paddingTop="@dimen/space_2"
+            android:paddingBottom="@dimen/space_12"
+            android:scrollbars="vertical"
+            android:visibility="gone" />
 
         <ImageView
             android:id="@+id/image"

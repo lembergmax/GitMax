@@ -27,6 +27,7 @@ final class LicenseCatalog {
             new Entry(R.string.license_jgit, R.string.license_jgit_detail, R.raw.license_edl_1_0),
             new Entry(R.string.license_sshd, R.string.license_sshd_detail, R.raw.license_apache_2_0),
             new Entry(R.string.license_javaewah, R.string.license_javaewah_detail, R.raw.license_apache_2_0),
+            new Entry(R.string.license_commonmark, R.string.license_commonmark_detail, R.raw.license_bsd_2_clause_commonmark),
             new Entry(R.string.license_eddsa, R.string.license_eddsa_detail, R.raw.license_cc0_1_0),
             new Entry(R.string.license_slf4j, R.string.license_slf4j_detail, R.raw.license_mit),
             new Entry(R.string.license_jcl, R.string.license_jcl_detail, R.raw.license_apache_2_0),
