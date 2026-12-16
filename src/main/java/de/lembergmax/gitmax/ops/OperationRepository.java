@@ -170,8 +170,9 @@ public final class OperationRepository {
         }
     }
 
-    private boolean hasActive(
-            final File target
+    /** Ob für den Ordner ein Vorgang wartet oder läuft. */
+    public boolean hasActive(
+            @NonNull final File target
     ) {
         final String path = target.getAbsolutePath();
         for (final OperationEntry entry : queue.snapshot()) {

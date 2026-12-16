@@ -64,6 +64,7 @@ public final class AdvancedFragment extends Fragment {
         adapter.submitList(List.of(
                 row(HISTORY, R.string.advanced_history, R.string.advanced_history_hint, R.drawable.ic_history),
                 row(ListSources.BRANCHES, R.string.branches_title, R.string.advanced_branches_hint, R.drawable.ic_fork_right),
+                row(ListSources.REFLOG, R.string.reflog_title, R.string.advanced_reflog_hint, R.drawable.ic_undo),
                 row(ListSources.STASH, R.string.stash_title, R.string.advanced_stash_hint, R.drawable.ic_inventory_2),
                 row(ListSources.TAGS, R.string.tags_title, R.string.advanced_tags_hint, R.drawable.ic_sell),
                 row(ListSources.REMOTES, R.string.remotes_title, R.string.advanced_remotes_hint, R.drawable.ic_cloud_upload),

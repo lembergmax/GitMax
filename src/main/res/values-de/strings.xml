@@ -947,4 +947,25 @@
     <string name="repo_switch_title">Branch wechseln</string>
     <string name="repo_switch_description">Branch wechseln, aktuell: %1$s</string>
     <string name="repo_switched">Gewechselt zu %1$s</string>
+    <string name="reflog_title">Frühere Stände</string>
+    <string name="advanced_reflog_hint">Zurück nach Reset, Rebase oder Amend (Reflog)</string>
+    <string name="reflog_empty_title">Keine früheren Stände</string>
+    <string name="reflog_empty_body">Sobald sich dieser Branch bewegt hat, etwa durch Commit, Reset oder Rebase, stehen seine Stände hier.</string>
+    <string name="reflog_restore">Zurück zu diesem Stand</string>
+    <string name="reflog_restore_body">„%1$s“ wird auf %2$s (%3$s) gesetzt. Der Stand, den du verlässt, bleibt in dieser Liste, du kannst also wieder zurück. Bei nicht committeten Änderungen passiert nichts.</string>
+    <string name="reflog_restore_confirm">Zurückgehen</string>
+    <string name="reflog_restored">Zurück auf diesem Stand</string>
+    <string name="reflog_action_commit">Commit</string>
+    <string name="reflog_action_first_commit">Erster Commit</string>
+    <string name="reflog_action_amend">Commit geändert</string>
+    <string name="reflog_action_merge">Merge</string>
+    <string name="reflog_action_pull">Pull</string>
+    <string name="reflog_action_reset">Zurückgesetzt</string>
+    <string name="reflog_action_rebase">Rebase</string>
+    <string name="reflog_action_revert">Revert</string>
+    <string name="reflog_action_cherry_pick">Cherry-pick</string>
+    <string name="reflog_action_clone">Klon</string>
+    <string name="reflog_action_checkout">Branch gewechselt</string>
+    <string name="reflog_action_branch_created">Branch angelegt</string>
+    <string name="reflog_action_before">Davor</string>
 </resources>

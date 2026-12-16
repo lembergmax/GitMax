@@ -86,7 +86,7 @@ public final class AdvancedListFragment extends Fragment {
             });
         }
 
-        adapter = new SimpleRowAdapter(this::showActions, true);
+        adapter = new SimpleRowAdapter(this::showActions, true, row -> !viewModel.source().actions(row).isEmpty());
         binding.list.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.list.setAdapter(adapter);
         binding.list.setItemAnimator(null);
