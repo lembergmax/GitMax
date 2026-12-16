@@ -3,6 +3,7 @@ package de.lembergmax.gitmax;
 import android.content.Context;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.VisibleForTesting;
 
 import de.lembergmax.gitmax.domain.RemoteUrl;
 import de.lembergmax.gitmax.git.AccountCredentials;
@@ -18,6 +19,10 @@ import de.lembergmax.gitmax.git.ssh.SshTransports;
 import de.lembergmax.gitmax.ops.OperationHistory;
 import de.lembergmax.gitmax.ops.AndroidNetworkPolicy;
 import de.lembergmax.gitmax.ops.BackgroundFetch;
+import de.lembergmax.gitmax.provider.GithubReleases;
+import de.lembergmax.gitmax.update.AndroidApkInspector;
+import de.lembergmax.gitmax.update.ApkDownload;
+import de.lembergmax.gitmax.update.UpdateService;
 import de.lembergmax.gitmax.ops.OperationQueue;
 import de.lembergmax.gitmax.ops.OperationRepository;
 import de.lembergmax.gitmax.provider.ProviderClients;
@@ -52,6 +57,7 @@ public final class ServiceLocator {
     private static final String SECRETS_FILE = "gitmax_secrets";
     private static final String CACHE_DIRECTORY = "cache";
     private static final String SSH_HOME = "ssh-home";
+    private static final String UPDATE_DIRECTORY = "updates";
 
     private final ExecutorService io;
     private final AccountRepository accounts;
@@ -63,6 +69,7 @@ public final class ServiceLocator {
     private final GitAdvanced advanced;
     private final OperationRepository operations;
     private final BackgroundFetch backgroundFetch;
+    private UpdateService updates;
     private final RepoSettingsStore repoSettings;
     private final AppSettings settings;
     private final RepoCreator repoCreator;
@@ -122,6 +129,9 @@ public final class ServiceLocator {
         this.operations = new OperationRepository(app, queue, cloneJournal, io);
         this.backgroundFetch = new BackgroundFetch(localRepos, repoSettings, engine, advanced, queue,
                 new SharedPreferencesKeyValueStore(app, STATE_FILE));
+        this.updates = new UpdateService(new GithubReleases(GithubReleases.LATEST), new ApkDownload(ApkDownload.GITHUB_ONLY),
+                new AndroidApkInspector(app), settings, BuildConfig.VERSION_NAME, UpdateService.RELEASE_CERTIFICATE,
+                new File(app.getCacheDir(), UPDATE_DIRECTORY), System::currentTimeMillis);
     }
 
     /**
@@ -182,6 +192,20 @@ public final class ServiceLocator {
     @NonNull
     public OperationRepository operations() {
         return operations;
+    }
+
+    /** Sucht, lädt und prüft neue Versionen der App. */
+    @NonNull
+    public synchronized UpdateService updates() {
+        return updates;
+    }
+
+    /** Ersetzt die Update-Suche in Tests: Sie fragt dann einen Test-Server statt GitHub. */
+    @VisibleForTesting
+    public synchronized void replaceUpdates(
+            @NonNull final UpdateService replacement
+    ) {
+        updates = Objects.requireNonNull(replacement, "replacement");
     }
 
     /** Ein Durchgang „Abruf im Hintergrund“. */

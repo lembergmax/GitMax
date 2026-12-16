@@ -44,6 +44,8 @@ public final class AppSettings {
     private static final String KEY_BACKGROUND_FETCH = "settings.background_fetch";
     private static final String KEY_BACKGROUND_MOBILE = "settings.background_fetch_mobile";
     private static final String KEY_BACKGROUND_LAST = "settings.background_fetch_last";
+    private static final String KEY_UPDATE_CHECK = "settings.update_check";
+    private static final String KEY_UPDATE_LAST = "settings.update_check_last";
     private static final String KEY_SYSTEM_COLORS = "settings.system_colors";
     private static final String KEY_WIFI_ONLY = "settings.wifi_only";
     private static final String TRUE = "true";
@@ -104,17 +106,45 @@ public final class AppSettings {
 
     /** Wann der Abruf im Hintergrund zuletzt lief, in Millisekunden; 0, wenn noch nie. */
     public long lastBackgroundFetchMillis() {
-        try {
-            return Long.parseLong(store.get(KEY_BACKGROUND_LAST).orElse("0"));
-        } catch (final NumberFormatException unreadable) {
-            return 0L;
-        }
+        return millis(KEY_BACKGROUND_LAST);
     }
 
     public void setLastBackgroundFetchMillis(
             final long millis
     ) {
         store.put(KEY_BACKGROUND_LAST, Long.toString(millis));
+    }
+
+    /** {@code true}, wenn die App beim Start nach einer neuen Version suchen soll; standardmäßig an. */
+    public boolean checkForUpdates() {
+        return TRUE.equals(store.get(KEY_UPDATE_CHECK).orElse(TRUE));
+    }
+
+    public void setCheckForUpdates(
+            final boolean enabled
+    ) {
+        store.put(KEY_UPDATE_CHECK, enabled ? TRUE : FALSE);
+    }
+
+    /** Wann zuletzt nach einer neuen Version gesucht wurde, in Millisekunden; 0, wenn noch nie. */
+    public long lastUpdateCheckMillis() {
+        return millis(KEY_UPDATE_LAST);
+    }
+
+    public void setLastUpdateCheckMillis(
+            final long millis
+    ) {
+        store.put(KEY_UPDATE_LAST, Long.toString(millis));
+    }
+
+    private long millis(
+            final String key
+    ) {
+        try {
+            return Long.parseLong(store.get(key).orElse("0"));
+        } catch (final NumberFormatException unreadable) {
+            return 0L;
+        }
     }
 
     /** {@code true}, wenn die Farben vom Hintergrundbild kommen (Android 12 und neuer); standardmäßig aus. */

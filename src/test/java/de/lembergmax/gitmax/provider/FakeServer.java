@@ -21,36 +21,36 @@ import java.util.concurrent.Executors;
  * Unit-Test-Compiler sieht {@code com.sun.net.httpserver} nicht. Antworten werden je Pfad
  * registriert; jede Anfrage wird mitgeschrieben. Jede Verbindung wird nach einer Antwort geschlossen.
  */
-final class FakeServer implements AutoCloseable {
+public final class FakeServer implements AutoCloseable {
 
     /** Eine vorbereitete Antwort. */
-    record Reply(
+    public record Reply(
             int status,
             String body,
             Map<String, String> headers
     ) {
 
-        static Reply ok(
+        public static Reply ok(
                 final String body
         ) {
             return new Reply(200, body, Map.of());
         }
 
-        static Reply ok(
+        public static Reply ok(
                 final String body,
                 final Map<String, String> headers
         ) {
             return new Reply(200, body, headers);
         }
 
-        static Reply status(
+        public static Reply status(
                 final int status,
                 final String body
         ) {
             return new Reply(status, body, Map.of());
         }
 
-        static Reply status(
+        public static Reply status(
                 final int status,
                 final String body,
                 final Map<String, String> headers
@@ -60,14 +60,14 @@ final class FakeServer implements AutoCloseable {
     }
 
     /** Eine eingegangene Anfrage. */
-    record Recorded(
+    public record Recorded(
             String method,
             String pathAndQuery,
             Map<String, String> headers,
             String body
     ) {
 
-        String header(
+        public String header(
                 final String name
         ) {
             for (final Map.Entry<String, String> entry : headers.entrySet()) {
@@ -89,18 +89,18 @@ final class FakeServer implements AutoCloseable {
     private final List<Recorded> requests = Collections.synchronizedList(new ArrayList<>());
     private volatile boolean running = true;
 
-    FakeServer() throws IOException {
+    public FakeServer() throws IOException {
         socket = new ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"));
         executor.execute(this::acceptLoop);
     }
 
     /** Basis-URL, z. B. {@code http://127.0.0.1:54321}. */
-    String url() {
+    public String url() {
         return "http://127.0.0.1:" + socket.getLocalPort();
     }
 
     /** Registriert die Antwort für einen Pfad; mit {@code ?query} gilt sie nur für genau diese Anfrage. */
-    FakeServer on(
+    public FakeServer on(
             final String pathAndOptionalQuery,
             final Reply reply
     ) {
@@ -108,7 +108,7 @@ final class FakeServer implements AutoCloseable {
         return this;
     }
 
-    List<Recorded> requests() {
+    public List<Recorded> requests() {
         synchronized (requests) {
             return new ArrayList<>(requests);
         }
