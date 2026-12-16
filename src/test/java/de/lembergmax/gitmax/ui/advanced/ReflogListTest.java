@@ -157,11 +157,12 @@ public final class ReflogListTest {
         return ((TextView) row.findViewById(R.id.subtitle)).getText().toString();
     }
 
+    /** Leer, solange nicht lesbar: Beim Auschecken im Hintergrund gibt es die Datei unter Windows kurz nicht. */
     private String read() {
         try {
             return new String(Files.readAllBytes(new File(repo, "datei.txt").toPath()), StandardCharsets.UTF_8);
-        } catch (final java.io.IOException unreadable) {
-            throw new IllegalStateException(unreadable);
+        } catch (final java.io.IOException checkingOut) {
+            return "";
         }
     }
 

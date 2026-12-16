@@ -28,6 +28,7 @@ import de.lembergmax.gitmax.ui.common.Languages;
 import de.lembergmax.gitmax.ui.common.Motion;
 import de.lembergmax.gitmax.ui.common.NotificationPermission;
 import de.lembergmax.gitmax.ui.common.RelativeTime;
+import de.lembergmax.gitmax.ui.update.UpdateDialogFragment;
 
 /**
  * Einstieg in die Einstellungen. Wächst mit den Meilensteinen: Konten, Arbeitsordner, Commit-Identität,
@@ -119,6 +120,13 @@ public final class SettingsFragment extends Fragment {
         binding.switchBackgroundMobile.setOnCheckedChangeListener((button, checked) ->
                 saveAndReschedule(() -> settings.setBackgroundFetchOnMobileData(checked)));
 
+        binding.rowUpdate.icon.setImageResource(R.drawable.ic_refresh);
+        binding.rowUpdate.title.setText(R.string.settings_update_check);
+        binding.rowUpdate.getRoot().setOnClickListener(row -> UpdateDialogFragment.show(getChildFragmentManager(), false));
+        binding.switchUpdateCheck.setChecked(settings.checkForUpdates());
+        binding.switchUpdateCheck.setOnCheckedChangeListener((button, checked) ->
+                saveInBackground(() -> settings.setCheckForUpdates(checked)));
+
         binding.rowAbout.icon.setImageResource(R.drawable.ic_description);
         binding.rowAbout.title.setText(R.string.about_title);
         binding.rowAbout.summary.setText(getString(R.string.settings_about_summary, BuildConfig.VERSION_NAME));
@@ -129,6 +137,7 @@ public final class SettingsFragment extends Fragment {
     public void onResume() {
         super.onResume();
         renderBackgroundFetch(settings.backgroundFetch(), binding.switchWifiOnly.isChecked());
+        renderUpdateRow();
         updateSummaries();
     }
 
@@ -171,6 +180,14 @@ public final class SettingsFragment extends Fragment {
                 })
                 .setNegativeButton(R.string.activity_close, null)
                 .show();
+    }
+
+    private void renderUpdateRow() {
+        final long last = settings.lastUpdateCheckMillis();
+        binding.rowUpdate.summary.setText(last > 0L
+                ? getString(R.string.settings_update_summary_last, BuildConfig.VERSION_NAME,
+                RelativeTime.format(requireContext(), last, System.currentTimeMillis()))
+                : getString(R.string.settings_update_summary, BuildConfig.VERSION_NAME));
     }
 
     private void chooseBackgroundFetch() {

@@ -328,11 +328,12 @@ public final class RepoDetailBranchTest {
         return arguments;
     }
 
+    /** Leer, solange nicht lesbar: Während eines Wechsels im Hintergrund fehlt {@code HEAD} unter Windows kurz. */
     private String currentBranch() {
         try (Git git = Git.open(repo)) {
             return git.getRepository().getBranch();
-        } catch (final java.io.IOException failure) {
-            throw new IllegalStateException(failure);
+        } catch (final java.io.IOException switching) {
+            return "";
         }
     }
 

@@ -84,6 +84,21 @@
                 style="@style/Widget.GitMax.SettingHint" />
 
             <include
+                android:id="@+id/row_update"
+                layout="@layout/item_setting" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switch_update_check"
+                style="@style/Widget.GitMax.SettingSwitch"
+                android:drawableStart="@drawable/ic_sync"
+                android:text="@string/settings_update_auto" />
+
+            <TextView
+                android:id="@+id/hint_update_check"
+                style="@style/Widget.GitMax.SettingHint"
+                android:text="@string/settings_update_auto_hint" />
+
+            <include
                 android:id="@+id/row_about"
                 layout="@layout/item_setting" />
         </LinearLayout>

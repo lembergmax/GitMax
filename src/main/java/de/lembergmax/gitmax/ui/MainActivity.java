@@ -26,6 +26,7 @@ import de.lembergmax.gitmax.ui.common.Appearance;
 import de.lembergmax.gitmax.ui.common.Tabs;
 import de.lembergmax.gitmax.ui.discover.DiscoverFragment;
 import de.lembergmax.gitmax.ui.local.LocalFragment;
+import de.lembergmax.gitmax.ui.update.UpdateDialogFragment;
 
 import java.util.Optional;
 
@@ -54,6 +55,7 @@ public final class MainActivity extends AppCompatActivity {
         if (savedInstanceState == null) {
             handleShare(getIntent());
             handleShortcut(getIntent());
+            searchForUpdate();
         }
     }
 
@@ -65,6 +67,16 @@ public final class MainActivity extends AppCompatActivity {
         setIntent(intent);
         handleShare(intent);
         handleShortcut(intent);
+    }
+
+    /** Sucht höchstens einmal am Tag nach einer neuen Version und bietet sie an. */
+    private void searchForUpdate() {
+        final ServiceLocator services = ServiceLocator.from(this);
+        services.io().execute(() -> services.updates().searchOnStart().ifPresent(release -> runOnUiThread(() -> {
+            if (!isFinishing() && !isDestroyed()) {
+                UpdateDialogFragment.show(getSupportFragmentManager(), true);
+            }
+        })));
     }
 
     /** Setzt einen Kurzbefehl oder eine angetippte Meldung um: Bildschirm öffnen, „Alle aktualisieren“ oder filtern. */
