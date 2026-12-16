@@ -47,6 +47,37 @@ public final class AppSettingsTest {
     }
 
     @Test
+    public void theBackgroundFetchIsOffByDefaultAndKeepsItsValues() {
+        final MemoryKeyValueStore store = new MemoryKeyValueStore();
+        final AppSettings first = new AppSettings(store);
+        assertEquals(AppSettings.FetchInterval.OFF, first.backgroundFetch());
+        assertFalse(first.backgroundFetchOnMobileData());
+        assertEquals(0L, first.lastBackgroundFetchMillis());
+
+        first.setBackgroundFetch(AppSettings.FetchInterval.DAILY);
+        first.setBackgroundFetchOnMobileData(true);
+        first.setLastBackgroundFetchMillis(123_456L);
+
+        final AppSettings second = new AppSettings(store);
+        assertEquals(AppSettings.FetchInterval.DAILY, second.backgroundFetch());
+        assertEquals(24, second.backgroundFetch().hours());
+        assertTrue(second.backgroundFetchOnMobileData());
+        assertEquals(123_456L, second.lastBackgroundFetchMillis());
+        second.setBackgroundFetchOnMobileData(false);
+        assertFalse(second.backgroundFetchOnMobileData());
+    }
+
+    @Test
+    public void unreadableBackgroundValuesFallBackToOffAndNever() {
+        final MemoryKeyValueStore store = new MemoryKeyValueStore();
+        store.put("settings.background_fetch", "WEEKLY");
+        store.put("settings.background_fetch_last", "gestern");
+
+        assertEquals(AppSettings.FetchInterval.OFF, new AppSettings(store).backgroundFetch());
+        assertEquals(0L, new AppSettings(store).lastBackgroundFetchMillis());
+    }
+
+    @Test
     public void unknownThemeFallsBackToSystem() {
         final MemoryKeyValueStore store = new MemoryKeyValueStore();
         store.put("settings.theme", "NEON");

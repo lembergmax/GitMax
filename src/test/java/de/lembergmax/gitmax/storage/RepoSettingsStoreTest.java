@@ -1,6 +1,7 @@
 package de.lembergmax.gitmax.storage;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import de.lembergmax.gitmax.domain.model.CommitIdentity;
@@ -16,6 +17,26 @@ public final class RepoSettingsStoreTest {
     private final MemoryKeyValueStore backing = new MemoryKeyValueStore();
     private final RepoSettingsStore settings = new RepoSettingsStore(backing);
     private final File repo = new File("/sdcard/GitMax/alpha");
+
+    @Test
+    public void aRepoTakesPartInTheBackgroundFetchUntilItIsLeftOut() {
+        assertTrue(settings.backgroundFetch(repo));
+
+        settings.setBackgroundFetch(repo, false);
+        assertFalse(settings.backgroundFetch(repo));
+
+        settings.setBackgroundFetch(repo, true);
+        assertTrue(settings.backgroundFetch(repo));
+    }
+
+    @Test
+    public void forgettingARepoTakesItBackIntoTheBackgroundFetch() {
+        settings.setBackgroundFetch(repo, false);
+
+        settings.forget(repo);
+
+        assertTrue(settings.backgroundFetch(repo));
+    }
 
     @Test
     public void theStrategyDefaultsToMerge() {
