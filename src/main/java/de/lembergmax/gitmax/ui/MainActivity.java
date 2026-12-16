@@ -22,6 +22,7 @@ import de.lembergmax.gitmax.R;
 import de.lembergmax.gitmax.ServiceLocator;
 import de.lembergmax.gitmax.domain.RemoteUrl;
 import de.lembergmax.gitmax.domain.ShareTarget;
+import de.lembergmax.gitmax.ui.ci.CiLink;
 import de.lembergmax.gitmax.ui.common.Appearance;
 import de.lembergmax.gitmax.ui.common.Tabs;
 import de.lembergmax.gitmax.ui.crash.CrashHintDialogFragment;
@@ -152,6 +153,7 @@ public final class MainActivity extends AppCompatActivity {
             pendingEntry = null;
             handleShare(entry);
             handleShortcut(entry);
+            handleCiRun(entry);
         }
     }
 
@@ -164,6 +166,7 @@ public final class MainActivity extends AppCompatActivity {
         if (text != null) {
             compact.putExtra(Intent.EXTRA_TEXT, text.subSequence(0, Math.min(text.length(), MAX_KEPT_TEXT)).toString());
         }
+        CiLink.copy(entry, compact);
         return compact;
     }
 
@@ -229,6 +232,20 @@ public final class MainActivity extends AppCompatActivity {
                 host.getChildFragmentManager().setFragmentResult(request, new Bundle());
             }
         }
+    }
+
+    /** Öffnet, was eine angetippte Meldung über rote CI-Läufe nennt: den Lauf oder die Liste, sonst nichts. */
+    private void handleCiRun(
+            @NonNull final Intent intent
+    ) {
+        final Optional<CiLink.Destination> destination = CiLink.read(intent);
+        if (destination.isEmpty()) {
+            return;
+        }
+        // Der Auftrag ist gelesen; eine Drehung oder ein Neustart der Activity soll ihn nicht wiederholen.
+        intent.setAction(Intent.ACTION_MAIN);
+        Tabs.open(this, R.id.localFragment);
+        findNavController().navigate(destination.get().destination(), destination.get().arguments());
     }
 
     /** Nimmt geteilten Text entgegen und öffnet „Entdecken“ mit dem Klon-Sheet, wenn er eine brauchbare Adresse enthält. */

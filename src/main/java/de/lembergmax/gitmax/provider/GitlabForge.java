@@ -434,7 +434,7 @@ final class GitlabForge implements ForgeClient {
      * Die Nummer, wenn bekannt: Manche vorgeschalteten Proxys entschlüsseln {@code %2F} im Pfad und finden das Projekt dann
      * nicht.
      */
-    private static String project(
+    static String project(
             final AccountEndpoint endpoint,
             final ForgeProject project
     ) {
@@ -449,7 +449,7 @@ final class GitlabForge implements ForgeClient {
         return project(endpoint, new ForgeProject(item.project(), item.projectId()));
     }
 
-    private static Map<String, String> headers(
+    static Map<String, String> headers(
             final String token
     ) {
         return Map.of(

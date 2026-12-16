@@ -81,4 +81,14 @@
         <item quantity="one">%1$d unreadable file</item>
         <item quantity="other">%1$d unreadable files</item>
     </plurals>
+
+    <!-- CI runs and alerts -->
+    <plurals name="notification_ci_many_title">
+        <item quantity="one">%1$d CI run failed: %2$s</item>
+        <item quantity="other">%1$d CI runs failed: %2$s</item>
+    </plurals>
+    <plurals name="ci_log_copied">
+        <item quantity="one">%1$d line copied</item>
+        <item quantity="other">%1$d lines copied</item>
+    </plurals>
 </resources>

@@ -9,8 +9,13 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.File;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalLong;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Einstellungen je Repo, die nicht in dessen {@code .git/config} gehören: die Commit-Identität, die für
@@ -21,6 +26,8 @@ public final class RepoSettingsStore {
     private static final String IDENTITY_PREFIX = "repo.identity.";
     private static final String STRATEGY_PREFIX = "repo.strategy.";
     private static final String NO_BACKGROUND_PREFIX = "repo.no_background_fetch.";
+    private static final String CI_ALERT_PREFIX = "repo.ci_alert.";
+    private static final String CI_SEEN_PREFIX = "repo.ci_seen.";
 
     private final KeyValueStore store;
 
@@ -102,6 +109,62 @@ public final class RepoSettingsStore {
         }
     }
 
+    /** Seit wann rote CI-Läufe dieses Repos gemeldet werden, in Millisekunden; leer, wenn die Meldung aus ist (Standard). */
+    @NonNull
+    public OptionalLong ciAlertSince(
+            @NonNull final File repo
+    ) {
+        final Optional<String> raw = store.get(CI_ALERT_PREFIX + repo.getAbsolutePath());
+        if (raw.isEmpty()) {
+            return OptionalLong.empty();
+        }
+        try {
+            return OptionalLong.of(Long.parseLong(raw.get()));
+        } catch (final NumberFormatException unreadable) {
+            return OptionalLong.empty();
+        }
+    }
+
+    /** Schaltet die Meldung ein; was früher gemerkt war, gilt nicht mehr. */
+    public void enableCiAlert(
+            @NonNull final File repo,
+            final long since
+    ) {
+        store.remove(CI_SEEN_PREFIX + repo.getAbsolutePath());
+        store.put(CI_ALERT_PREFIX + repo.getAbsolutePath(), Long.toString(since));
+    }
+
+    public void disableCiAlert(
+            @NonNull final File repo
+    ) {
+        store.remove(CI_ALERT_PREFIX + repo.getAbsolutePath());
+        store.remove(CI_SEEN_PREFIX + repo.getAbsolutePath());
+    }
+
+    /** Kennungen der CI-Läufe, die nicht (mehr) gemeldet werden, älteste zuerst. */
+    @NonNull
+    public Set<Long> seenCiRuns(
+            @NonNull final File repo
+    ) {
+        final Set<Long> seen = new LinkedHashSet<>();
+        for (final String id : store.get(CI_SEEN_PREFIX + repo.getAbsolutePath()).orElse("").split(",")) {
+            try {
+                seen.add(Long.parseLong(id));
+            } catch (final NumberFormatException unreadable) {
+                // Ein unlesbarer Eintrag zählt nicht; höchstens wird ein Lauf noch einmal gemeldet.
+            }
+        }
+        return seen;
+    }
+
+    public void setSeenCiRuns(
+            @NonNull final File repo,
+            @NonNull final List<Long> seen
+    ) {
+        store.put(CI_SEEN_PREFIX + repo.getAbsolutePath(),
+                seen.stream().map(String::valueOf).collect(Collectors.joining(",")));
+    }
+
     /** Vergisst alles, was für dieses Repo gemerkt ist (nach dem Löschen vom Gerät); ein neuer Klon am selben Pfad beginnt frisch. */
     public void forget(
             @NonNull final File repo
@@ -109,5 +172,6 @@ public final class RepoSettingsStore {
         store.remove(IDENTITY_PREFIX + repo.getAbsolutePath());
         store.remove(NO_BACKGROUND_PREFIX + repo.getAbsolutePath());
         store.remove(STRATEGY_PREFIX + repo.getAbsolutePath());
+        disableCiAlert(repo);
     }
 }

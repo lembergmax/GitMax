@@ -23,6 +23,7 @@ import de.lembergmax.gitmax.git.ssh.SshTransports;
 import de.lembergmax.gitmax.ops.OperationHistory;
 import de.lembergmax.gitmax.ops.AndroidNetworkPolicy;
 import de.lembergmax.gitmax.ops.BackgroundFetch;
+import de.lembergmax.gitmax.ops.CiAlerts;
 import de.lembergmax.gitmax.provider.ForgeClient;
 import de.lembergmax.gitmax.provider.GithubReleases;
 import de.lembergmax.gitmax.update.AndroidApkInspector;
@@ -32,6 +33,7 @@ import de.lembergmax.gitmax.ops.OperationQueue;
 import de.lembergmax.gitmax.ops.OperationRepository;
 import de.lembergmax.gitmax.provider.ProviderClients;
 import de.lembergmax.gitmax.repository.AccountRepository;
+import de.lembergmax.gitmax.repository.CiRepository;
 import de.lembergmax.gitmax.repository.ForgeRepository;
 import de.lembergmax.gitmax.repository.IdentityResolver;
 import de.lembergmax.gitmax.repository.LocalRepoRepository;
@@ -77,6 +79,7 @@ public final class ServiceLocator {
     private final GitAdvanced advanced;
     private final OperationRepository operations;
     private final BackgroundFetch backgroundFetch;
+    private final CiAlerts ciAlerts;
     private ForgeRepository forge;
     private UpdateService updates;
     private final RepoSettingsStore repoSettings;
@@ -147,6 +150,7 @@ public final class ServiceLocator {
         this.forge = new ForgeRepository(accounts, remoteRepos, localRepos, ForgeClient::forProvider);
         this.backgroundFetch = new BackgroundFetch(localRepos, repoSettings, engine, advanced, queue,
                 new SharedPreferencesKeyValueStore(app, STATE_FILE));
+        this.ciAlerts = new CiAlerts(localRepos, repoSettings, this::ci, System::currentTimeMillis);
         this.updates = new UpdateService(new GithubReleases(GithubReleases.LATEST), new ApkDownload(ApkDownload.GITHUB_ONLY),
                 new AndroidApkInspector(app), settings, BuildConfig.VERSION_NAME, UpdateService.RELEASE_CERTIFICATE,
                 new File(app.getCacheDir(), UPDATE_DIRECTORY), System::currentTimeMillis);
@@ -224,6 +228,18 @@ public final class ServiceLocator {
             @NonNull final ForgeRepository replacement
     ) {
         forge = Objects.requireNonNull(replacement, "replacement");
+    }
+
+    /** CI-Läufe, Jobs und Protokolle bei den Anbietern; nutzt dieselben Konten wie {@link #forge()}. */
+    @NonNull
+    public CiRepository ci() {
+        return new CiRepository(forge());
+    }
+
+    /** Die Meldungen über rote CI-Läufe. */
+    @NonNull
+    public CiAlerts ciAlerts() {
+        return ciAlerts;
     }
 
     /** Sucht, lädt und prüft neue Versionen der App. */
