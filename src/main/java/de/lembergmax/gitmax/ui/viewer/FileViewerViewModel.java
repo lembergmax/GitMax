@@ -50,6 +50,18 @@ public final class FileViewerViewModel extends AndroidViewModel {
     }
 
     /**
+     * Ergebnis eines Speicherns.
+     *
+     * @param outcome Ausgang
+     * @param text    der Text, der geschrieben werden sollte
+     */
+    public record SaveResult(
+            @NonNull SaveOutcome outcome,
+            @NonNull String text
+    ) {
+    }
+
+    /**
      * Zustand des Bildschirms.
      *
      * @param content Art des Inhalts
@@ -80,14 +92,14 @@ public final class FileViewerViewModel extends AndroidViewModel {
     }
 
     /** Größte Datei, die nach der Rückfrage „Trotzdem öffnen“ noch gelesen wird. */
-    private static final long OPEN_ANYWAY_LIMIT_BYTES = 10L * 1024 * 1024;
+    static final long OPEN_ANYWAY_LIMIT_BYTES = 10L * 1024 * 1024;
     private static final int MAX_IMAGE_EDGE_PX = 2048;
     private static final Set<String> IMAGE_EXTENSIONS = Set.of("png", "jpg", "jpeg", "gif", "webp", "bmp");
 
     private final ServiceLocator services;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final MutableLiveData<UiState> state = new MutableLiveData<>();
-    private final MutableLiveData<Event<SaveOutcome>> saveOutcomes = new MutableLiveData<>();
+    private final MutableLiveData<Event<SaveResult>> saveResults = new MutableLiveData<>();
     private final MutableLiveData<Preview> preview = new MutableLiveData<>();
 
     private File file;
@@ -130,8 +142,8 @@ public final class FileViewerViewModel extends AndroidViewModel {
     }
 
     @NonNull
-    public LiveData<Event<SaveOutcome>> saveOutcomes() {
-        return saveOutcomes;
+    public LiveData<Event<SaveResult>> saveResults() {
+        return saveResults;
     }
 
     /** Die zuletzt fertig gestellte Vorschau. */
@@ -208,15 +220,16 @@ public final class FileViewerViewModel extends AndroidViewModel {
      * Schreibt den Text zurück.
      *
      * @param force speichert auch, wenn die Datei seit dem Öffnen verändert wurde
+     * @return {@code false}, wenn nichts angestoßen wurde, weil schon ein Speichern läuft oder kein Text geladen ist
      */
-    public void save(
+    public boolean save(
             @NonNull final String newText,
             final boolean force
     ) {
         final TextFileIo.Result original = text;
         // Ein zweites Speichern vor dem Ende des ersten sähe den Stand von vorher und hielte die eigene Änderung für fremd.
         if (original == null || saving) {
-            return;
+            return false;
         }
         saving = true;
         services.io().execute(() -> {
@@ -236,24 +249,25 @@ public final class FileViewerViewModel extends AndroidViewModel {
             } finally {
                 // Auch nach einem Error (zu wenig Speicher) melden: Sonst bliebe „saving“ gesetzt, und jedes weitere
                 // Speichern endete still.
-                publishSaved(outcome, updated);
+                publishSaved(new SaveResult(outcome, newText), updated);
             }
         });
+        return true;
     }
 
     private void publishSaved(
-            final SaveOutcome outcome,
+            final SaveResult result,
             final TextFileIo.Result baseline
     ) {
         main.post(() -> {
             text = baseline;
             saving = false;
-            if (outcome == SaveOutcome.SAVED) {
+            if (result.outcome() == SaveOutcome.SAVED) {
                 // Baut sich die Ansicht neu auf (Drehung, zurück aus „Blame“), zeigt sie sonst den Stand vom ersten Laden;
                 // ein weiteres Speichern hätte die gespeicherte Änderung dann still zurückgedreht.
                 state.setValue(new UiState(Content.TEXT, file, baseline, null, baseline.size()));
             }
-            saveOutcomes.setValue(new Event<>(outcome));
+            saveResults.setValue(new Event<>(result));
         });
     }
 
@@ -263,7 +277,7 @@ public final class FileViewerViewModel extends AndroidViewModel {
         services.io().execute(() -> {
             UiState loaded = new UiState(Content.ERROR, file, null, null, file.length());
             try {
-                loaded = isImage(file) ? imageState() : textState(limit);
+                loaded = isImage(file) ? imageState(limit) : textState(limit);
             } catch (final IOException unreadable) {
                 loaded = new UiState(Content.ERROR, file, null, null, file.length());
             } finally {
@@ -294,7 +308,9 @@ public final class FileViewerViewModel extends AndroidViewModel {
         }
     }
 
-    private UiState imageState() {
+    private UiState imageState(
+            final long limit
+    ) throws IOException {
         final BitmapFactory.Options bounds = new BitmapFactory.Options();
         bounds.inJustDecodeBounds = true;
         BitmapFactory.decodeFile(file.getAbsolutePath(), bounds);
@@ -305,9 +321,8 @@ public final class FileViewerViewModel extends AndroidViewModel {
         }
         options.inSampleSize = sample;
         final Bitmap bitmap = BitmapFactory.decodeFile(file.getAbsolutePath(), options);
-        return bitmap == null
-                ? new UiState(Content.ERROR, file, null, null, file.length())
-                : new UiState(Content.IMAGE, file, null, bitmap, file.length());
+        // Kein lesbares Bild heißt nicht, dass die Datei fehlt: etwa ein noch nicht geladener LFS-Zeiger oder ein beschädigtes Bild.
+        return bitmap == null ? textState(limit) : new UiState(Content.IMAGE, file, null, bitmap, file.length());
     }
 
     private static boolean isImage(

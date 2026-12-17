@@ -206,7 +206,7 @@ public final class FileViewerFragment extends Fragment {
 
         viewModel.state().observe(getViewLifecycleOwner(), this::render);
         viewModel.preview().observe(getViewLifecycleOwner(), ready -> refreshMode());
-        viewModel.saveOutcomes().observe(getViewLifecycleOwner(), this::onSaveOutcome);
+        viewModel.saveResults().observe(getViewLifecycleOwner(), this::onSaveResult);
         ViewCompat.setOnApplyWindowInsetsListener(binding.getRoot(), (root, insets) -> {
             final boolean keyboard = insets.isVisible(WindowInsetsCompat.Type.ime());
             binding.keyBar.setVisibility(editing && keyboard ? View.VISIBLE : View.GONE);
@@ -254,9 +254,7 @@ public final class FileViewerFragment extends Fragment {
                 showInfo(R.drawable.ic_description, R.string.viewer_not_utf8_title, getString(R.string.viewer_not_utf8_body), 0, null);
                 break;
             case TOO_LARGE:
-                showInfo(R.drawable.ic_description, R.string.viewer_too_large_title,
-                        getString(R.string.viewer_too_large_body, Formatter.formatShortFileSize(requireContext(), state.size())),
-                        R.string.viewer_open_anyway, () -> viewModel.openAnyway());
+                showTooLarge(state.size());
                 break;
             case ERROR:
                 showInfo(R.drawable.ic_error, R.string.files_error_not_found, "", 0, null);
@@ -440,6 +438,21 @@ public final class FileViewerFragment extends Fragment {
     ) {
         return content == FileViewerViewModel.Content.BINARY || content == FileViewerViewModel.Content.NOT_UTF8
                 || content == FileViewerViewModel.Content.TOO_LARGE || content == FileViewerViewModel.Content.ERROR;
+    }
+
+    /** Zu große Dateien öffnen sich erst auf Nachfrage; über der harten Grenze gibt es den Knopf nicht, er täte nichts. */
+    private void showTooLarge(
+            final long bytes
+    ) {
+        final String size = Formatter.formatShortFileSize(requireContext(), bytes);
+        if (bytes <= FileViewerViewModel.OPEN_ANYWAY_LIMIT_BYTES) {
+            showInfo(R.drawable.ic_description, R.string.viewer_too_large_title, getString(R.string.viewer_too_large_body, size),
+                    R.string.viewer_open_anyway, () -> viewModel.openAnyway());
+        } else {
+            final String limit = Formatter.formatShortFileSize(requireContext(), FileViewerViewModel.OPEN_ANYWAY_LIMIT_BYTES);
+            showInfo(R.drawable.ic_description, R.string.viewer_too_large_title,
+                    getString(R.string.viewer_over_open_limit_body, size, limit), 0, null);
+        }
     }
 
     private void showInfo(
@@ -699,7 +712,10 @@ public final class FileViewerFragment extends Fragment {
         final String insert = key.equals("⇥") ? indentUnit(editable) : key;
         final int start = Math.max(0, binding.code.getSelectionStart());
         final int end = Math.max(0, binding.code.getSelectionEnd());
-        editable.replace(Math.min(start, end), Math.max(start, end), insert);
+        final int from = Math.min(start, end);
+        editable.replace(from, Math.max(start, end), insert);
+        // Nach dem Ersetzen einer Auswahl bliebe das Eingefügte markiert, und der nächste Tastendruck überschriebe es.
+        binding.code.setSelection(from + insert.length());
     }
 
     /** Ein Tabulator, wenn die Datei Tabs zum Einrücken nutzt, sonst vier Leerzeichen. */
@@ -1026,8 +1042,25 @@ public final class FileViewerFragment extends Fragment {
             return;
         }
         final int start = matches.get(currentMatch);
-        text.replace(start, start + query().length(), String.valueOf(binding.replaceInput.getText()));
-        runSearch(true);
+        final String replacement = String.valueOf(binding.replaceInput.getText());
+        text.replace(start, start + query().length(), replacement);
+        // Weiter hinter dem Ersetzten: Vom Cursor aus zu suchen träfe wieder dieselbe Stelle („foo“ → „foobar“ → „foobarbar“).
+        runSearch(false);
+        selectFrom(start + replacement.length());
+    }
+
+    /** Wählt den ersten Treffer ab dieser Stelle, hinter dem letzten wieder den ersten. */
+    private void selectFrom(
+            final int offset
+    ) {
+        if (matches.isEmpty()) {
+            return;
+        }
+        int next = 0;
+        while (next < matches.size() && matches.get(next) < offset) {
+            next += 1;
+        }
+        select(next % matches.size());
     }
 
     private void replaceAll() {
@@ -1064,29 +1097,28 @@ public final class FileViewerFragment extends Fragment {
     /** Erinnert sich, ob nach dem Speichern der Commit-Dialog des Repos folgen soll. */
     private boolean commitAfterSave;
 
-    /** Der Text, der gerade gespeichert wird; was danach getippt wurde, gilt weiter als ungespeichert. */
-    private String savingText = "";
-
     private void save(
             final boolean force,
             final boolean thenCommit
     ) {
-        commitAfterSave = thenCommit;
         clearHighlights();
-        savingText = String.valueOf(binding.code.getText());
-        viewModel.save(savingText, force);
+        final boolean started = viewModel.save(String.valueOf(binding.code.getText()), force);
+        // Läuft schon ein Speichern, kommt der Wunsch nach dem Commit höchstens dazu; ein schlichtes „Speichern“ nimmt ihn nicht weg.
+        commitAfterSave = started ? thenCommit : commitAfterSave || thenCommit;
     }
 
-    private void onSaveOutcome(
-            @Nullable final Event<FileViewerViewModel.SaveOutcome> event
+    private void onSaveResult(
+            @Nullable final Event<FileViewerViewModel.SaveResult> event
     ) {
-        final FileViewerViewModel.SaveOutcome outcome = event == null ? null : event.consume();
-        if (outcome == null) {
+        final FileViewerViewModel.SaveResult result = event == null ? null : event.consume();
+        if (result == null) {
             return;
         }
-        switch (outcome) {
+        switch (result.outcome()) {
             case SAVED:
-                dirty = !savingText.equals(String.valueOf(binding.code.getText()));
+                // Verglichen wird mit dem wirklich geschriebenen Text: Ein weiterer Tipp auf „Speichern“ während des Schreibens
+                // wird nicht angenommen, und was seitdem getippt wurde, steht noch nicht in der Datei.
+                dirty = !result.text().equals(String.valueOf(binding.code.getText()));
                 refreshMenu();
                 Snackbar.make(binding.getRoot(), R.string.viewer_saved, Snackbar.LENGTH_SHORT).show();
                 // Wurde beim Speichern weitergetippt, bliebe das beim Sprung zum Commit ungespeichert zurück.

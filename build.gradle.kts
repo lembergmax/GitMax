@@ -223,6 +223,8 @@ afterEvaluate {
         }
         // Jede Android-Fassung, die Robolectric lädt, braucht viel Speicher; mit den 512 MB von Gradle stürzt die JVM ab.
         maxHeapSize = "2g"
+        // BitmapFactory.decodeFile greift beim Schließen der Datei per Reflection in java.io; ohne das scheitert jedes Bild.
+        jvmArgs("--add-opens=java.base/java.io=ALL-UNNAMED")
         extensions.configure<JacocoTaskExtension> {
             // Robolectric lädt Klassen über eigene Klassenlader; ohne diese Angaben fehlen sie im Bericht.
             isIncludeNoLocationClasses = true
@@ -270,6 +272,8 @@ val coverageFloors = mapOf(
     "de.lembergmax.gitmax.ui.update" to (0.86 to 0.70),
     "de.lembergmax.gitmax.ui.forge" to (0.84 to 0.63),
     "de.lembergmax.gitmax.ui.advanced" to (0.94 to 0.83),
+    "de.lembergmax.gitmax.ui.files" to (0.94 to 0.92),
+    "de.lembergmax.gitmax.ui.viewer" to (0.95 to 0.86),
     "de.lembergmax.gitmax.ui.discover" to (0.95 to 0.86),
     "de.lembergmax.gitmax.ui.lock" to (0.97 to 0.92),
     "de.lembergmax.gitmax.provider" to (0.92 to 0.83),
