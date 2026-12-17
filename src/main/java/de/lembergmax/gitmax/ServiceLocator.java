@@ -80,7 +80,7 @@ public final class ServiceLocator {
     private static final String UPDATE_DIRECTORY = "updates";
 
     private final ExecutorService io;
-    private final AccountRepository accounts;
+    private AccountRepository accounts;
     private final RemoteRepoRepository remoteRepos;
     private final WorkspaceStore workspace;
     private final LocalRepoRepository localRepos;
@@ -99,7 +99,7 @@ public final class ServiceLocator {
     private final AppSettings settings;
     private final RepoCreator repoCreator;
     private final RepoRemover repoRemover;
-    private final SshKeyStore sshKeys;
+    private SshKeyStore sshKeys;
     private final KnownHostsStore knownHosts;
     private final IdentityResolver identities;
     private final CrashReportStore crashReports;
@@ -205,8 +205,19 @@ public final class ServiceLocator {
     }
 
     @NonNull
-    public AccountRepository accounts() {
+    public synchronized AccountRepository accounts() {
         return accounts;
+    }
+
+    /**
+     * Ersetzt die Konten der Bildschirme in Tests: Sie verschlüsseln dann ohne den Android-Keystore. Git-Engine und Anbieter-Listen
+     * behalten die ursprüngliche Instanz.
+     */
+    @VisibleForTesting
+    public synchronized void replaceAccounts(
+            @NonNull final AccountRepository replacement
+    ) {
+        accounts = Objects.requireNonNull(replacement, "replacement");
     }
 
     @NonNull
@@ -342,8 +353,19 @@ public final class ServiceLocator {
 
     /** Die SSH-Schlüssel der App. */
     @NonNull
-    public SshKeyStore sshKeys() {
+    public synchronized SshKeyStore sshKeys() {
         return sshKeys;
+    }
+
+    /**
+     * Ersetzt die SSH-Schlüssel der Bildschirme in Tests: Sie verschlüsseln dann ohne den Android-Keystore. Verbindungen und
+     * Signaturen behalten die ursprüngliche Instanz.
+     */
+    @VisibleForTesting
+    public synchronized void replaceSshKeys(
+            @NonNull final SshKeyStore replacement
+    ) {
+        sshKeys = Objects.requireNonNull(replacement, "replacement");
     }
 
     /** Die SSH-Server, denen die App vertraut. */
