@@ -229,7 +229,8 @@ public final class ActivityFragmentTest {
 
         scenario.onFragment(fragment -> {
             final RecyclerView list = fragment.requireView().findViewById(R.id.list);
-            Screens.await(() -> list.getAdapter().getItemCount() > 1);
+            // Überschrift und beide Vorgänge: Mit nur einem in der Liste träfe der Tipp auf den Konflikt.
+            Screens.await(() -> list.getAdapter().getItemCount() == 3);
             layOut(list);
             // Neuestes zuerst
             list.getChildAt(1).performClick();
