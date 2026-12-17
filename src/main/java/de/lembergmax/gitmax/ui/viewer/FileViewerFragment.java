@@ -206,7 +206,7 @@ public final class FileViewerFragment extends Fragment {
 
         viewModel.state().observe(getViewLifecycleOwner(), this::render);
         viewModel.preview().observe(getViewLifecycleOwner(), ready -> refreshMode());
-        viewModel.saveOutcomes().observe(getViewLifecycleOwner(), this::onSaveOutcome);
+        viewModel.saveResults().observe(getViewLifecycleOwner(), this::onSaveResult);
         ViewCompat.setOnApplyWindowInsetsListener(binding.getRoot(), (root, insets) -> {
             final boolean keyboard = insets.isVisible(WindowInsetsCompat.Type.ime());
             binding.keyBar.setVisibility(editing && keyboard ? View.VISIBLE : View.GONE);
@@ -1064,29 +1064,27 @@ public final class FileViewerFragment extends Fragment {
     /** Erinnert sich, ob nach dem Speichern der Commit-Dialog des Repos folgen soll. */
     private boolean commitAfterSave;
 
-    /** Der Text, der gerade gespeichert wird; was danach getippt wurde, gilt weiter als ungespeichert. */
-    private String savingText = "";
-
     private void save(
             final boolean force,
             final boolean thenCommit
     ) {
         commitAfterSave = thenCommit;
         clearHighlights();
-        savingText = String.valueOf(binding.code.getText());
-        viewModel.save(savingText, force);
+        viewModel.save(String.valueOf(binding.code.getText()), force);
     }
 
-    private void onSaveOutcome(
-            @Nullable final Event<FileViewerViewModel.SaveOutcome> event
+    private void onSaveResult(
+            @Nullable final Event<FileViewerViewModel.SaveResult> event
     ) {
-        final FileViewerViewModel.SaveOutcome outcome = event == null ? null : event.consume();
-        if (outcome == null) {
+        final FileViewerViewModel.SaveResult result = event == null ? null : event.consume();
+        if (result == null) {
             return;
         }
-        switch (outcome) {
+        switch (result.outcome()) {
             case SAVED:
-                dirty = !savingText.equals(String.valueOf(binding.code.getText()));
+                // Verglichen wird mit dem wirklich geschriebenen Text: Ein weiterer Tipp auf „Speichern“ während des Schreibens
+                // wird nicht angenommen, und was seitdem getippt wurde, steht noch nicht in der Datei.
+                dirty = !result.text().equals(String.valueOf(binding.code.getText()));
                 refreshMenu();
                 Snackbar.make(binding.getRoot(), R.string.viewer_saved, Snackbar.LENGTH_SHORT).show();
                 // Wurde beim Speichern weitergetippt, bliebe das beim Sprung zum Commit ungespeichert zurück.

@@ -50,6 +50,18 @@ public final class FileViewerViewModel extends AndroidViewModel {
     }
 
     /**
+     * Ergebnis eines Speicherns.
+     *
+     * @param outcome Ausgang
+     * @param text    der Text, der geschrieben werden sollte
+     */
+    public record SaveResult(
+            @NonNull SaveOutcome outcome,
+            @NonNull String text
+    ) {
+    }
+
+    /**
      * Zustand des Bildschirms.
      *
      * @param content Art des Inhalts
@@ -87,7 +99,7 @@ public final class FileViewerViewModel extends AndroidViewModel {
     private final ServiceLocator services;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final MutableLiveData<UiState> state = new MutableLiveData<>();
-    private final MutableLiveData<Event<SaveOutcome>> saveOutcomes = new MutableLiveData<>();
+    private final MutableLiveData<Event<SaveResult>> saveResults = new MutableLiveData<>();
     private final MutableLiveData<Preview> preview = new MutableLiveData<>();
 
     private File file;
@@ -130,8 +142,8 @@ public final class FileViewerViewModel extends AndroidViewModel {
     }
 
     @NonNull
-    public LiveData<Event<SaveOutcome>> saveOutcomes() {
-        return saveOutcomes;
+    public LiveData<Event<SaveResult>> saveResults() {
+        return saveResults;
     }
 
     /** Die zuletzt fertig gestellte Vorschau. */
@@ -236,24 +248,24 @@ public final class FileViewerViewModel extends AndroidViewModel {
             } finally {
                 // Auch nach einem Error (zu wenig Speicher) melden: Sonst bliebe „saving“ gesetzt, und jedes weitere
                 // Speichern endete still.
-                publishSaved(outcome, updated);
+                publishSaved(new SaveResult(outcome, newText), updated);
             }
         });
     }
 
     private void publishSaved(
-            final SaveOutcome outcome,
+            final SaveResult result,
             final TextFileIo.Result baseline
     ) {
         main.post(() -> {
             text = baseline;
             saving = false;
-            if (outcome == SaveOutcome.SAVED) {
+            if (result.outcome() == SaveOutcome.SAVED) {
                 // Baut sich die Ansicht neu auf (Drehung, zurück aus „Blame“), zeigt sie sonst den Stand vom ersten Laden;
                 // ein weiteres Speichern hätte die gespeicherte Änderung dann still zurückgedreht.
                 state.setValue(new UiState(Content.TEXT, file, baseline, null, baseline.size()));
             }
-            saveOutcomes.setValue(new Event<>(outcome));
+            saveResults.setValue(new Event<>(result));
         });
     }
 

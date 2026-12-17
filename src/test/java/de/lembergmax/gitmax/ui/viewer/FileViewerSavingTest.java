@@ -196,6 +196,25 @@ public final class FileViewerSavingTest {
     }
 
     @Test
+    public void savingAgainBeforeTheFirstSaveIsDoneKeepsTheNewerTextUnsaved() {
+        open().onFragment(fragment -> {
+            final FragmentFileViewerBinding binding = awaitEditor(fragment);
+            type(binding, "erste Fassung\n");
+            tap(binding, R.id.action_save);
+
+            // Das Ergebnis des ersten Speicherns ist noch unterwegs; weitergetippt und noch einmal gespeichert.
+            type(binding, "erste Fassung\nnachgetippt\n");
+            tap(binding, R.id.action_save);
+            Taps.awaitSnackbar(fragment, fragment.getString(R.string.viewer_saved));
+
+            assertEquals("erste Fassung\n", disk(repo, PATH));
+            assertTrue("Der nachgetippte Text steht nicht auf der Platte", enabled(binding, R.id.action_save));
+            back(fragment);
+            assertEquals(fragment.getString(R.string.viewer_unsaved_title), Taps.title(Taps.dialog()));
+        });
+    }
+
+    @Test
     public void saveAndCommitWritesTheFileAndHandsItToTheRepo() {
         open().onFragment(fragment -> {
             final TestNavHostController navigation = navigationBelowTheRepo(fragment);
