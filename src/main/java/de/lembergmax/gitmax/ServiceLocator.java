@@ -81,7 +81,7 @@ public final class ServiceLocator {
 
     private final ExecutorService io;
     private final AccountRepository accounts;
-    private final RemoteRepoRepository remoteRepos;
+    private RemoteRepoRepository remoteRepos;
     private final WorkspaceStore workspace;
     private final LocalRepoRepository localRepos;
     private final PersistentCloneJournal cloneJournal;
@@ -210,8 +210,16 @@ public final class ServiceLocator {
     }
 
     @NonNull
-    public RemoteRepoRepository remoteRepos() {
+    public synchronized RemoteRepoRepository remoteRepos() {
         return remoteRepos;
+    }
+
+    /** Ersetzt die Repo-Listen der Bildschirme in Tests: Sie lesen dann mit einem Test-Konto von einem Test-Server. */
+    @VisibleForTesting
+    public synchronized void replaceRemoteRepos(
+            @NonNull final RemoteRepoRepository replacement
+    ) {
+        remoteRepos = Objects.requireNonNull(replacement, "replacement");
     }
 
     @NonNull
