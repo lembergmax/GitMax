@@ -51,6 +51,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -169,6 +170,8 @@ public final class RepoDetailViewModel extends AndroidViewModel {
     private String defaultBranch;
     private long dismissedFailureId;
     private int loadGeneration;
+    /** Die beendeten Vorgänge dieses Repos beim letzten Stand, {@code null} vor dem ersten. */
+    private Set<Long> finishedIds;
 
     public RepoDetailViewModel(
             @NonNull final Application application
@@ -741,7 +744,7 @@ public final class RepoDetailViewModel extends AndroidViewModel {
             final boolean thenPush
     ) {
         services.io().execute(() -> {
-            CommitResult result;
+            CommitResult result = null;
             try {
                 if (stageAll) {
                     final WorkingTree current = services.engine().status(directory);
@@ -757,10 +760,13 @@ public final class RepoDetailViewModel extends AndroidViewModel {
                 }
             } catch (final GitFailureException failed) {
                 result = new CommitResult(null, describe(failed));
+            } finally {
+                // Auch nach einem Error (zu wenig Speicher): Das Commit-Sheet wartet auf eine Antwort und bliebe sonst gesperrt.
+                final CommitResult outcome = result != null ? result
+                        : new CommitResult(null, getApplication().getString(R.string.op_failure_unknown));
+                main.post(() -> commitResults.setValue(new Event<>(outcome)));
+                reloadFromBackground();
             }
-            final CommitResult outcome = result;
-            main.post(() -> commitResults.setValue(new Event<>(outcome)));
-            reloadFromBackground();
         });
     }
 
@@ -839,6 +845,7 @@ public final class RepoDetailViewModel extends AndroidViewModel {
         OperationEntry running = null;
         OperationEntry queued = null;
         OperationEntry latestFinished = null;
+        final Set<Long> finished = new HashSet<>();
         for (final OperationEntry entry : entries) {
             if (!entry.directory().equals(own)) {
                 continue;
@@ -847,8 +854,11 @@ public final class RepoDetailViewModel extends AndroidViewModel {
                 running = entry;
             } else if (entry.state() == OperationState.QUEUED) {
                 queued = entry;
-            } else if (latestFinished == null || entry.id() > latestFinished.id()) {
-                latestFinished = entry;
+            } else {
+                finished.add(entry.id());
+                if (latestFinished == null || entry.id() > latestFinished.id()) {
+                    latestFinished = entry;
+                }
             }
         }
         // Ein Fehler gilt nur, solange nichts Neueres für dieses Repo beendet wurde.
@@ -857,10 +867,14 @@ public final class RepoDetailViewModel extends AndroidViewModel {
                 && latestFinished.id() > dismissedFailureId ? latestFinished : null;
         final OperationEntry nowActive = running != null ? running : queued;
         final boolean justFinished = active != null && nowActive == null;
+        // Die Warteschlange meldet nur den jüngsten Stand: Ein schneller Vorgang ist oft schon beendet, ohne je laufend
+        // erschienen zu sein. Ohne diesen Vergleich bliebe, was er geändert hat (auch ein Konflikt), unsichtbar.
+        final boolean newlyFinished = finishedIds != null && !finishedIds.containsAll(finished);
+        finishedIds = finished;
         active = nowActive;
         failure = lastFailure;
         publish();
-        if (justFinished) {
+        if (justFinished || newlyFinished) {
             reload();
         }
     }

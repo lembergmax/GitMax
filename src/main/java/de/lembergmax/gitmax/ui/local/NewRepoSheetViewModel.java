@@ -93,14 +93,6 @@ public final class NewRepoSheetViewModel extends AndroidViewModel {
         publish();
     }
 
-    /** Der Ordner, in dem das Repo mit diesem Namen entstünde. */
-    @NonNull
-    public Optional<File> folderFor(
-            @NonNull final String name
-    ) {
-        return target == null ? Optional.empty() : Optional.of(new File(target, name.strip()));
-    }
-
     /** Prüft die Eingaben und reiht das Anlegen ein. */
     @NonNull
     public Result submit(
