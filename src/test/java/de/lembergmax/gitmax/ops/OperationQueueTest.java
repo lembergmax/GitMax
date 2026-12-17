@@ -101,7 +101,7 @@ public final class OperationQueueTest {
             ids.add(queue.enqueue(Operations.fetch(new File(name))));
         }
 
-        await(() -> count(OperationState.RUNNING) == 2);
+        await(() -> count(OperationState.RUNNING) == 2 && engine.running() == 2);
         assertEquals(2, count(OperationState.QUEUED));
 
         for (final String name : List.of("a", "b", "c", "d")) {

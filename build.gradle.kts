@@ -202,6 +202,8 @@ val robolectricCategory = "de.lembergmax.gitmax.RunsOnRobolectric"
 // Ein Test, der auf etwas wartet, das nie kommt, hängt sonst ohne Ende (unter Robolectric laufen manche Fristen nicht ab).
 tasks.withType<Test>().configureEach {
     timeout.set(Duration.ofMinutes(20))
+    // Aus dem Protokoll soll hervorgehen, warum ein Test fiel, nicht nur in welcher Zeile (auf CI ist oft nur das Protokoll da).
+    testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
 }
 afterEvaluate {
     val unitTests = tasks.named<Test>("testDebugUnitTest")
