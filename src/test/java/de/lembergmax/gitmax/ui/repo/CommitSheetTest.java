@@ -3,6 +3,7 @@ package de.lembergmax.gitmax.ui.repo;
 import static de.lembergmax.gitmax.ui.repo.RepoScreen.awaitHeader;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.os.Bundle;
@@ -42,6 +43,7 @@ import org.junit.experimental.categories.Category;
 import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowLooper;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -118,6 +120,27 @@ public final class CommitSheetTest {
             assertEquals("Alles auf einmal", SyncRepos.lastMessage(repo));
             assertTrue(isClean(repo));
             assertFalse(screen.entries().stream().anyMatch(entry -> entry.kind() == OperationKind.PUSH));
+        });
+    }
+
+    @Test
+    public void aNewSheetIsNotClosedByTheResultOfTheLastCommit() throws Exception {
+        final File repo = screen.localRepo();
+        RepoScreen.write(repo, "datei.txt", "eins\n");
+
+        screen.open(repo, (fragment, root) -> {
+            View sheet = openSheet(fragment, root);
+            message(sheet, "Eins");
+            sheet.findViewById(R.id.confirm).performClick();
+            Screens.await(() -> sheet(fragment) == null);
+            RepoScreen.write(repo, "datei.txt", "zwei\n");
+
+            sheet = openSheet(fragment, root);
+            ShadowLooper.idleMainLooper();
+
+            assertNotNull(sheet(fragment));
+            assertEquals("", ((EditText) sheet.findViewById(R.id.message)).getText().toString());
+            assertEquals("Eins", SyncRepos.lastMessage(repo));
         });
     }
 

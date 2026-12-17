@@ -262,6 +262,13 @@ public final class LocalScreenTest {
         try (Git git = Git.open(behind)) {
             git.fetch().call();
         }
+        final File diverged = screen.clone("beides");
+        screen.pushFromElsewhere("beides", "fern.txt", "f\n");
+        SyncRepos.write(diverged, "hier.txt", "h\n");
+        SyncRepos.commitAll(diverged, "Lokal");
+        try (Git git = Git.open(diverged)) {
+            git.fetch().call();
+        }
         final File changed = screen.repo("geaendert");
         SyncRepos.write(changed, "datei.txt", "anders\n");
         conflict(screen.repo("konflikt"));
@@ -275,7 +282,7 @@ public final class LocalScreenTest {
             final android.content.res.Resources resources = fragment.getResources();
             Screens.await(() -> {
                 final View row = row(root, "geaendert");
-                return LocalScreen.names(root).size() == 6 && row != null && fact(row, R.id.changed).equals("1")
+                return LocalScreen.names(root).size() == 7 && row != null && fact(row, R.id.changed).equals("1")
                         && !fact(row(root, "konflikt"), R.id.changed).isEmpty();
             });
 
@@ -284,6 +291,8 @@ public final class LocalScreenTest {
             assertEquals("main", fact(row(root, "voraus"), R.id.branch));
             assertEquals("voraus, main, " + resources.getQuantityString(R.plurals.local_row_ahead, 1, 1),
                     description(root, "voraus"));
+            assertEquals("beides, main, " + resources.getQuantityString(R.plurals.local_row_ahead, 1, 1) + ", "
+                    + resources.getQuantityString(R.plurals.local_row_behind, 1, 1), description(root, "beides"));
             assertEquals("1", fact(row(root, "zurueck"), R.id.behind));
             assertEquals("zurueck, main, " + resources.getQuantityString(R.plurals.local_row_behind, 1, 1),
                     description(root, "zurueck"));
@@ -338,26 +347,35 @@ public final class LocalScreenTest {
         final File ahead = screen.clone("voraus");
         SyncRepos.write(ahead, "neu.txt", "n\n");
         SyncRepos.commitAll(ahead, "Lokal");
+        final File behind = screen.clone("zurueck");
+        screen.pushFromElsewhere("zurueck", "fern.txt", "f\n");
+        try (Git git = Git.open(behind)) {
+            git.fetch().call();
+        }
+        conflict(screen.repo("konflikt"));
 
         screen.open((fragment, root) -> {
             final Chip changes = root.findViewById(R.id.filter_changed);
             final String counted = fragment.getString(R.string.local_filter_with_count,
-                    fragment.getString(R.string.local_filter_changed), 1);
+                    fragment.getString(R.string.local_filter_changed), 2);
             Screens.await(() -> changes.getText().toString().equals(counted));
             assertEquals("„Alle“ zeigt keine Zahl", fragment.getString(R.string.local_filter_all),
                     Taps.text(root, R.id.filter_all));
-            assertEquals("Ohne Treffer keine Zahl", fragment.getString(R.string.local_filter_behind),
-                    Taps.text(root, R.id.filter_behind));
 
             changes.performClick();
-            awaitNames(root, "geaendert");
+            awaitNames(root, "geaendert", "konflikt");
 
             root.findViewById(R.id.filter_ahead).performClick();
             awaitNames(root, "voraus");
             assertTrue(((Chip) root.findViewById(R.id.filter_ahead)).isChecked());
 
+            root.findViewById(R.id.filter_behind).performClick();
+            awaitNames(root, "zurueck");
+            root.findViewById(R.id.filter_conflict).performClick();
+            awaitNames(root, "konflikt");
+
             root.findViewById(R.id.filter_all).performClick();
-            Screens.await(() -> LocalScreen.names(root).size() == 3);
+            Screens.await(() -> LocalScreen.names(root).size() == 5);
         });
     }
 

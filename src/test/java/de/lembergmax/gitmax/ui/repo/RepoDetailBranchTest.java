@@ -99,6 +99,45 @@ public final class RepoDetailBranchTest {
     }
 
     @Test
+    public void choosingTheCurrentBranchChangesNothing() throws Exception {
+        try (Git git = Git.open(repo)) {
+            git.branchCreate().setName("feature").call();
+        }
+
+        Screens.launch(RepoDetailFragment.class, arguments()).onFragment(fragment -> {
+            final FragmentRepoDetailBinding binding = FragmentRepoDetailBinding.bind(fragment.requireView());
+            final AlertDialog dialog = openPicker(binding);
+
+            dialog.getListView().performItemClick(null, 0, 0L);
+            ShadowLooper.idleMainLooper();
+
+            assertFalse(dialog.isShowing());
+            assertTrue("Kein Wechsel, also bleibt der Branch bedienbar", branchView(binding).isClickable());
+            assertEquals("", snackbarText(fragment.requireActivity()));
+            assertEquals("main", currentBranch());
+        });
+    }
+
+    @Test
+    public void aSecondTapWhileTheBranchesAreReadOpensNoSecondChoice() throws Exception {
+        try (Git git = Git.open(repo)) {
+            git.branchCreate().setName("feature").call();
+        }
+
+        Screens.launch(RepoDetailFragment.class, arguments()).onFragment(fragment -> {
+            final FragmentRepoDetailBinding binding = FragmentRepoDetailBinding.bind(fragment.requireView());
+            Screens.await(() -> branchView(binding) != null && branchView(binding).isClickable());
+
+            branchView(binding).performClick();
+            branchView(binding).performClick();
+            Screens.await(() -> ShadowDialog.getLatestDialog() != null);
+            ShadowLooper.idleMainLooper();
+
+            assertEquals(1, ShadowDialog.getShownDialogs().size());
+        });
+    }
+
+    @Test
     public void aRemoteBranchIsOfferedOnceAndCheckedOutAsATrackingBranch() throws Exception {
         final File remote = folder.newFolder("remote.git");
         Git.init().setBare(true).setInitialBranch("main").setDirectory(remote).call().close();

@@ -11,6 +11,7 @@ import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.content.ClipboardManager;
+import android.os.Bundle;
 import android.view.View;
 
 import androidx.navigation.testing.TestNavHostController;
@@ -30,6 +31,7 @@ import de.lembergmax.gitmax.ui.FreshViewModels;
 import de.lembergmax.gitmax.ui.Screens;
 import de.lembergmax.gitmax.ui.SecretsFixture;
 import de.lembergmax.gitmax.ui.Snackbars;
+import de.lembergmax.gitmax.ui.advanced.ConflictsFragment;
 
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.transport.URIish;
@@ -90,6 +92,21 @@ public final class RepoDetailMenuTest {
             Snackbars.await(fragment, fragment.getString(R.string.repo_path_copied));
             assertEquals(repo.getAbsolutePath(), screen.app.getSystemService(ClipboardManager.class)
                     .getPrimaryClip().getItemAt(0).getText().toString());
+        });
+    }
+
+    @Test
+    public void whatTheConflictScreenDidIsReportedHere() throws Exception {
+        final File repo = screen.localRepo();
+
+        screen.open(repo, (fragment, root) -> {
+            awaitHeader(root);
+            final Bundle result = new Bundle();
+            result.putString(ConflictsFragment.RESULT_TEXT, "Fortgesetzt");
+
+            fragment.getParentFragmentManager().setFragmentResult(ConflictsFragment.RESULT_KEY, result);
+
+            Snackbars.await(fragment, "Fortgesetzt");
         });
     }
 

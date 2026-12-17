@@ -25,6 +25,7 @@ import de.lembergmax.gitmax.domain.model.Account;
 import de.lembergmax.gitmax.domain.model.ProviderType;
 import de.lembergmax.gitmax.ops.OperationEntry;
 import de.lembergmax.gitmax.ops.OperationKind;
+import de.lembergmax.gitmax.ops.OperationState;
 import de.lembergmax.gitmax.ui.AllFilesAccessShadow;
 import de.lembergmax.gitmax.ui.FreshViewModels;
 import de.lembergmax.gitmax.ui.Screens;
@@ -146,6 +147,9 @@ public final class NewRepoSheetTest {
             Screens.await(() -> fragment.getChildFragmentManager().findFragmentByTag("NewRepoSheet") == null);
             Snackbars.tapAction(fragment, fragment.getString(R.string.new_repo_started));
             assertEquals(R.id.activityFragment, tabs.getSelectedItemId());
+            // Ohne Schlüsselspeicher gibt es kein Token: Der Vorgang scheitert sichtbar, statt Erfolg zu melden.
+            screen.awaitAllFinished(1);
+            assertEquals(OperationState.FAILED, screen.entries().get(0).state());
         });
     }
 
