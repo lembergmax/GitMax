@@ -46,8 +46,8 @@ android {
         // Java-17-Klassenbibliothek ab Android 14 mitbringt (z. B. InputStream.readNBytes → API 33).
         minSdk = 34
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.8.0"
+        versionCode = 9
+        versionName = "0.8.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

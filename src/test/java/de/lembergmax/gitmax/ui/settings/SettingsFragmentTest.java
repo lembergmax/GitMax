@@ -5,6 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import android.app.Activity;
 import android.app.Application;
 import android.app.NotificationManager;
 import android.widget.ListView;
@@ -35,6 +36,8 @@ import org.junit.experimental.categories.Category;
 import org.junit.runner.RunWith;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowDialog;
+
+import java.util.concurrent.atomic.AtomicReference;
 
 /** Prüft die Einstellungen: Zeilen und ihre Ziele, Design, Sprache, Systemfarben, „Nur im WLAN“ und die Zusammenfassungen. */
 @Category(RunsOnRobolectric.class)
@@ -201,15 +204,19 @@ public final class SettingsFragmentTest {
 
     @Test
     public void theSystemColorsSwitchIsSaved() {
+        final AtomicReference<Activity> before = new AtomicReference<>();
         Screens.launch(SettingsFragment.class).onFragment(fragment -> {
             final FragmentSettingsBinding binding = FragmentSettingsBinding.bind(fragment.requireView());
             assertTrue(binding.switchSystemColors.isEnabled());
             assertFalse(binding.switchSystemColors.isChecked());
+            before.set(fragment.requireActivity());
 
             binding.switchSystemColors.setChecked(true);
-
-            Screens.await(settings::systemColors);
         });
+
+        // Auch den Neuaufbau abwarten: Er käme sonst erst im nächsten Test an die Reihe und ließe dessen Start scheitern.
+        Screens.await(() -> before.get().isDestroyed());
+        assertTrue(settings.systemColors());
     }
 
     @Test

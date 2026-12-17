@@ -93,8 +93,8 @@ public final class ActivityFragmentTest {
         final FragmentScenario<ActivityFragment> scenario = launch();
 
         scenario.onFragment(fragment -> {
-            ShadowLooper.idleMainLooper();
             final RecyclerView list = fragment.requireView().findViewById(R.id.list);
+            Screens.await(() -> list.getAdapter().getItemCount() == 3);
             layOut(list);
             assertEquals(View.VISIBLE, list.getVisibility());
             // Überschrift und zwei Vorgänge
@@ -155,8 +155,9 @@ public final class ActivityFragmentTest {
         final FragmentScenario<ActivityFragment> scenario = launch();
 
         scenario.onFragment(fragment -> {
-            ShadowLooper.idleMainLooper();
             final RecyclerView list = fragment.requireView().findViewById(R.id.list);
+            // Die Liste vergleicht im Hintergrund; ein einzelnes Leeren der Warteschlange reicht dafür nicht.
+            Screens.await(() -> list.getAdapter().getItemCount() > 1);
             layOut(list);
             final View row = list.getChildAt(1);
             assertNotNull(row);
@@ -191,8 +192,8 @@ public final class ActivityFragmentTest {
         final FragmentScenario<ActivityFragment> scenario = launch();
 
         scenario.onFragment(fragment -> {
-            ShadowLooper.idleMainLooper();
             final RecyclerView list = fragment.requireView().findViewById(R.id.list);
+            Screens.await(() -> list.getAdapter().getItemCount() == 3);
             layOut(list);
             // Überschrift, der laufende und der wartende Vorgang desselben Ordners
             assertEquals(3, list.getAdapter().getItemCount());
@@ -226,8 +227,8 @@ public final class ActivityFragmentTest {
         final FragmentScenario<ActivityFragment> scenario = launch();
 
         scenario.onFragment(fragment -> {
-            ShadowLooper.idleMainLooper();
             final RecyclerView list = fragment.requireView().findViewById(R.id.list);
+            Screens.await(() -> list.getAdapter().getItemCount() > 1);
             layOut(list);
             // Neuestes zuerst
             list.getChildAt(1).performClick();
@@ -247,8 +248,8 @@ public final class ActivityFragmentTest {
         final FragmentScenario<ActivityFragment> scenario = launch();
 
         scenario.onFragment(fragment -> {
-            ShadowLooper.idleMainLooper();
             final RecyclerView list = fragment.requireView().findViewById(R.id.list);
+            Screens.await(() -> list.getAdapter().getItemCount() > 1);
             layOut(list);
             list.getChildAt(1).performClick();
 
