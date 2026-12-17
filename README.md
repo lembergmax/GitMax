@@ -123,7 +123,7 @@ History with filters and diff · branches (switch, create, rename, delete, merge
 
 **Files:** file tree with Git markers, viewer and a simple editor (line numbers, find and replace, syntax colouring, line endings and BOM are preserved, atomic saves) and *Save and commit*. Markdown files open as a preview (no images are loaded, no HTML runs), *Search in files* finds text across the whole repo, and *History of this file* lists the commits that touched it.
 
-**Settings:** workspace folders, accounts, SSH keys, theme (system, light, dark), system colours, language (system, English, Deutsch), *Wi-Fi only* for transfers, background fetch, *App lock* (fingerprint or device PIN, asks again after 5 minutes by default), *Sign commits* and the signing key, updates, licences. If the app crashed, *Last crash* shows the report.
+**Settings:** workspace folders, accounts, SSH keys, theme (system, light, dark), system colours, language (system, English, Deutsch), *Wi-Fi only* for transfers, background fetch, *App lock* (fingerprint or device PIN, asks again after 5 minutes by default), *Sign commits* and the signing key, updates, exporting and importing all of this, licences. If the app crashed, *Last crash* shows the report.
 
 ## Install
 

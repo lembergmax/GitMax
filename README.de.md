@@ -120,7 +120,7 @@ Verlauf mit Filtern und Diff · Branches (wechseln, anlegen, umbenennen, lösche
 
 **Dateien:** Dateibaum mit Git-Markierungen, Viewer und einfacher Editor (Zeilennummern, Suchen und Ersetzen, Syntaxfärbung, Zeilenenden und BOM bleiben erhalten, Speichern atomar) und *Speichern und committen*. Markdown-Dateien öffnen als Vorschau (Bilder werden nicht geladen, HTML wird nicht ausgeführt), *In Dateien suchen* findet Text im ganzen Repo, und *Verlauf dieser Datei* zeigt die Commits, die sie geändert haben.
 
-**Einstellungen:** Arbeitsordner, Konten, SSH-Schlüssel, Design (System, Hell, Dunkel), Systemfarben, Sprache (System, English, Deutsch), *Nur im WLAN* für Übertragungen, Abruf im Hintergrund, *App-Sperre* (Fingerabdruck oder Geräte-PIN, fragt standardmäßig nach 5 Minuten erneut), *Commits signieren* und der Signierschlüssel, Updates, Lizenzen. Ist die App abgestürzt, zeigt *Letzter Absturz* den Bericht.
+**Einstellungen:** Arbeitsordner, Konten, SSH-Schlüssel, Design (System, Hell, Dunkel), Systemfarben, Sprache (System, English, Deutsch), *Nur im WLAN* für Übertragungen, Abruf im Hintergrund, *App-Sperre* (Fingerabdruck oder Geräte-PIN, fragt standardmäßig nach 5 Minuten erneut), *Commits signieren* und der Signierschlüssel, Updates, Export und Import all dessen, Lizenzen. Ist die App abgestürzt, zeigt *Letzter Absturz* den Bericht.
 
 ## Installieren
 
