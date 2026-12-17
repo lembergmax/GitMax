@@ -38,14 +38,17 @@ final class FilesScreens {
         return Taps.items(root, R.id.list).stream().map(row -> Taps.text(row, R.id.name)).toList();
     }
 
-    /** Wartet, bis die Liste genau diese Namen zeigt; der Vergleich der alten und neuen Liste läuft im Hintergrund. */
+    /**
+     * Wartet, bis nichts mehr lädt und die Liste genau diese Namen zeigt; der Vergleich der alten und neuen Liste läuft im
+     * Hintergrund. Beim Öffnen wird zweimal geladen: Während des zweiten Ladens bliebe etwa der Leerzustand aus.
+     */
     static void awaitNames(
             final View root,
             final String... expected
     ) {
         final List<String> wanted = List.of(expected);
         try {
-            Screens.await(() -> names(root).equals(wanted));
+            Screens.await(() -> root.findViewById(R.id.progress).getVisibility() == View.INVISIBLE && names(root).equals(wanted));
         } catch (final AssertionError timeout) {
             throw new AssertionError("Erwartet " + wanted + ", zu sehen " + names(root), timeout);
         }

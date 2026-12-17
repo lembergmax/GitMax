@@ -493,6 +493,10 @@ public final class RepoDetailListTest {
             final int count
     ) {
         awaitTitle(root, fragment.getString(R.string.repo_selected_count, count));
+        // Die Kopfleiste zeigt die Zahl sofort, die Zeilen werden erst nach dem Vergleich im Hintergrund neu gebunden.
+        final String selected = fragment.getString(R.string.discover_row_selected);
+        Screens.await(() -> Taps.items(root, R.id.list).stream()
+                .filter(item -> selected.contentEquals(String.valueOf(ViewCompat.getStateDescription(item)))).count() == count);
     }
 
     private static void awaitTitle(

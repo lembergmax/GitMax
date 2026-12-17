@@ -50,6 +50,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /** Prüft die Markdown-Vorschau im Datei-Viewer: Umschalten, Bearbeiten, Links und den Erhalt der Stelle. */
@@ -124,8 +125,12 @@ public final class FileViewerMarkdownTest {
             assertEquals(View.GONE, binding.preview.getVisibility());
             assertEquals(README, String.valueOf(binding.code.getText()));
             assertTrue(menuVisible(binding, R.id.action_find));
-            // Solange das Feld ausgeblendet war, hatte es kein Layout; die Färbung wird jetzt nachgeholt.
-            Screens.await(() -> binding.code.getText().getSpans(0, binding.code.length(), ForegroundColorSpan.class).length > 0);
+            // Solange das Feld ausgeblendet war, hatte es kein Layout; die Färbung wird jetzt nachgeholt. Sie läuft verzögert,
+            // deshalb muss die Testuhr dafür weiterlaufen.
+            Screens.await(() -> {
+                ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+                return binding.code.getText().getSpans(0, binding.code.length(), ForegroundColorSpan.class).length > 0;
+            });
         });
 
         open("docs/guide.md").onFragment(fragment -> {

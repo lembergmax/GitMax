@@ -69,8 +69,11 @@ public final class FileViewerEntriesTest {
             final NestedScrollView scroll = root.findViewById(R.id.text_scroll);
 
             Screens.await(() -> code.getSelectionStart() == content.indexOf("Zeile 200\n"));
+            // Nach den ersten 250 ms der Testuhr rollt die Ansicht weich, und ohne Zeichnen bewegt sich dabei nichts:
+            // computeScroll übernimmt, was sonst das Zeichnen täte.
             Screens.await(() -> {
                 ShadowLooper.idleMainLooper(20, TimeUnit.MILLISECONDS);
+                scroll.computeScroll();
                 return scroll.getScrollY() > 0;
             });
         });
