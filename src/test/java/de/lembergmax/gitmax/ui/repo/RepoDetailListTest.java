@@ -26,6 +26,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import de.lembergmax.gitmax.R;
 import de.lembergmax.gitmax.RunsOnRobolectric;
+import de.lembergmax.gitmax.domain.GitFailureException;
+import de.lembergmax.gitmax.domain.model.GitFailureKind;
 import de.lembergmax.gitmax.ui.AllFilesAccessShadow;
 import de.lembergmax.gitmax.ui.FreshViewModels;
 import de.lembergmax.gitmax.ui.Screens;
@@ -109,6 +111,25 @@ public final class RepoDetailListTest {
             });
 
             awaitRow(root, "neu.txt");
+        });
+    }
+
+    @Test
+    public void aConflictFromAnOperationThatNeverAppearedRunningIsShown() throws Exception {
+        final File repo = divergedBranches();
+
+        screen.open(repo, (fragment, root) -> {
+            awaitHeader(root);
+
+            screen.runUnseen(repo, () -> {
+                merge(repo);
+                throw new GitFailureException(GitFailureKind.CONFLICT, "Conflict", null);
+            });
+
+            // Am alten Stand gemessen, gäbe es keinen Konflikt, und das Banner bliebe aus.
+            RepoScreen.awaitBanner(root);
+            assertEquals(fragment.getString(R.string.conflicts_open), RepoScreen.bannerAction(root));
+            awaitSection(root, sectionTitle(fragment, R.string.repo_section_conflicts, 1));
         });
     }
 
@@ -413,6 +434,13 @@ public final class RepoDetailListTest {
     }
 
     private File conflicted() throws Exception {
+        final File repo = divergedBranches();
+        merge(repo);
+        return repo;
+    }
+
+    /** {@code main} (ausgecheckt) und {@code feature} haben dieselbe Zeile verschieden geändert. */
+    private File divergedBranches() throws Exception {
         final File repo = screen.localRepo();
         try (Git git = Git.open(repo)) {
             git.checkout().setCreateBranch(true).setName("feature").call();
@@ -424,10 +452,15 @@ public final class RepoDetailListTest {
         }
         RepoScreen.write(repo, "datei.txt", "hier\n");
         SyncRepos.commitAll(repo, "Hier");
+        return repo;
+    }
+
+    private static void merge(
+            final File repo
+    ) throws Exception {
         try (Git git = Git.open(repo)) {
             git.merge().include(git.getRepository().exactRef("refs/heads/feature")).call();
         }
-        return repo;
     }
 
     private static void select(

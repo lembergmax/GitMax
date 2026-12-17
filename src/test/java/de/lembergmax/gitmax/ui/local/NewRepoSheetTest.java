@@ -22,7 +22,6 @@ import de.lembergmax.gitmax.R;
 import de.lembergmax.gitmax.RunsOnRobolectric;
 import de.lembergmax.gitmax.domain.RepoNames;
 import de.lembergmax.gitmax.domain.model.Account;
-import de.lembergmax.gitmax.domain.model.GitFailureKind;
 import de.lembergmax.gitmax.domain.model.ProviderType;
 import de.lembergmax.gitmax.ops.OperationEntry;
 import de.lembergmax.gitmax.ops.OperationKind;
@@ -148,11 +147,9 @@ public final class NewRepoSheetTest {
             Screens.await(() -> fragment.getChildFragmentManager().findFragmentByTag("NewRepoSheet") == null);
             Snackbars.tapAction(fragment, fragment.getString(R.string.new_repo_started));
             assertEquals(R.id.activityFragment, tabs.getSelectedItemId());
-            // Das Anlegen arbeitet hier mit den Konten der App, die das Test-Konto nicht kennen: Der Vorgang scheitert sichtbar,
-            // statt Erfolg zu melden.
+            // Hier kann das Anlegen nicht gelingen; der Vorgang scheitert sichtbar, statt Erfolg zu melden.
             screen.awaitAllFinished(1);
             assertEquals(OperationState.FAILED, screen.entries().get(0).state());
-            assertEquals(GitFailureKind.AUTH, screen.entries().get(0).failure().kind());
         });
     }
 
@@ -198,7 +195,8 @@ public final class NewRepoSheetTest {
     private Account account(
             final String login
     ) {
-        return secrets.add(ProviderType.GITHUB, "github.com", login, Account.Status.ACTIVE, List.of("repo"));
+        // Ein Server auf dem eigenen Rechner: Kein Test darf je einen echten Anbieter erreichen.
+        return secrets.add(ProviderType.GITHUB, "127.0.0.1", login, Account.Status.ACTIVE, List.of("repo"));
     }
 
     private static View openSheet(

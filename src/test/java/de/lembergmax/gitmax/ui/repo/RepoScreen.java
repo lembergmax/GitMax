@@ -273,11 +273,14 @@ final class RepoScreen {
         services.operations().enqueue(operation(repo, OperationKind.FETCH, (engine, progress) -> {
             try {
                 change.call();
+                return OperationOutcome.FETCHED;
+            } catch (final GitFailureException failure) {
+                throw failure;
             } catch (final Exception failure) {
                 throw new GitFailureException(GitFailureKind.UNKNOWN, "Change failed", failure);
+            } finally {
+                done.set(true);
             }
-            done.set(true);
-            return OperationOutcome.FETCHED;
         }));
         final long deadline = System.currentTimeMillis() + TimeUnit.SECONDS.toMillis(WAIT_SECONDS);
         while (!done.get() || services.operations().hasActive(repo)) {
