@@ -219,6 +219,8 @@ afterEvaluate {
         useJUnit {
             includeCategories(robolectricCategory)
         }
+        // Jede Android-Fassung, die Robolectric lädt, braucht viel Speicher; mit den 512 MB von Gradle stürzt die JVM ab.
+        maxHeapSize = "2g"
         extensions.configure<JacocoTaskExtension> {
             // Robolectric lädt Klassen über eigene Klassenlader; ohne diese Angaben fehlen sie im Bericht.
             isIncludeNoLocationClasses = true
