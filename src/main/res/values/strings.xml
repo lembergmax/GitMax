@@ -1189,7 +1189,7 @@
     <string name="lock_lost_body">This device no longer has a screen lock. Set one up in Android, then turn the app lock on again in Settings.</string>
     <!-- Commit signing -->
     <string name="signing_setting">Sign commits</string>
-    <string name="signing_setting_hint">New commits, merges and rebases are signed with an SSH key. For your provider to show “Verified”, add the public key there as a signing key (GitHub: SSH and GPG keys › New SSH key › key type “Signing Key”) and commit with an email address of that account.</string>
+    <string name="signing_setting_hint">New commits, merges and rebases are signed with an SSH key. For your provider to show “Verified”, add the public key there as a signing key (GitHub: SSH and GPG keys › New SSH key › key type “Signing Key”; GitLab: give the SSH key a usage type that includes signing) and commit with an email address of that account.</string>
     <string name="signing_key_title">Signing key</string>
     <string name="signing_key_missing">The chosen key is gone. Choose another one, or committing fails.</string>
     <string name="signing_choose_title">Choose the signing key</string>

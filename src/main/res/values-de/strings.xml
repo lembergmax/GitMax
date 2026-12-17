@@ -1188,7 +1188,7 @@
     <string name="lock_lost_body">Dieses Gerät hat keine Bildschirmsperre mehr. Richte in Android eine ein und schalte die App-Sperre in den Einstellungen wieder ein.</string>
     <!-- Commit signing -->
     <string name="signing_setting">Commits signieren</string>
-    <string name="signing_setting_hint">Neue Commits, Merges und Rebases werden mit einem SSH-Schlüssel signiert. Damit dein Anbieter „Verified“ anzeigt, hinterlege dort den öffentlichen Schlüssel als Signierschlüssel (GitHub: SSH and GPG keys › New SSH key › Key type „Signing Key“) und committe mit einer E-Mail-Adresse dieses Kontos.</string>
+    <string name="signing_setting_hint">Neue Commits, Merges und Rebases werden mit einem SSH-Schlüssel signiert. Damit dein Anbieter „Verified“ anzeigt, hinterlege dort den öffentlichen Schlüssel als Signierschlüssel (GitHub: SSH and GPG keys › New SSH key › Key type „Signing Key“; GitLab: dem SSH-Schlüssel einen Verwendungszweck geben, der das Signieren einschließt) und committe mit einer E-Mail-Adresse dieses Kontos.</string>
     <string name="signing_key_title">Signierschlüssel</string>
     <string name="signing_key_missing">Der gewählte Schlüssel fehlt. Wähle einen anderen, sonst schlägt das Committen fehl.</string>
     <string name="signing_choose_title">Signierschlüssel wählen</string>
