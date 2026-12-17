@@ -10,6 +10,11 @@ import androidx.annotation.VisibleForTesting;
 import de.lembergmax.gitmax.crash.CrashRecorder;
 import de.lembergmax.gitmax.crash.CrashReportStore;
 import de.lembergmax.gitmax.domain.RemoteUrl;
+import de.lembergmax.gitmax.domain.model.AccountEndpoint;
+import de.lembergmax.gitmax.download.AssetDownload;
+import de.lembergmax.gitmax.download.MediaStoreDownloads;
+import de.lembergmax.gitmax.download.ReleaseDownloadService;
+import de.lembergmax.gitmax.download.ReleaseDownloads;
 import de.lembergmax.gitmax.git.AccountCredentials;
 import de.lembergmax.gitmax.git.GitAdvanced;
 import de.lembergmax.gitmax.git.GitEngine;
@@ -28,6 +33,7 @@ import de.lembergmax.gitmax.ops.BackgroundFetch;
 import de.lembergmax.gitmax.ops.CiAlerts;
 import de.lembergmax.gitmax.provider.ForgeClient;
 import de.lembergmax.gitmax.provider.GithubReleases;
+import de.lembergmax.gitmax.provider.ReleaseClient;
 import de.lembergmax.gitmax.update.AndroidApkInspector;
 import de.lembergmax.gitmax.update.ApkDownload;
 import de.lembergmax.gitmax.update.UpdateService;
@@ -39,6 +45,7 @@ import de.lembergmax.gitmax.repository.CiRepository;
 import de.lembergmax.gitmax.repository.ForgeRepository;
 import de.lembergmax.gitmax.repository.IdentityResolver;
 import de.lembergmax.gitmax.repository.LocalRepoRepository;
+import de.lembergmax.gitmax.repository.ReleaseRepository;
 import de.lembergmax.gitmax.repository.RemoteRepoRepository;
 import de.lembergmax.gitmax.repository.RepoRemover;
 import de.lembergmax.gitmax.repository.RepoCreator;
@@ -86,6 +93,8 @@ public final class ServiceLocator {
     private final CiAlerts ciAlerts;
     private ForgeRepository forge;
     private UpdateService updates;
+    private ReleaseRepository releases;
+    private ReleaseDownloads releaseDownloads;
     private final RepoSettingsStore repoSettings;
     private final AppSettings settings;
     private final RepoCreator repoCreator;
@@ -163,6 +172,14 @@ public final class ServiceLocator {
         this.updates = new UpdateService(new GithubReleases(GithubReleases.LATEST), new ApkDownload(ApkDownload.GITHUB_ONLY),
                 new AndroidApkInspector(app), settings, BuildConfig.VERSION_NAME, UpdateService.RELEASE_CERTIFICATE,
                 new File(app.getCacheDir(), UPDATE_DIRECTORY), System::currentTimeMillis);
+        this.releases = new ReleaseRepository(accounts, ReleaseClient::forProvider,
+                type -> AccountEndpoint.fromHostInput(type, null).orElseThrow());
+        this.releaseDownloads = new ReleaseDownloads(new AssetDownload(),
+                new MediaStoreDownloads(app.getContentResolver(), new SharedPreferencesKeyValueStore(app, STATE_FILE)),
+                new AndroidNetworkPolicy(app, settings),
+                Executors.newSingleThreadExecutor(WorkerThreads.named("gitmax-download", crashes::recordBackground)),
+                Executors.newSingleThreadExecutor(WorkerThreads.named("gitmax-download-close", crashes::recordBackground)),
+                () -> ReleaseDownloadService.start(app));
     }
 
     /**
@@ -249,6 +266,34 @@ public final class ServiceLocator {
     @NonNull
     public CiAlerts ciAlerts() {
         return ciAlerts;
+    }
+
+    /** Releases der Repos bei den Anbietern. */
+    @NonNull
+    public synchronized ReleaseRepository releases() {
+        return releases;
+    }
+
+    /** Ersetzt die Anbindung in Tests: Sie nutzt dann ein Test-Konto und einen Test-Server. */
+    @VisibleForTesting
+    public synchronized void replaceReleases(
+            @NonNull final ReleaseRepository replacement
+    ) {
+        releases = Objects.requireNonNull(replacement, "replacement");
+    }
+
+    /** Die laufenden Downloads aus Releases. */
+    @NonNull
+    public synchronized ReleaseDownloads releaseDownloads() {
+        return releaseDownloads;
+    }
+
+    /** Ersetzt die Downloads in Tests: Sie speichern dann in einen Ordner statt in den MediaStore. */
+    @VisibleForTesting
+    public synchronized void replaceReleaseDownloads(
+            @NonNull final ReleaseDownloads replacement
+    ) {
+        releaseDownloads = Objects.requireNonNull(replacement, "replacement");
     }
 
     /** Sucht, lädt und prüft neue Versionen der App. */
