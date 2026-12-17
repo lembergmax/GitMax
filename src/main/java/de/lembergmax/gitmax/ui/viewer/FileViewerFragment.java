@@ -699,7 +699,10 @@ public final class FileViewerFragment extends Fragment {
         final String insert = key.equals("⇥") ? indentUnit(editable) : key;
         final int start = Math.max(0, binding.code.getSelectionStart());
         final int end = Math.max(0, binding.code.getSelectionEnd());
-        editable.replace(Math.min(start, end), Math.max(start, end), insert);
+        final int from = Math.min(start, end);
+        editable.replace(from, Math.max(start, end), insert);
+        // Nach dem Ersetzen einer Auswahl bliebe das Eingefügte markiert, und der nächste Tastendruck überschriebe es.
+        binding.code.setSelection(from + insert.length());
     }
 
     /** Ein Tabulator, wenn die Datei Tabs zum Einrücken nutzt, sonst vier Leerzeichen. */

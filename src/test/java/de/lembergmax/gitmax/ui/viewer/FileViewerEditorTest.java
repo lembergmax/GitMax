@@ -129,6 +129,20 @@ public final class FileViewerEditorTest {
     }
 
     @Test
+    public void aKeyReplacesTheSelectionAndTabIndentsWithSpaces() {
+        editing(binding -> {
+            binding.code.setSelection(4, 0);
+
+            key(binding, "{").performClick();
+            assertEquals("{\n    zwei\ndrei\n", editorText(binding));
+
+            key(binding, "Tab").performClick();
+            assertEquals("{    \n    zwei\ndrei\n", editorText(binding));
+            assertTrue(enabled(binding, R.id.action_save));
+        });
+    }
+
+    @Test
     public void tabUsesATabInAFileThatIsIndentedWithTabs() throws Exception {
         write(repo, PATH, "a\n\tb\n");
 
