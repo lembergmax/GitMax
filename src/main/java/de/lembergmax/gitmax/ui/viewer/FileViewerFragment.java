@@ -1101,9 +1101,10 @@ public final class FileViewerFragment extends Fragment {
             final boolean force,
             final boolean thenCommit
     ) {
-        commitAfterSave = thenCommit;
         clearHighlights();
-        viewModel.save(String.valueOf(binding.code.getText()), force);
+        final boolean started = viewModel.save(String.valueOf(binding.code.getText()), force);
+        // Läuft schon ein Speichern, kommt der Wunsch nach dem Commit höchstens dazu; ein schlichtes „Speichern“ nimmt ihn nicht weg.
+        commitAfterSave = started ? thenCommit : commitAfterSave || thenCommit;
     }
 
     private void onSaveResult(

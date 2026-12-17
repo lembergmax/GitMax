@@ -220,15 +220,16 @@ public final class FileViewerViewModel extends AndroidViewModel {
      * Schreibt den Text zurück.
      *
      * @param force speichert auch, wenn die Datei seit dem Öffnen verändert wurde
+     * @return {@code false}, wenn nichts angestoßen wurde, weil schon ein Speichern läuft oder kein Text geladen ist
      */
-    public void save(
+    public boolean save(
             @NonNull final String newText,
             final boolean force
     ) {
         final TextFileIo.Result original = text;
         // Ein zweites Speichern vor dem Ende des ersten sähe den Stand von vorher und hielte die eigene Änderung für fremd.
         if (original == null || saving) {
-            return;
+            return false;
         }
         saving = true;
         services.io().execute(() -> {
@@ -251,6 +252,7 @@ public final class FileViewerViewModel extends AndroidViewModel {
                 publishSaved(new SaveResult(outcome, newText), updated);
             }
         });
+        return true;
     }
 
     private void publishSaved(

@@ -266,6 +266,23 @@ public final class FileViewerSavingTest {
     }
 
     @Test
+    public void aPlainSaveDuringSaveAndCommitDoesNotCancelTheCommit() {
+        open().onFragment(fragment -> {
+            final TestNavHostController navigation = navigationBelowTheRepo(fragment);
+            final AtomicReference<String> handedOver = commitRequests(fragment);
+            final FragmentFileViewerBinding binding = awaitEditor(fragment);
+            type(binding, "fertig\n");
+
+            tap(binding, R.id.action_save_and_commit);
+            tap(binding, R.id.action_save);
+
+            Screens.await(() -> PATH.equals(handedOver.get()));
+            assertEquals("fertig\n", disk(repo, PATH));
+            assertEquals(R.id.repoDetailFragment, navigation.getCurrentDestination().getId());
+        });
+    }
+
+    @Test
     public void saveAndCommitAfterTheWarningStillLeadsToTheCommit() {
         open().onFragment(fragment -> {
             final TestNavHostController navigation = navigationBelowTheRepo(fragment);
