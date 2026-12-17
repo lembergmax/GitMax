@@ -23,6 +23,7 @@ import de.lembergmax.gitmax.ops.OperationEntry;
 import de.lembergmax.gitmax.ops.OperationTexts;
 import de.lembergmax.gitmax.ui.FreshViewModels;
 import de.lembergmax.gitmax.ui.Screens;
+import de.lembergmax.gitmax.ui.Snackbars;
 import de.lembergmax.gitmax.ui.SyncRepos;
 import de.lembergmax.gitmax.ui.Taps;
 
@@ -240,7 +241,7 @@ public final class StashAndTagListTest {
 
         open(ListSources.TAGS, (fragment, root) -> {
             act(root, "v1", R.string.tags_push);
-            Taps.awaitSnackbar(fragment, text(R.string.tags_push_started));
+            Snackbars.await(fragment, text(R.string.tags_push_started));
             awaitOnServer(server, true);
 
             act(root, "v1", R.string.tags_delete_remote);
@@ -249,7 +250,7 @@ public final class StashAndTagListTest {
 
             act(root, "v1", R.string.tags_delete_remote);
             Taps.confirm(Taps.dialog());
-            Taps.awaitSnackbar(fragment, text(R.string.tags_delete_remote_started));
+            Snackbars.await(fragment, text(R.string.tags_delete_remote_started));
             awaitOnServer(server, false);
             assertTrue(AdvancedRepo.exists(repo, "refs/tags/v1"));
         });

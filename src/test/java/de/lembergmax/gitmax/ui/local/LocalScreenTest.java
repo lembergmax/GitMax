@@ -546,12 +546,16 @@ public final class LocalScreenTest {
                 && ((TextView) root.findViewById(R.id.empty_title)).getText().toString().equals(title));
     }
 
+    /** Die Kopfleiste zeigt die Zahl sofort, die Zeilen werden erst nach dem Vergleich im Hintergrund neu gebunden. */
     private static void awaitSelected(
             final Fragment fragment,
             final View root,
             final int count
     ) {
-        Screens.await(() -> title(root).equals(fragment.getString(R.string.local_selected_count, count)));
+        final String selected = fragment.getString(R.string.discover_row_selected);
+        Screens.await(() -> title(root).equals(fragment.getString(R.string.local_selected_count, count))
+                && Taps.items(root, R.id.list).stream()
+                        .filter(item -> selected.contentEquals(String.valueOf(ViewCompat.getStateDescription(item)))).count() == count);
     }
 
     private static String description(
