@@ -60,7 +60,7 @@ public final class Languages {
 
     /** Ordnet eine Sprache einer Wahl zu; unbekannte Sprachen gelten als „wie das System“. */
     @NonNull
-    static Choice choiceFor(
+    public static Choice choiceFor(
             @NonNull final String language
     ) {
         final String lower = language.toLowerCase(Locale.ROOT);

@@ -108,4 +108,8 @@
         <item quantity="one">%1$d Zeile kopiert</item>
         <item quantity="other">%1$d Zeilen kopiert</item>
     </plurals>
+    <plurals name="backup_imported_tokens">
+        <item quantity="one">Einstellungen importiert. Gib den Token für %1$d Konto unter Einstellungen › Konten neu ein.</item>
+        <item quantity="other">Einstellungen importiert. Gib die Token für %1$d Konten unter Einstellungen › Konten neu ein.</item>
+    </plurals>
 </resources>

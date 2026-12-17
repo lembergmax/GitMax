@@ -81,7 +81,7 @@
     <string name="accounts_empty_body">Verknüpfe GitHub oder GitLab, damit GitMax deine Repos findet.</string>
     <string name="accounts_connect">Konto verbinden</string>
     <string name="accounts_status_rejected">Token abgelehnt</string>
-    <string name="accounts_status_secret_lost">Token verloren</string>
+    <string name="accounts_status_secret_lost">Token fehlt</string>
     <string name="accounts_row_description">%1$s, %2$s</string>
     <string name="accounts_row_description_insecure">%1$s, %2$s (unverschlüsselt)</string>
 
@@ -140,7 +140,7 @@
     <string name="account_detail_error_email">Das ist keine gültige E-Mail-Adresse.</string>
     <string name="account_detail_banner_rejected">Der Anbieter hat den Token abgelehnt. Erneuere ihn, damit GitMax wieder auf deine Repos zugreifen kann.</string>
     <string name="account_detail_banner_insecure">Dieses Konto spricht den Server über unverschlüsseltes HTTP an. Token und Code kann jeder im Netz mitlesen. Nutze es nur in einem Netz, dem du vertraust.</string>
-    <string name="account_detail_banner_secret_lost">Der gespeicherte Token ist auf diesem Gerät nicht mehr lesbar. Erneuere ihn, um das Konto weiter zu nutzen.</string>
+    <string name="account_detail_banner_secret_lost">Für dieses Konto ist auf diesem Gerät kein lesbarer Token gespeichert. Erneuere ihn, um das Konto zu nutzen.</string>
 
     <!-- Fehler der Anbieter-APIs -->
     <string name="error_unauthorized">Der Anbieter hat den Token abgelehnt. Prüfe, ob er vollständig kopiert wurde, noch nicht abgelaufen ist und die nötigen Rechte hat.</string>
@@ -1358,4 +1358,27 @@
 
     <!-- Datei-Viewer: Obergrenze -->
     <string name="viewer_over_open_limit_body">Diese Datei ist %1$s groß. GitMax öffnet Dateien bis %2$s.</string>
+    <!-- Sicherung der Einstellungen -->
+    <string name="settings_backup_export">Einstellungen exportieren</string>
+    <string name="settings_backup_export_summary">In eine Datei sichern, ohne Token und SSH-Schlüssel</string>
+    <string name="settings_backup_import">Einstellungen importieren</string>
+    <string name="settings_backup_import_summary">Aus einer exportierten oder automatisch gesicherten Datei</string>
+    <string name="settings_backup_auto">Einstellungen automatisch sichern</string>
+    <string name="settings_backup_auto_hint">Hält %1$s aktuell, damit eine Neuinstallation sie wiederherstellen kann. Darin stehen Serveradressen, Kontonamen und Commit-E-Mails, keine Token; andere Apps mit Dateizugriff können sie lesen.</string>
+    <string name="settings_backup_auto_saved">Zuletzt gesichert %1$s.</string>
+    <string name="backup_export_done">Einstellungen exportiert.</string>
+    <string name="backup_export_failed">Die Datei ließ sich nicht schreiben.</string>
+    <string name="backup_import_unreadable">Das ist keine Einstellungsdatei von GitMax.</string>
+    <string name="backup_import_newer">Diese Datei stammt aus einer neueren GitMax-Version. Aktualisiere zuerst die App.</string>
+    <string name="backup_import_title">Einstellungen importieren?</string>
+    <string name="backup_import_confirm">Importieren</string>
+    <string name="backup_imported">Einstellungen importiert.</string>
+    <string name="backup_restore_title">Einstellungen wiederherstellen?</string>
+    <string name="backup_restore_intro">GitMax hat in %1$s gesicherte Einstellungen gefunden (gesichert %2$s).</string>
+    <string name="backup_restore_confirm">Wiederherstellen</string>
+    <string name="backup_restore_decline">Nicht wiederherstellen</string>
+    <string name="backup_preview_accounts">Konten (Token danach neu eingeben):</string>
+    <string name="backup_preview_folders">Arbeitsordner:</string>
+    <string name="backup_preview_insecure">%1$s (unverschlüsselt)</string>
+    <string name="backup_preview_more">Außerdem: Design, Sprache, Abruf und Repo-Einstellungen.</string>
 </resources>

@@ -116,9 +116,11 @@ Verlauf mit Filtern und Diff · Branches (wechseln, anlegen, umbenennen, lösche
 
 **Abruf im Hintergrund** (Einstellungen, standardmäßig aus): stündlich, alle sechs Stunden oder täglich, nur in ungemessenen Netzen, sofern du mobile Daten nicht erlaubst. Eine Benachrichtigung nennt die Repos mit neuen Commits; zusammengeführt wird nichts. Einzelne Repos lassen sich ausnehmen.
 
+**Einstellungen sichern:** *Exportieren* und *Importieren* in den Einstellungen, ohne Token und SSH-Schlüssel. Außerdem hält GitMax `Documents/gitmax-settings.json` von selbst aktuell (abschaltbar) und bietet nach einer Neuinstallation an, sie einzulesen. Konten kommen mit, ihren Token gibst du neu ein; SSH-Schlüssel, bekannte Server, das Signieren und der Verlauf sind nicht dabei.
+
 **Dateien:** Dateibaum mit Git-Markierungen, Viewer und einfacher Editor (Zeilennummern, Suchen und Ersetzen, Syntaxfärbung, Zeilenenden und BOM bleiben erhalten, Speichern atomar) und *Speichern und committen*. Markdown-Dateien öffnen als Vorschau (Bilder werden nicht geladen, HTML wird nicht ausgeführt), *In Dateien suchen* findet Text im ganzen Repo, und *Verlauf dieser Datei* zeigt die Commits, die sie geändert haben.
 
-**Einstellungen:** Arbeitsordner, Konten, SSH-Schlüssel, Design (System, Hell, Dunkel), Systemfarben, Sprache (System, English, Deutsch), *Nur im WLAN* für Übertragungen, Abruf im Hintergrund, *App-Sperre* (Fingerabdruck oder Geräte-PIN, fragt standardmäßig nach 5 Minuten erneut), *Commits signieren* und der Signierschlüssel, Updates, Lizenzen. Ist die App abgestürzt, zeigt *Letzter Absturz* den Bericht.
+**Einstellungen:** Arbeitsordner, Konten, SSH-Schlüssel, Design (System, Hell, Dunkel), Systemfarben, Sprache (System, English, Deutsch), *Nur im WLAN* für Übertragungen, Abruf im Hintergrund, *App-Sperre* (Fingerabdruck oder Geräte-PIN, fragt standardmäßig nach 5 Minuten erneut), *Commits signieren* und der Signierschlüssel, Updates, Export und Import all dessen, Lizenzen. Ist die App abgestürzt, zeigt *Letzter Absturz* den Bericht.
 
 ## Installieren
 
@@ -137,7 +139,7 @@ adb install -r build/outputs/apk/debug/GitMax-debug.apk
 
 Voraussetzungen: JDK 21 und das Android SDK (Plattform 36, Build-Tools 36.1.0); der SDK-Pfad steht in `local.properties` (`sdk.dir=…`). Unter Windows `gradlew.bat`. Ein signierter Release-Build braucht einen eigenen Keystore, siehe [Bauen und testen](#bauen-und-testen).
 
-> **Stand:** GitMax 0.8.3 ist eine frühe Fassung. Sie wurde auf einem Android-15-Emulator gegen lokale Testserver (HTTP und SSH) entwickelt und geprüft. Echte GitHub- und GitLab-Konten und echte Geräte werden noch getestet; rechne mit Ecken und Kanten und melde, was dir auffällt.
+> **Stand:** GitMax 0.9.0 ist eine frühe Fassung. Sie wurde auf einem Android-15-Emulator gegen lokale Testserver (HTTP und SSH) entwickelt und geprüft. Echte GitHub- und GitLab-Konten und echte Geräte werden noch getestet; rechne mit Ecken und Kanten und melde, was dir auffällt.
 
 ## Erste Schritte
 
@@ -174,6 +176,7 @@ flowchart TD
 
 - Token und SSH-Schlüssel liegen **ausschließlich** im `SecretVault`, verschlüsselt mit einem Android-Keystore-Schlüssel (AES-256-GCM, der Name des Geheimnisses ist als zusätzlich authentifizierte Daten gebunden). Sie stehen nie in Logs, Remote-URLs, `.git/config`, Backups oder Fehlermeldungen; Remote-Adressen werden von Zugangsdaten bereinigt.
 - Zugangsdaten gehen nur an den Host des Kontos, zu dem sie gehören; eine Weiterleitung auf einen fremden Host bekommt deinen Token nie. HTTP-Weiterleitungen werden nur für `GET` und nur auf demselben Host verfolgt.
+- Die automatische Sicherung der Einstellungen ist eine Textdatei ohne Geheimnisse in `Documents`. Darin stehen Serveradressen, Kontonamen und Commit-E-Mails, und andere Apps mit Dateizugriff können sie lesen; abschaltbar. Ein Import schaltet die App-Sperre nie aus und übernimmt keine Server-Schlüssel.
 - Cloud-Sicherung und Geräte-Übertragung sind ganz abgeschaltet (`allowBackup=false`, leere Extraktionsregeln). Die Eingabe einer SSH-Passphrase sperrt Bildschirmfotos.
 - Keine Analyse, keine Werbung. Stürzt GitMax ab, behält es einen Bericht auf dem Handy (Token und Schlüssel geschwärzt, soweit erkannt); er wird nie gesendet und verlässt die App nur, wenn du ihn kopierst. Netzwerkverkehr geht nur zu deinen Git-Servern, den Schnittstellen der Anbieter und, bei der Update-Suche einer veröffentlichten Version, zu GitHub (`api.github.com` und dessen Download-Server, ohne Konto und ohne Daten von dir; abschaltbar).
 - **HTTPS ist Standard und Regel.** Unverschlüsseltes `http://` gibt es nur für einen selbst gehosteten Server, der kein HTTPS anbietet: Du gibst ihn beim Verbinden als `http://adresse` ein, GitMax lässt dich die unverschlüsselte Verbindung bestätigen, und das Konto zeigt eine Warnung. Für github.com und gitlab.com geht es nie, und dein Token wird nie über HTTP an einen Server geschickt, den du nicht so verbunden hast.

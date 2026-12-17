@@ -45,6 +45,7 @@ public final class SettingsFragment extends Fragment {
     private AppSettings settings;
     private LockSettingsSection appLock;
     private SigningSettingsSection signing;
+    private BackupSettingsSection backup;
 
     public SettingsFragment() {
         super(R.layout.fragment_settings);
@@ -67,6 +68,7 @@ public final class SettingsFragment extends Fragment {
         appLock = new LockSettingsSection(this, ServiceLocator.from(requireContext()).appLock(), savedInstanceState);
         final ServiceLocator services = ServiceLocator.from(requireContext());
         signing = new SigningSettingsSection(this, services.settings(), services.sshKeys(), () -> openDeeper(R.id.sshKeysFragment));
+        backup = new BackupSettingsSection(this, this::showImported);
     }
 
     @Override
@@ -91,6 +93,7 @@ public final class SettingsFragment extends Fragment {
 
         appLock.bind(binding);
         signing.bind(binding);
+        backup.bind(binding);
 
         settings = ServiceLocator.from(requireContext()).settings();
         binding.rowTheme.icon.setImageResource(R.drawable.ic_dark_mode);
@@ -152,12 +155,18 @@ public final class SettingsFragment extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
+        refreshRows();
+    }
+
+    /** Bringt die Zeilen, die sich außerhalb dieses Bildschirms ändern können, auf den gespeicherten Stand. */
+    private void refreshRows() {
         renderBackgroundFetch(settings.backgroundFetch(), binding.switchWifiOnly.isChecked());
         renderUpdateRow();
         renderCrashRow();
         updateSummaries();
         appLock.render();
         signing.render();
+        backup.render();
     }
 
     @Override
@@ -172,8 +181,22 @@ public final class SettingsFragment extends Fragment {
     public void onDestroyView() {
         appLock.unbind();
         signing.unbind();
+        backup.unbind();
         binding = null;
         super.onDestroyView();
+    }
+
+    /** Nach einem Import stehen die Schalter und Zeilen noch auf dem alten Stand. */
+    private void showImported() {
+        if (binding == null) {
+            return;
+        }
+        binding.rowTheme.summary.setText(themeLabel(settings.themeMode()));
+        binding.switchSystemColors.setChecked(Appearance.systemColorsAvailable() && settings.systemColors());
+        binding.switchWifiOnly.setChecked(settings.wifiOnly());
+        binding.switchBackgroundMobile.setChecked(settings.backgroundFetchOnMobileData());
+        binding.switchUpdateCheck.setChecked(settings.checkForUpdates());
+        refreshRows();
     }
 
     /**

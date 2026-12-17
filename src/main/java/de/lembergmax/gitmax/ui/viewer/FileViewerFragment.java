@@ -47,8 +47,8 @@ import de.lembergmax.gitmax.domain.GitLfs;
 import de.lembergmax.gitmax.domain.markdown.MarkdownLink;
 import de.lembergmax.gitmax.domain.markdown.MarkdownParser;
 import de.lembergmax.gitmax.domain.syntax.SyntaxLanguage;
+import de.lembergmax.gitmax.storage.AppSettings;
 import de.lembergmax.gitmax.storage.RepoFiles;
-import de.lembergmax.gitmax.storage.SharedPreferencesKeyValueStore;
 import de.lembergmax.gitmax.storage.TextFileIo;
 import de.lembergmax.gitmax.ui.advanced.HistoryFragment;
 import de.lembergmax.gitmax.ui.common.Event;
@@ -84,9 +84,6 @@ public final class FileViewerFragment extends Fragment {
     /** Zeilennummer (ab 1), an der die Datei beim Öffnen steht. */
     public static final String ARG_LINE = "line";
 
-    private static final String STATE_FILE = "gitmax_state";
-    private static final String KEY_WRAP = "viewer.wrap";
-    private static final String KEY_PREVIEW = "viewer.markdown.preview";
     private static final String STATE_EDITING = "editing";
     private static final String STATE_DIRTY = "dirty";
     private static final String STATE_SOURCE_FORCED = "sourceForced";
@@ -98,7 +95,7 @@ public final class FileViewerFragment extends Fragment {
     private OnBackPressedCallback leaveGuard;
     private KeyListener editKeyListener;
     private HorizontalScrollView horizontalHolder;
-    private SharedPreferencesKeyValueStore preferences;
+    private AppSettings settings;
 
     private boolean editing;
     private boolean dirty;
@@ -165,9 +162,9 @@ public final class FileViewerFragment extends Fragment {
         currentMatch = -1;
         binding = FragmentFileViewerBinding.bind(view);
         viewModel = new ViewModelProvider(this).get(FileViewerViewModel.class);
-        preferences = new SharedPreferencesKeyValueStore(requireContext(), STATE_FILE);
-        wrap = !"0".equals(preferences.get(KEY_WRAP).orElse("1"));
-        previewWanted = !sourceForced && !"0".equals(preferences.get(KEY_PREVIEW).orElse("1"));
+        settings = ServiceLocator.from(requireContext()).settings();
+        wrap = settings.wrapLines();
+        previewWanted = !sourceForced && settings.markdownPreview();
         final String directory = requireArguments().getString(ARG_DIRECTORY);
         final String path = requireArguments().getString(ARG_PATH);
         if (directory == null || path == null) {
@@ -282,7 +279,7 @@ public final class FileViewerFragment extends Fragment {
             if (checked && wanted != previewWanted) {
                 previewWanted = wanted;
                 sourceForced = false;
-                preferences.put(KEY_PREVIEW, wanted ? "1" : "0");
+                settings.setMarkdownPreview(wanted);
                 refreshMode();
             }
         });
@@ -756,7 +753,7 @@ public final class FileViewerFragment extends Fragment {
             toggleFindBar(true);
         } else if (id == R.id.action_wrap) {
             wrap = !wrap;
-            preferences.put(KEY_WRAP, wrap ? "1" : "0");
+            settings.setWrapLines(wrap);
             applyWrap();
             refreshMenu();
         } else if (id == R.id.action_goto_line) {

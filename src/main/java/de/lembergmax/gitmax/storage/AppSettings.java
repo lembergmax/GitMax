@@ -56,8 +56,14 @@ public final class AppSettings {
     private static final String KEY_LOCK_LOST = "settings.app_lock_lost";
     private static final String KEY_SIGN_COMMITS = "settings.sign_commits";
     private static final String KEY_SIGNING_KEY = "settings.signing_key";
+    private static final String KEY_AUTO_BACKUP = "settings.auto_backup";
+    // Die beiden Schalter des Viewers liegen seit jeher unter diesen Namen mit „1“ und „0“.
+    private static final String KEY_WRAP_LINES = "viewer.wrap";
+    private static final String KEY_MARKDOWN_PREVIEW = "viewer.markdown.preview";
     private static final String TRUE = "true";
     private static final String FALSE = "false";
+    private static final String ON = "1";
+    private static final String OFF = "0";
 
     private final KeyValueStore store;
 
@@ -227,6 +233,39 @@ public final class AppSettings {
             @NonNull final String id
     ) {
         store.put(KEY_SIGNING_KEY, Objects.requireNonNull(id, "id"));
+    }
+
+    /** {@code true}, wenn die Einstellungen von selbst in eine Datei gesichert werden; standardmäßig an. */
+    public boolean autoBackup() {
+        return TRUE.equals(store.get(KEY_AUTO_BACKUP).orElse(TRUE));
+    }
+
+    public void setAutoBackup(
+            final boolean enabled
+    ) {
+        store.put(KEY_AUTO_BACKUP, enabled ? TRUE : FALSE);
+    }
+
+    /** {@code true}, wenn Viewer und Editor lange Zeilen umbrechen; standardmäßig an. */
+    public boolean wrapLines() {
+        return !OFF.equals(store.get(KEY_WRAP_LINES).orElse(ON));
+    }
+
+    public void setWrapLines(
+            final boolean enabled
+    ) {
+        store.put(KEY_WRAP_LINES, enabled ? ON : OFF);
+    }
+
+    /** {@code true}, wenn der Viewer Markdown zuerst als Vorschau zeigt; standardmäßig an. */
+    public boolean markdownPreview() {
+        return !OFF.equals(store.get(KEY_MARKDOWN_PREVIEW).orElse(ON));
+    }
+
+    public void setMarkdownPreview(
+            final boolean enabled
+    ) {
+        store.put(KEY_MARKDOWN_PREVIEW, enabled ? ON : OFF);
     }
 
     /** {@code true}, solange noch nicht gemeldet wurde, dass sich die Sperre ohne Bildschirmsperre ausgeschaltet hat. */

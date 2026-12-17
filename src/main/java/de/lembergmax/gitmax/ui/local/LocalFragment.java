@@ -22,6 +22,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 
 import de.lembergmax.gitmax.R;
+import de.lembergmax.gitmax.ui.backup.RestoreOffer;
 import de.lembergmax.gitmax.databinding.FragmentLocalBinding;
 import de.lembergmax.gitmax.storage.StoragePermission;
 import de.lembergmax.gitmax.ui.common.Event;
@@ -56,6 +57,7 @@ public final class LocalFragment extends Fragment {
     private OnBackPressedCallback leaveSelection;
     private boolean updateAllPending;
     private boolean updatingChips;
+    private RestoreOffer restoreOffer;
 
     public LocalFragment() {
         super(R.layout.fragment_local);
@@ -67,6 +69,11 @@ public final class LocalFragment extends Fragment {
     ) {
         super.onCreate(savedInstanceState);
         notificationGate = new NotificationGate(this);
+        restoreOffer = new RestoreOffer(this, () -> {
+            if (binding != null) {
+                viewModel.refresh();
+            }
+        });
         setEnterTransition(Motion.fadeThrough(requireContext()));
         setExitTransition(Motion.fadeThrough(requireContext()));
         setReenterTransition(Motion.fadeThrough(requireContext()));
@@ -164,10 +171,12 @@ public final class LocalFragment extends Fragment {
     public void onResume() {
         super.onResume();
         viewModel.refresh();
+        restoreOffer.check();
     }
 
     @Override
     public void onDestroyView() {
+        restoreOffer.dismiss();
         binding = null;
         adapter = null;
         super.onDestroyView();
