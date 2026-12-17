@@ -181,6 +181,50 @@ public final class ReleaseClientTest {
     }
 
     @Test
+    public void gitlabWebPagesThatTakeNoTokenAreLoadedThroughTheApi() {
+        final AccountEndpoint endpoint = AccountEndpoint.fromHostInput(ProviderType.GITLAB, "git.example.org").orElseThrow();
+        final String web = "https://git.example.org/";
+        final String api = "https://git.example.org/api/v4/projects/";
+        final String secret = "0123456789abcdef0123456789abcdef";
+        final Map<String, String> expected = Map.of(
+                web + "gruppe/unter/app/uploads/" + secret + "/app%20x.apk",
+                api + "gruppe%2Funter%2Fapp/uploads/" + secret + "/app%20x.apk",
+                web + "gruppe/app/-/uploads/" + secret + "/a.apk", api + "gruppe%2Fapp/uploads/" + secret + "/a.apk",
+                web + "-/project/42/uploads/" + secret + "/a.apk", api + "42/uploads/" + secret + "/a.apk",
+                web + "gruppe/app/-/jobs/5/artifacts/download", api + "gruppe%2Fapp/jobs/5/artifacts",
+                web + "gruppe/app/-/jobs/5/artifacts/raw/out/app.apk", api + "gruppe%2Fapp/jobs/5/artifacts/out/app.apk",
+                web + "gruppe/app/-/jobs/5/artifacts/file/out/app.apk?inline=false",
+                api + "gruppe%2Fapp/jobs/5/artifacts/out/app.apk",
+                web + "gruppe/app/-/jobs/artifacts/release%2F1.0/download?job=build",
+                api + "gruppe%2Fapp/jobs/artifacts/release%2F1.0/download?job=build",
+                web + "gruppe/app/-/jobs/artifacts/main/raw/out/app.apk?job=build",
+                api + "gruppe%2Fapp/jobs/artifacts/main/raw/out/app.apk?job=build");
+
+        expected.forEach((page, address) -> assertEquals(page, address, planFor(endpoint, "geheim", page).url()));
+        for (final String unchanged : List.of(
+                web + "gruppe/app/-/jobs/artifacts/main/download",
+                web + "gruppe/app/-/releases/v1/downloads/app.apk",
+                web + "api/v4/projects/1/packages/generic/app/1.0/app.apk",
+                web + "gruppe/app/uploads/kurz/a.apk",
+                "https://andere.example.org/gruppe/app/uploads/" + secret + "/a.apk",
+                web + "a b")) {
+            assertEquals(unchanged, planFor(endpoint, "geheim", unchanged).url());
+        }
+        // Ohne Anmeldung bleibt es bei der Seite: Öffentliche Projekte geben die Datei dort her.
+        final String page = web + "gruppe/app/-/jobs/5/artifacts/download";
+        assertEquals(page, planFor(endpoint, "", page).url());
+    }
+
+    private static DownloadPlan planFor(
+            final AccountEndpoint endpoint,
+            final String token,
+            final String url
+    ) {
+        return client(ProviderType.GITLAB).plan(endpoint, token, PROJECT,
+                new ReleaseAsset("1", "a", "a", ReleaseAsset.UNKNOWN_SIZE, url, ""));
+    }
+
+    @Test
     public void refusalsKeepTheirKind() {
         server.on("/repos/max/app/releases", FakeServer.Reply.status(403, "{}", Map.of("X-RateLimit-Remaining", "0")));
 

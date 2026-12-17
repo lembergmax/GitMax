@@ -15,6 +15,9 @@ import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * {@link ReleaseClient} für GitLab, öffentlich und selbst gehostet. Die Dateien eines Releases sind dort Verweise, die auch auf
@@ -24,6 +27,16 @@ import java.util.Map;
 final class GitlabReleaseClient implements ReleaseClient {
 
     private static final String CONTEXT = "GitLab releases";
+
+    /** Eine hochgeladene Datei eines Projekts, mit dem Pfad oder der Nummer des Projekts. */
+    private static final Pattern UPLOAD = Pattern.compile(
+            "^/(?:-/project/(?<id>\\d+)|(?<project>.+?))(?:/-)?/uploads/(?<secret>[0-9a-f]{32})/(?<file>[^/]+)$");
+    /** Die Artefakte eines bestimmten Jobs: das Archiv oder eine Datei daraus. */
+    private static final Pattern JOB_ARTIFACTS = Pattern.compile(
+            "^/(?<project>.+?)/-/jobs/(?<job>\\d+)/artifacts/(?:download|(?:raw|file)/(?<file>.+))$");
+    /** Die Artefakte des letzten Jobs eines Namens auf einem Branch oder Tag; der Name steht in der Abfrage. */
+    private static final Pattern LATEST_ARTIFACTS = Pattern.compile(
+            "^/(?<project>.+?)/-/jobs/artifacts/(?<ref>.+?)/(?:download|raw/(?<file>.+))$");
 
     @NonNull
     @Override
@@ -60,14 +73,64 @@ final class GitlabReleaseClient implements ReleaseClient {
             @NonNull final ReleaseAsset asset
     ) {
         // Ein GitLab hinter einem Proxy nennt oft das falsche Schema (siehe BaseProviderClient.alignScheme).
+        final String url = BaseProviderClient.alignScheme(asset.url(), endpoint);
         return new DownloadPlan(
-                BaseProviderClient.alignScheme(asset.url(), endpoint),
+                token.isEmpty() ? url : apiAddress(endpoint, url).orElse(url),
                 Map.of("Accept", "*/*"),
                 token.isEmpty() ? Map.of() : Map.of("PRIVATE-TOKEN", token),
                 token.isEmpty() ? "" : endpoint.apiBaseUrl(),
                 asset.fileName(),
                 asset.size(),
                 asset.sha256());
+    }
+
+    /**
+     * Seiten der Weboberfläche nehmen keinen Token an: Bei privaten Projekten käme statt der Datei die Anmeldeseite. Für
+     * hochgeladene Dateien (ab GitLab 17.4) und Job-Artefakte gibt es dieselbe Datei über die API; dorthin wird umgeschrieben,
+     * wenn der Verweis auf den Server des Kontos zeigt.
+     */
+    private static Optional<String> apiAddress(
+            final AccountEndpoint endpoint,
+            final String url
+    ) {
+        final String web = endpoint.webBaseUrl() + "/";
+        if (!url.regionMatches(true, 0, web, 0, web.length())) {
+            return Optional.empty();
+        }
+        final URI address;
+        try {
+            address = new URI(url);
+        } catch (final URISyntaxException malformed) {
+            return Optional.empty();
+        }
+        final String path = address.getRawPath();
+        final String projects = endpoint.apiBaseUrl() + "/projects/";
+        final Matcher upload = UPLOAD.matcher(path);
+        if (upload.matches()) {
+            final String project = upload.group("id") != null ? upload.group("id") : encodedAgain(upload.group("project"));
+            return Optional.of(projects + project + "/uploads/" + upload.group("secret") + "/" + upload.group("file"));
+        }
+        final Matcher job = JOB_ARTIFACTS.matcher(path);
+        if (job.matches()) {
+            final String file = job.group("file");
+            return Optional.of(projects + encodedAgain(job.group("project")) + "/jobs/" + job.group("job") + "/artifacts"
+                    + (file == null ? "" : "/" + file));
+        }
+        final Matcher latest = LATEST_ARTIFACTS.matcher(path);
+        final String query = address.getRawQuery();
+        if (latest.matches() && query != null && query.startsWith("job=")) {
+            final String file = latest.group("file");
+            return Optional.of(projects + encodedAgain(latest.group("project")) + "/jobs/artifacts/"
+                    + encodedAgain(latest.group("ref")) + (file == null ? "/download" : "/raw/" + file) + "?" + query);
+        }
+        return Optional.empty();
+    }
+
+    /** Ein Stück eines Pfads als ein einziger Wert: Schrägstriche werden zu {@code %2F}. */
+    private static String encodedAgain(
+            final String encodedPath
+    ) {
+        return ForgeRequests.encode(URI.create("/" + encodedPath).getPath().substring(1));
     }
 
     private static List<ReleaseAsset> links(

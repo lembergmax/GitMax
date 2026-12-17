@@ -197,7 +197,8 @@ public final class ReleaseDownloadService extends Service {
             final String channel
     ) {
         return new NotificationCompat.Builder(this, channel)
-                .setSmallIcon(R.drawable.ic_download)
+                // Ohne Theme-Farbe: Die Systemleiste kann Attribute der App nicht auflösen.
+                .setSmallIcon(R.drawable.ic_stat_download)
                 .setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class),
                         PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
     }
