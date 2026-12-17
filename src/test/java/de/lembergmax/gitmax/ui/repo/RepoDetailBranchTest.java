@@ -30,6 +30,7 @@ import de.lembergmax.gitmax.ops.OperationOutcome;
 import de.lembergmax.gitmax.ui.AllFilesAccessShadow;
 import de.lembergmax.gitmax.ui.FreshViewModels;
 import de.lembergmax.gitmax.ui.Screens;
+import de.lembergmax.gitmax.ui.Snackbars;
 
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.transport.URIish;
@@ -91,9 +92,9 @@ public final class RepoDetailBranchTest {
 
             choices.performItemClick(null, 1, 1L);
 
+            Snackbars.await(fragment, fragment.getString(R.string.repo_switched, "feature"));
             Screens.await(() -> currentBranch().equals("feature"));
             Screens.await(() -> branchText(binding).equals("feature"));
-            Screens.await(() -> snackbarText(fragment.requireActivity()).equals(fragment.getString(R.string.repo_switched, "feature")));
         });
     }
 
@@ -139,8 +140,7 @@ public final class RepoDetailBranchTest {
 
             dialog.getListView().performItemClick(null, 1, 1L);
 
-            final String dirty = fragment.getString(R.string.op_failure_dirty_tree);
-            Screens.await(() -> snackbarText(fragment.requireActivity()).startsWith(dirty));
+            Snackbars.awaitStartingWith(fragment, fragment.getString(R.string.op_failure_dirty_tree));
             assertEquals("main", currentBranch());
             assertEquals("ungesichert\n", read("datei.txt"));
         });
