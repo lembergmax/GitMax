@@ -114,8 +114,21 @@ final class RepoScreen {
             final Taps.Screen screen
     ) {
         try (FragmentScenario<RepoDetailFragment> scenario = Screens.launch(RepoDetailFragment.class, arguments(repo))) {
-            scenario.onFragment(fragment -> Taps.run(screen, fragment, fragment.requireView()));
+            scenario.onFragment(fragment -> {
+                awaitLoaded(fragment.requireView());
+                Taps.run(screen, fragment, fragment.requireView());
+            });
         }
+    }
+
+    /**
+     * Wartet, bis nichts mehr lädt. Beim Öffnen wird zweimal geladen (ViewModel und {@code onResume}); ein Test, der schon nach
+     * dem ersten Ergebnis am Repo umbaut, änderte sonst, was das zweite gerade liest.
+     */
+    private static void awaitLoaded(
+            final View root
+    ) {
+        Screens.await(() -> root.findViewById(R.id.progress).getVisibility() == View.INVISIBLE);
     }
 
     static Bundle arguments(

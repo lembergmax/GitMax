@@ -119,8 +119,18 @@ final class LocalScreen {
             final Taps.Screen screen
     ) {
         try (FragmentScenario<LocalFragment> scenario = Screens.launch(LocalFragment.class)) {
-            scenario.onFragment(fragment -> Taps.run(screen, fragment, fragment.requireView()));
+            scenario.onFragment(fragment -> {
+                awaitLoaded(fragment.requireView());
+                Taps.run(screen, fragment, fragment.requireView());
+            });
         }
+    }
+
+    /** Wartet, bis nichts mehr lädt: Sonst läse ein noch laufendes Laden, was der Test gerade umbaut. */
+    private static void awaitLoaded(
+            final View root
+    ) {
+        Screens.await(() -> root.findViewById(R.id.progress).getVisibility() == View.INVISIBLE);
     }
 
     /* Zeilen und Kopfleiste ------------------------------------------------------------------------ */
