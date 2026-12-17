@@ -86,6 +86,32 @@ public final class FileViewerImageTest {
         });
     }
 
+    @Test
+    public void anImageThatIsStillAnLfsPointerSaysSo() throws Exception {
+        final String pointer = "version https://git-lfs.github.com/spec/v1\noid sha256:" + "a".repeat(64) + "\nsize 5000000\n";
+        write(repo, "foto.jpg", pointer);
+
+        ViewerScreens.open(repo, "foto.jpg").onFragment(fragment -> {
+            final FragmentFileViewerBinding binding = awaitText(fragment);
+
+            assertEquals(View.VISIBLE, binding.textScroll.getVisibility());
+            assertEquals(View.GONE, binding.image.getVisibility());
+            assertTrue(binding.hint.getText().toString(), binding.hint.getText().toString().contains("LFS pointer"));
+            assertEquals(pointer, editorText(binding));
+        });
+    }
+
+    @Test
+    public void aDamagedImageIsABinaryFileAndNotMissing() throws Exception {
+        write(repo, "kaputt.png", new byte[] {(byte) 0x89, 'P', 'N', 'G', 0, 0, 0, 1});
+
+        ViewerScreens.open(repo, "kaputt.png").onFragment(fragment -> {
+            final FragmentFileViewerBinding binding = awaitInfo(fragment);
+
+            assertEquals("Binary file", binding.infoTitle.getText().toString());
+        });
+    }
+
     private static Bitmap shown(
             final FragmentFileViewerBinding binding
     ) {

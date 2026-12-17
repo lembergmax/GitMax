@@ -275,7 +275,7 @@ public final class FileViewerViewModel extends AndroidViewModel {
         services.io().execute(() -> {
             UiState loaded = new UiState(Content.ERROR, file, null, null, file.length());
             try {
-                loaded = isImage(file) ? imageState() : textState(limit);
+                loaded = isImage(file) ? imageState(limit) : textState(limit);
             } catch (final IOException unreadable) {
                 loaded = new UiState(Content.ERROR, file, null, null, file.length());
             } finally {
@@ -306,7 +306,9 @@ public final class FileViewerViewModel extends AndroidViewModel {
         }
     }
 
-    private UiState imageState() {
+    private UiState imageState(
+            final long limit
+    ) throws IOException {
         final BitmapFactory.Options bounds = new BitmapFactory.Options();
         bounds.inJustDecodeBounds = true;
         BitmapFactory.decodeFile(file.getAbsolutePath(), bounds);
@@ -317,9 +319,8 @@ public final class FileViewerViewModel extends AndroidViewModel {
         }
         options.inSampleSize = sample;
         final Bitmap bitmap = BitmapFactory.decodeFile(file.getAbsolutePath(), options);
-        return bitmap == null
-                ? new UiState(Content.ERROR, file, null, null, file.length())
-                : new UiState(Content.IMAGE, file, null, bitmap, file.length());
+        // Kein lesbares Bild heißt nicht, dass die Datei fehlt: etwa ein noch nicht geladener LFS-Zeiger oder ein beschädigtes Bild.
+        return bitmap == null ? textState(limit) : new UiState(Content.IMAGE, file, null, bitmap, file.length());
     }
 
     private static boolean isImage(
