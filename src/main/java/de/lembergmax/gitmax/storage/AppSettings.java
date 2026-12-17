@@ -5,6 +5,7 @@ import androidx.annotation.NonNull;
 import de.lembergmax.gitmax.domain.model.LockTimeout;
 
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Einstellungen der App als Ganzes (nicht je Repo oder Konto): Darstellung, Netzwerk und App-Sperre. Nichts davon ist geheim.
@@ -53,6 +54,8 @@ public final class AppSettings {
     private static final String KEY_APP_LOCK = "settings.app_lock";
     private static final String KEY_LOCK_TIMEOUT = "settings.app_lock_timeout";
     private static final String KEY_LOCK_LOST = "settings.app_lock_lost";
+    private static final String KEY_SIGN_COMMITS = "settings.sign_commits";
+    private static final String KEY_SIGNING_KEY = "settings.signing_key";
     private static final String TRUE = "true";
     private static final String FALSE = "false";
 
@@ -201,6 +204,29 @@ public final class AppSettings {
             @NonNull final LockTimeout timeout
     ) {
         store.put(KEY_LOCK_TIMEOUT, Objects.requireNonNull(timeout, "timeout").name());
+    }
+
+    /** {@code true}, wenn neue Commits mit einem SSH-Schlüssel signiert werden; standardmäßig aus. */
+    public boolean signCommits() {
+        return TRUE.equals(store.get(KEY_SIGN_COMMITS).orElse(FALSE));
+    }
+
+    public void setSignCommits(
+            final boolean enabled
+    ) {
+        store.put(KEY_SIGN_COMMITS, enabled ? TRUE : FALSE);
+    }
+
+    /** Kennung des SSH-Schlüssels zum Signieren; leer, solange keiner gewählt ist. */
+    @NonNull
+    public Optional<String> signingKeyId() {
+        return store.get(KEY_SIGNING_KEY);
+    }
+
+    public void setSigningKeyId(
+            @NonNull final String id
+    ) {
+        store.put(KEY_SIGNING_KEY, Objects.requireNonNull(id, "id"));
     }
 
     /** {@code true}, solange noch nicht gemeldet wurde, dass sich die Sperre ohne Bildschirmsperre ausgeschaltet hat. */

@@ -17,6 +17,8 @@ import de.lembergmax.gitmax.git.JgitAdvanced;
 import de.lembergmax.gitmax.git.JgitEngine;
 import de.lembergmax.gitmax.git.PartialClone;
 import de.lembergmax.gitmax.git.RepoStatusReader;
+import de.lembergmax.gitmax.git.signing.CommitSigning;
+import de.lembergmax.gitmax.git.signing.StoredSigningKeys;
 import de.lembergmax.gitmax.git.ssh.KnownHostsStore;
 import de.lembergmax.gitmax.git.ssh.SshKeyStore;
 import de.lembergmax.gitmax.git.ssh.SshTransports;
@@ -132,6 +134,7 @@ public final class ServiceLocator {
         this.repoRemover = new RepoRemover(workspace, repoSettings);
         this.sshKeys = new SshKeyStore(new SharedPreferencesKeyValueStore(app, STATE_FILE), vault,
                 System::currentTimeMillis, () -> UUID.randomUUID().toString());
+        CommitSigning.install(new StoredSigningKeys(settings, sshKeys));
         this.knownHosts = new KnownHostsStore(new SharedPreferencesKeyValueStore(app, STATE_FILE), System::currentTimeMillis);
         final SshTransports transports = new SshTransports(new File(app.getFilesDir(), SSH_HOME), sshKeys, knownHosts);
         this.engine = new JgitEngine(new AccountCredentials(accounts), JgitEngine::isSharedStoragePath, cloneJournal,

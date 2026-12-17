@@ -232,6 +232,8 @@ public final class OperationTexts {
                 return R.string.op_failure_metered;
             case REQUEST_OUTDATED:
                 return R.string.op_failure_request_outdated;
+            case SIGNING_FAILED:
+                return R.string.op_failure_signing;
             case LFS_MISSING:
                 return R.string.op_failure_lfs_missing;
             case REMOTE_CHANGED:

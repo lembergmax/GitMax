@@ -119,6 +119,14 @@ public final class SshKeysViewModel extends AndroidViewModel {
         });
     }
 
+    /** {@code true}, wenn mit diesem Schlüssel Commits signiert werden. */
+    public boolean signsCommits(
+            @NonNull final SshKeyInfo key
+    ) {
+        return services.settings().signCommits()
+                && services.settings().signingKeyId().filter(key.id()::equals).isPresent();
+    }
+
     /** Die verknüpften Konten, bei denen sich der Schlüssel hinterlegen lässt. */
     @NonNull
     public List<Account> accounts() {

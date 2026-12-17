@@ -7,6 +7,7 @@ import androidx.annotation.NonNull;
 import de.lembergmax.gitmax.BuildConfig;
 import de.lembergmax.gitmax.domain.GitFailureException;
 import de.lembergmax.gitmax.domain.HostKeyRejectedException;
+import de.lembergmax.gitmax.domain.SigningFailedException;
 import de.lembergmax.gitmax.domain.model.HostKeyChallenge;
 import de.lembergmax.gitmax.domain.model.GitFailureKind;
 
@@ -70,6 +71,11 @@ public final class GitErrorMapper {
         }
         if (failure instanceof GitFailureException already) {
             return already;
+        }
+        // Vor dem Abbruch geprüft: Auch ein Signierfehler mitten in einem abgebrochenen Vorgang braucht seinen Hinweis.
+        final SigningFailedException signing = causeOf(failure, SigningFailedException.class);
+        if (signing != null) {
+            return new GitFailureException(GitFailureKind.SIGNING_FAILED, signing.getMessage(), failure);
         }
         // SocketTimeoutException und JGits „Read timed out“ sind ebenfalls InterruptedIOExceptions, aber kein Abbruch durch den
         // Nutzer: Sonst erschiene ein hängender Server als „Abgebrochen“ und der Vorgang würde nicht wiederholt.
