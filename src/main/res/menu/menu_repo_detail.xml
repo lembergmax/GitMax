@@ -70,6 +70,17 @@
         android:visible="false"
         app:showAsAction="never" />
     <item
+        android:id="@+id/action_ci"
+        android:title="@string/ci_title_github"
+        android:visible="false"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_ci_alert"
+        android:checkable="true"
+        android:title="@string/ci_repo_menu_alert"
+        android:visible="false"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_open_web"
         android:title="@string/repo_menu_open_web"
         android:visible="false"

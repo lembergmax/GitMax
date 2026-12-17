@@ -9,15 +9,18 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.InterruptedIOException;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
+import java.util.function.BooleanSupplier;
 
 /**
  * Sehr schmaler HTTP-Helfer auf Basis von {@link HttpURLConnection}, bewusst ohne Fremdbibliothek
@@ -32,6 +35,7 @@ final class Http {
     private static final String LOG_TAG = "GitMaxHttp";
     private static final String USER_AGENT = "GitMax";
     private static final int MAX_REDIRECTS = 3;
+    private static final int MAX_ERROR_BYTES = 16 * 1024;
 
     private Http() {
     }
@@ -194,6 +198,186 @@ final class Http {
         } finally {
             connection.disconnect();
         }
+    }
+
+    /**
+     * Das Ende einer möglicherweise sehr großen Antwort.
+     *
+     * @param status   Status der letzten Antwort
+     * @param bytes    bei Erfolg die letzten Bytes, sonst der Anfang des Fehlerrumpfs
+     * @param cut      vor {@code bytes} fehlt etwas
+     * @param tooLarge die Antwort ist größer als erlaubt, {@code bytes} ist dann leer
+     * @param foreign  die Antwort kam nach einer Weiterleitung von einem anderen Ursprung
+     * @param headers  Header der letzten Antwort
+     */
+    record Tail(
+            int status,
+            @NonNull byte[] bytes,
+            boolean cut,
+            boolean tooLarge,
+            boolean foreign,
+            @NonNull Map<String, List<String>> headers
+    ) {
+
+        boolean isSuccess() {
+            return status >= 200 && status < 300;
+        }
+    }
+
+    /**
+     * Ein {@code GET}, der nur das Ende der Antwort behält. Anders als {@link #get} folgt er auch Weiterleitungen zu anderen
+     * Hosts, denn Protokolle liegen oft in einem Dateispeicher. Die mitgegebenen Header (mit der Anmeldung) gehen dabei nur an
+     * den Ursprung von {@code url}: Sobald eine Weiterleitung ihn verlässt, fallen sie für alle weiteren Schritte weg.
+     *
+     * @param maxBytes      so viel vom Ende bleibt höchstens
+     * @param maxTotalBytes größere Antworten werden nicht zu Ende geladen
+     * @param cancelled     bricht das Laden ab
+     */
+    @NonNull
+    static Tail getTail(
+            @NonNull final String url,
+            @NonNull final Map<String, String> headers,
+            final int maxBytes,
+            final long maxTotalBytes,
+            @NonNull final BooleanSupplier cancelled,
+            final int readTimeoutMs
+    ) throws IOException {
+        final URL first = new URL(url);
+        URL current = first;
+        Map<String, String> sent = headers;
+        boolean foreign = false;
+        for (int hop = 0; ; hop += 1) {
+            final HttpURLConnection connection = (HttpURLConnection) current.openConnection();
+            try {
+                connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
+                connection.setReadTimeout(readTimeoutMs);
+                connection.setInstanceFollowRedirects(false);
+                connection.setRequestProperty("User-Agent", USER_AGENT);
+                for (final Map.Entry<String, String> header : sent.entrySet()) {
+                    connection.setRequestProperty(header.getKey(), header.getValue());
+                }
+                final int status = connection.getResponseCode();
+                final URL next = hop < MAX_REDIRECTS
+                        ? redirectTarget(first, current, status, connection.getHeaderField("Location")) : null;
+                if (next != null) {
+                    if (!sameOrigin(current, next)) {
+                        sent = Map.of();
+                        foreign = true;
+                    }
+                    current = next;
+                    continue;
+                }
+                final Map<String, List<String>> received = copyHeaders(connection.getHeaderFields());
+                if (status < 200 || status >= 300) {
+                    Log.w(LOG_TAG, "GET " + hostAndPath(current.toString()) + " -> HTTP " + status);
+                    final byte[] error = status >= 400 ? readStart(connection.getErrorStream()) : new byte[0];
+                    return new Tail(status, error, false, false, foreign, received);
+                }
+                return readEnd(connection.getInputStream(), status, maxBytes, maxTotalBytes, cancelled, foreign, received);
+            } catch (final IOException failure) {
+                if (!foreign) {
+                    throw failure;
+                }
+                // Die Adresse des Speichers trägt eine Signatur; sie darf in keiner Meldung und keinem Protokoll stehen.
+                throw new IOException("Download from " + current.getHost() + " failed (" + failure.getClass().getSimpleName() + ")");
+            } finally {
+                connection.disconnect();
+            }
+        }
+    }
+
+    /** Das Ziel einer Weiterleitung; nach {@code http} nur, wenn schon die erste Anfrage unverschlüsselt war. */
+    @Nullable
+    private static URL redirectTarget(
+            @NonNull final URL first,
+            @NonNull final URL current,
+            final int status,
+            @Nullable final String location
+    ) {
+        final boolean redirect = status == 301 || status == 302 || status == 303 || status == 307 || status == 308;
+        if (!redirect || location == null) {
+            return null;
+        }
+        final URL next;
+        try {
+            next = new URL(current, location);
+        } catch (final IOException malformed) {
+            return null;
+        }
+        final boolean allowed = "https".equals(next.getProtocol())
+                || "http".equals(next.getProtocol()) && "http".equals(first.getProtocol());
+        return allowed ? next : null;
+    }
+
+    private static boolean sameOrigin(
+            @NonNull final URL one,
+            @NonNull final URL other
+    ) {
+        return one.getProtocol().equals(other.getProtocol())
+                && one.getHost().equalsIgnoreCase(other.getHost())
+                && one.getPort() == other.getPort();
+    }
+
+    @NonNull
+    private static Tail readEnd(
+            @NonNull final InputStream source,
+            final int status,
+            final int maxBytes,
+            final long maxTotalBytes,
+            @NonNull final BooleanSupplier cancelled,
+            final boolean foreign,
+            @NonNull final Map<String, List<String>> headers
+    ) throws IOException {
+        // Ein Ringpuffer: Es zählt nur, was zuletzt kam, und das Protokoll kann größer als der Speicher sein.
+        final byte[] ring = new byte[maxBytes];
+        final byte[] chunk = new byte[8192];
+        long total = 0L;
+        int position = 0;
+        try (InputStream stream = source) {
+            int read;
+            while ((read = stream.read(chunk)) != -1) {
+                if (cancelled.getAsBoolean()) {
+                    throw new InterruptedIOException("Download cancelled");
+                }
+                total += read;
+                if (total > maxTotalBytes) {
+                    return new Tail(status, new byte[0], true, true, foreign, headers);
+                }
+                int offset = 0;
+                while (offset < read) {
+                    final int count = Math.min(read - offset, maxBytes - position);
+                    System.arraycopy(chunk, offset, ring, position, count);
+                    position = (position + count) % maxBytes;
+                    offset += count;
+                }
+            }
+        }
+        if (total <= maxBytes) {
+            return new Tail(status, Arrays.copyOf(ring, (int) total), false, false, foreign, headers);
+        }
+        final byte[] tail = new byte[maxBytes];
+        System.arraycopy(ring, position, tail, 0, maxBytes - position);
+        System.arraycopy(ring, 0, tail, maxBytes - position, position);
+        return new Tail(status, tail, true, false, foreign, headers);
+    }
+
+    /** Höchstens der Anfang eines Fehlerrumpfs: Mehr braucht keine Meldung. */
+    @NonNull
+    private static byte[] readStart(
+            @Nullable final InputStream source
+    ) throws IOException {
+        if (source == null) {
+            return new byte[0];
+        }
+        final byte[] start = new byte[MAX_ERROR_BYTES];
+        int filled = 0;
+        try (InputStream stream = source) {
+            int read;
+            while (filled < start.length && (read = stream.read(start, filled, start.length - filled)) != -1) {
+                filled += read;
+            }
+        }
+        return Arrays.copyOf(start, filled);
     }
 
     @NonNull

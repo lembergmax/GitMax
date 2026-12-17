@@ -496,7 +496,7 @@ final class GithubForge implements ForgeClient {
         return BaseProviderClient.parseArray(ForgeRequests.body(url, headers(token), token, context), context);
     }
 
-    private static String repo(
+    static String repo(
             final AccountEndpoint endpoint,
             final String project
     ) {
@@ -514,7 +514,7 @@ final class GithubForge implements ForgeClient {
         return path.toString();
     }
 
-    private static Map<String, String> headers(
+    static Map<String, String> headers(
             final String token
     ) {
         return Map.of(

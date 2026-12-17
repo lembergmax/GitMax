@@ -42,6 +42,8 @@ import de.lembergmax.gitmax.ui.advanced.AdvancedFragment;
 import de.lembergmax.gitmax.ui.advanced.ConflictsFragment;
 import de.lembergmax.gitmax.ui.advanced.DiffFragment;
 import de.lembergmax.gitmax.ui.advanced.DiffViewModel;
+import de.lembergmax.gitmax.ui.ci.CiAlertToggle;
+import de.lembergmax.gitmax.ui.ci.CiArguments;
 import de.lembergmax.gitmax.ui.files.FilesFragment;
 import de.lembergmax.gitmax.ui.forge.ForgeCreateFragment;
 import de.lembergmax.gitmax.ui.forge.ForgeListFragment;
@@ -78,6 +80,7 @@ public final class RepoDetailFragment extends Fragment {
     private RepoDetailViewModel viewModel;
     private RepoDetailAdapter adapter;
     private OnBackPressedCallback leaveSelection;
+    private CiAlertToggle ciAlert;
     private boolean selecting;
 
     public RepoDetailFragment() {
@@ -89,6 +92,7 @@ public final class RepoDetailFragment extends Fragment {
             @Nullable final Bundle savedInstanceState
     ) {
         super.onCreate(savedInstanceState);
+        ciAlert = new CiAlertToggle(this);
         setEnterTransition(Motion.sharedAxis(requireContext(), MaterialSharedAxis.X, true));
         setReturnTransition(Motion.sharedAxis(requireContext(), MaterialSharedAxis.X, false));
         setExitTransition(Motion.sharedAxis(requireContext(), MaterialSharedAxis.X, true));
@@ -231,6 +235,12 @@ public final class RepoDetailFragment extends Fragment {
         newRequest.setVisible(!selecting && viewModel.offersNewRequest());
         newRequest.setTitle(state.forge() == ProviderType.GITLAB
                 ? R.string.repo_menu_new_request_gitlab : R.string.repo_menu_new_request_github);
+        final MenuItem ciRuns = menu.findItem(R.id.action_ci);
+        ciRuns.setVisible(!selecting && state.forge() != null);
+        ciRuns.setTitle(state.forge() == ProviderType.GITLAB ? R.string.ci_title_gitlab : R.string.ci_title_github);
+        final MenuItem alert = menu.findItem(R.id.action_ci_alert);
+        alert.setVisible(!selecting && state.forge() != null);
+        alert.setChecked(ciAlert.isOn(viewModel.directory()));
         menu.findItem(R.id.action_open_web).setVisible(!selecting && state.webUrl() != null);
         menu.findItem(R.id.action_copy_link).setVisible(!selecting && state.webUrl() != null);
         menu.findItem(R.id.action_force_push).setVisible(!selecting);
@@ -257,6 +267,10 @@ public final class RepoDetailFragment extends Fragment {
             final Bundle arguments = new Bundle();
             arguments.putString(ForgeCreateFragment.ARG_DIRECTORY, viewModel.directory().getAbsolutePath());
             NavHostFragment.findNavController(this).navigate(R.id.forgeCreateFragment, arguments);
+        } else if (id == R.id.action_ci) {
+            NavHostFragment.findNavController(this).navigate(R.id.ciRunsFragment, CiArguments.repo(viewModel.directory()));
+        } else if (id == R.id.action_ci_alert) {
+            ciAlert.toggle(viewModel.directory(), item, binding.getRoot());
         } else if (id == R.id.action_advanced) {
             final Bundle arguments = new Bundle();
             arguments.putString(AdvancedFragment.ARG_DIRECTORY, viewModel.directory().getAbsolutePath());

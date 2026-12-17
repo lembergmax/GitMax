@@ -1238,4 +1238,56 @@
     <string name="widget_ahead" translatable="false">↑ %1$d</string>
     <string name="widget_behind" translatable="false">↓ %1$d</string>
     <string name="widget_conflict">Conflict</string>
+
+    <!-- CI runs and alerts -->
+    <string name="ci_title_github">Workflow runs</string>
+    <string name="ci_title_gitlab">Pipelines</string>
+    <string name="ci_repo_menu_alert">Notify on failed CI run</string>
+    <string name="ci_request_runs">CI runs</string>
+    <string name="ci_empty_title">No runs</string>
+    <string name="ci_empty_body">The server lists no CI run here.</string>
+    <string name="ci_repo_gone">This repo is no longer in your folders.</string>
+    <string name="ci_status_queued">Waiting</string>
+    <string name="ci_status_running">Running</string>
+    <string name="ci_status_passed">Passed</string>
+    <string name="ci_status_failed">Failed</string>
+    <string name="ci_status_cancelled">Cancelled</string>
+    <string name="ci_status_skipped">Skipped</string>
+    <string name="ci_status_manual">Waiting for an action</string>
+    <string name="ci_status_unknown">Unknown state</string>
+    <string name="ci_jobs">Jobs</string>
+    <string name="ci_jobs_empty">This run has no jobs.</string>
+    <string name="ci_job_allowed_to_fail">may fail</string>
+    <string name="ci_restart_failed">Restart failed jobs</string>
+    <string name="ci_restart_failed_title">Restart failed jobs?</string>
+    <string name="ci_restart_failed_body">The failed and cancelled jobs of this run are run again on the server.</string>
+    <string name="ci_restart_job">Restart job %1$s</string>
+    <string name="ci_restart_job_title">Restart “%1$s”?</string>
+    <string name="ci_restart_job_body">The job is run again on the server.</string>
+    <string name="ci_restart_confirm">Restart</string>
+    <string name="ci_restarted">Restart requested</string>
+    <string name="ci_restart_refused">The server did not restart it.</string>
+    <string name="ci_permission_read_github">The token may not read Actions here. A fine-grained token needs “Actions: Read-only” for this repo (restarting needs “Read and write”), a classic token the “repo” scope.</string>
+    <string name="ci_permission_read_gitlab">GitLab does not show this to the token. It needs the “read_api” or “api” scope, and your role in the project must permit it.</string>
+    <string name="ci_permission_restart_github">The token may not restart jobs here. A fine-grained token needs “Actions: Read and write” for this repo, a classic token the “repo” scope, and your account needs write access.</string>
+    <string name="ci_permission_restart_gitlab">GitLab does not allow the restart. The token needs the “api” scope, and your role in the project must permit it (usually at least Developer).</string>
+    <string name="ci_log_copy">Copy visible lines</string>
+    <string name="ci_log_truncated">Only the end of the log is shown (at most 5,000 lines or 500 KB).</string>
+    <string name="ci_log_empty_title">No output</string>
+    <string name="ci_log_empty_body">The log is empty.</string>
+    <string name="ci_log_unavailable_title">No log</string>
+    <string name="ci_log_pending">The log is available once the job has finished.</string>
+    <string name="ci_log_missing">The server has no log for this job. It may never have started, or the log has expired.</string>
+    <string name="ci_log_too_large">The log is larger than 200 MB. Open it in the browser.</string>
+    <string name="ci_alert_on">You are notified about new failed runs of this repo.</string>
+    <string name="ci_alert_off">No more CI notifications for this repo.</string>
+    <string name="ci_alert_background_title">Background fetch is off</string>
+    <string name="ci_alert_background_body">CI runs are checked during the background fetch, which also fetches your repos. Turn it on? You can change it in Settings.</string>
+    <string name="ci_alert_background_later">Not now</string>
+    <string name="ci_alert_waiting">Saved. Notifications start once “Fetch in the background” is on in Settings.</string>
+    <string name="ci_alert_no_notifications">Notifications for GitMax are off in Android, so you will not see failed runs.</string>
+    <string name="notification_channel_ci">Failed CI runs</string>
+    <string name="notification_channel_ci_description">Repos where you turned on CI notifications</string>
+    <string name="notification_ci_title">CI run failed: %1$s</string>
+    <string name="notification_ci_text">%1$s · %2$s</string>
 </resources>

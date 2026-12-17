@@ -11,6 +11,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import de.lembergmax.gitmax.R;
 import de.lembergmax.gitmax.databinding.ItemForgeCommentBinding;
 import de.lembergmax.gitmax.databinding.ItemForgeHeaderBinding;
+import de.lembergmax.gitmax.domain.model.CiState;
 import de.lembergmax.gitmax.domain.model.ForgeComment;
 import de.lembergmax.gitmax.domain.model.RequestCheckout;
 import de.lembergmax.gitmax.domain.model.RequestState;
@@ -32,6 +33,8 @@ final class ForgeDetailAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
         );
 
         void onMerge();
+
+        void onCiRuns();
     }
 
     /** Längere Texte werden gekürzt; das Layout eines riesigen Textes hielte die Oberfläche an. */
@@ -122,6 +125,9 @@ final class ForgeDetailAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
                 : shortened(context, state.item().body()));
         binding.error.setVisibility(state.error() == null ? View.GONE : View.VISIBLE);
         binding.error.setText(state.error());
+        binding.ciRuns.setVisibility(state.item().changeRequest() && state.loaded() && state.ci() != CiState.NONE
+                ? View.VISIBLE : View.GONE);
+        binding.ciRuns.setOnClickListener(button -> actions.onCiRuns());
         final RequestCheckout checkout = state.checkout();
         binding.checkout.setVisibility(checkout == null ? View.GONE : View.VISIBLE);
         binding.checkout.setOnClickListener(checkout == null ? null : button -> actions.onCheckout(checkout));
