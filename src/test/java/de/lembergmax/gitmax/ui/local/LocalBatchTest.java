@@ -262,6 +262,26 @@ public final class LocalBatchTest {
     }
 
     @Test
+    public void theListAlsoRefreshesAfterAnOperationItNeverSawRunning() throws Exception {
+        final File alpha = screen.repo("alpha");
+
+        screen.open((fragment, root) -> {
+            Screens.await(() -> row(root, "alpha") != null && fact(row(root, "alpha"), R.id.branch).equals("main"));
+            assertEquals("", fact(row(root, "alpha"), R.id.changed));
+
+            screen.runUnseen(alpha, () -> {
+                try {
+                    SyncRepos.write(alpha, "datei.txt", "anders\n");
+                } catch (final Exception failure) {
+                    throw new IllegalStateException(failure);
+                }
+            });
+
+            Screens.await(() -> fact(row(root, "alpha"), R.id.changed).equals("1"));
+        });
+    }
+
+    @Test
     public void synchronisingWalksThroughTheSelectedReposAndReportsWhatStarted() throws Exception {
         final File alpha = screen.clone("alpha");
         screen.services.identities().choose(alpha,

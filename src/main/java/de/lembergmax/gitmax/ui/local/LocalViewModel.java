@@ -31,6 +31,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -131,6 +132,8 @@ public final class LocalViewModel extends AndroidViewModel {
     private final Map<String, OperationEntry> activeByPath = new HashMap<>();
     private Filter filter = Filter.ALL;
     private String query = "";
+    /** Die beendeten Vorgänge beim letzten Stand, {@code null} vor dem ersten. */
+    private Set<Long> finishedIds;
 
     public LocalViewModel(
             @NonNull final Application application
@@ -470,17 +473,24 @@ public final class LocalViewModel extends AndroidViewModel {
             @NonNull final List<OperationEntry> entries
     ) {
         final Map<String, OperationEntry> now = new HashMap<>();
+        final Set<Long> finished = new HashSet<>();
         for (final OperationEntry entry : entries) {
+            if (entry.state().isFinished()) {
+                finished.add(entry.id());
+            }
             if (entry.state() == OperationState.RUNNING
                     || (entry.state() == OperationState.QUEUED && !now.containsKey(entry.directory()))) {
                 now.put(entry.directory(), entry);
             }
         }
         final boolean someFinished = !activeByPath.isEmpty() && !now.keySet().containsAll(activeByPath.keySet());
+        // Ein schneller Vorgang kann beendet sein, ohne je laufend gemeldet worden zu sein (siehe RepoDetailViewModel).
+        final boolean newlyFinished = finishedIds != null && !finishedIds.containsAll(finished);
+        finishedIds = finished;
         activeByPath.clear();
         activeByPath.putAll(now);
         publish();
-        if (someFinished && phase.getValue() != Phase.LOADING) {
+        if ((someFinished || newlyFinished) && phase.getValue() != Phase.LOADING) {
             refresh(true);
         }
     }

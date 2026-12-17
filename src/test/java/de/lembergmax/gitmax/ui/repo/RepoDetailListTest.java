@@ -97,6 +97,22 @@ public final class RepoDetailListTest {
     }
 
     @Test
+    public void whatAnOperationChangedIsShownEvenIfItNeverAppearedRunning() throws Exception {
+        final File repo = screen.localRepo();
+
+        screen.open(repo, (fragment, root) -> {
+            awaitHeader(root);
+
+            screen.runUnseen(repo, () -> {
+                RepoScreen.write(repo, "neu.txt", "n\n");
+                return null;
+            });
+
+            awaitRow(root, "neu.txt");
+        });
+    }
+
+    @Test
     public void oneFileIsStagedAndUnstagedWithItsButtonOrByTappingIt() throws Exception {
         final File repo = screen.localRepo();
         RepoScreen.write(repo, "datei.txt", "geändert\n");

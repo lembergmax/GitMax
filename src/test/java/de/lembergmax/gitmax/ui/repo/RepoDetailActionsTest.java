@@ -103,6 +103,7 @@ public final class RepoDetailActionsTest {
 
             screen.awaitEntry(OperationKind.PUSH, OperationState.SUCCEEDED);
             assertEquals(SyncRepos.head(repo), SyncRepos.head(screen.server()));
+            RepoScreen.awaitSummary(root, fragment.getString(R.string.repo_status_clean));
         });
     }
 
@@ -145,14 +146,16 @@ public final class RepoDetailActionsTest {
             header(root).findViewById(R.id.failure_action).performClick();
 
             screen.awaitEntry(OperationKind.FETCH, OperationState.SUCCEEDED);
-            assertEquals(theirs, tracked(repo));
+            // Hier der geänderte Commit, dort der ursprüngliche und der fremde darauf.
+            RepoScreen.awaitSummary(root, fragment.getString(R.string.repo_status_ahead, 1) + " · "
+                    + fragment.getString(R.string.repo_status_behind, 2));
             assertEquals("Anders", SyncRepos.lastMessage(repo));
             assertEquals(theirs, SyncRepos.head(screen.server()));
         });
     }
 
     @Test
-    public void fetchingFromTheMenuOnlyUpdatesWhatIsKnownAboutTheServer() throws Exception {
+    public void fetchingFromTheMenuShowsWhatIsNewOnTheServer() throws Exception {
         final File repo = screen.clonedRepo();
         screen.pushFromElsewhere("fern.txt", "f\n");
 
@@ -162,7 +165,7 @@ public final class RepoDetailActionsTest {
             menu(root, R.id.action_fetch);
 
             screen.awaitEntry(OperationKind.FETCH, OperationState.SUCCEEDED);
-            assertEquals(SyncRepos.head(screen.server()), tracked(repo));
+            RepoScreen.awaitSummary(root, fragment.getString(R.string.repo_status_behind, 1));
             assertFalse("Abrufen ändert die Arbeitskopie nicht", new File(repo, "fern.txt").exists());
         });
     }
@@ -391,6 +394,27 @@ public final class RepoDetailActionsTest {
     }
 
     @Test
+    public void aRepoThatBrokeInTheMeantimeSaysSoInsteadOfActing() throws Exception {
+        final File repo = screen.localRepo();
+        RepoScreen.write(repo, "datei.txt", "geändert\n");
+
+        screen.open(repo, (fragment, root) -> {
+            RepoScreen.awaitRow(root, "datei.txt");
+            Screens.await(() -> header(root).findViewById(R.id.branch).isClickable());
+            // Ohne HEAD ist der Ordner für Git kein Repo mehr.
+            Files.delete(new File(repo, ".git/HEAD").toPath());
+            final String broken = fragment.getString(R.string.op_failure_not_a_repo);
+
+            menu(root, R.id.action_discard_all);
+            Snackbars.await(fragment, broken);
+            assertEquals("geändert\n", RepoScreen.read(repo, "datei.txt"));
+
+            header(root).findViewById(R.id.branch).performClick();
+            Snackbars.await(fragment, broken);
+        });
+    }
+
+    @Test
     public void anIgnoreRuleThatCannotBeWrittenIsReported() throws Exception {
         final File repo = screen.localRepo();
         RepoScreen.write(repo, ".gitignore", "*.tmp\n");
@@ -459,15 +483,6 @@ public final class RepoDetailActionsTest {
             final String text
     ) {
         ((EditText) dialog.findViewById(R.id.name_input)).setText(text);
-    }
-
-    /** Der Stand, den das Repo vom Server kennt ({@code origin/main}). */
-    private static String tracked(
-            final File repo
-    ) throws IOException {
-        try (Git git = Git.open(repo)) {
-            return git.getRepository().resolve("refs/remotes/origin/main").getName();
-        }
     }
 
     private static void amend(

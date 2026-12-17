@@ -235,6 +235,51 @@ final class LocalScreen {
         Screens.await(() -> entries().stream().allMatch(entry -> entry.state().isFinished()));
     }
 
+    /**
+     * Führt einen Vorgang aus, der zu Ende ist, ehe der Hauptthread von ihm erfährt, wie ein sehr schneller Vorgang oder ein
+     * beschäftigter Hauptthread: Die Oberfläche sieht ihn nie laufen.
+     */
+    void runUnseen(
+            final File repo,
+            final Runnable change
+    ) throws InterruptedException {
+        final CountDownLatch changed = new CountDownLatch(1);
+        final CountDownLatch release = new CountDownLatch(0);
+        final Operation fetch = blocking(repo, GitProgress.UNKNOWN, release);
+        services.operations().enqueue(new Operation() {
+            @Override
+            public OperationKind kind() {
+                return fetch.kind();
+            }
+
+            @Override
+            public String title() {
+                return fetch.title();
+            }
+
+            @Override
+            public File directory() {
+                return fetch.directory();
+            }
+
+            @Override
+            public OperationOutcome execute(
+                    final GitEngine engine,
+                    final GitProgress progress
+            ) throws GitFailureException {
+                change.run();
+                changed.countDown();
+                return fetch.execute(engine, progress);
+            }
+        });
+        assertTrue(changed.await(WAIT_SECONDS, TimeUnit.SECONDS));
+        final long deadline = System.currentTimeMillis() + TimeUnit.SECONDS.toMillis(WAIT_SECONDS);
+        while (services.operations().hasActive(repo)) {
+            assertTrue("Der Vorgang lief nicht zu Ende", System.currentTimeMillis() < deadline);
+            Thread.sleep(5L);
+        }
+    }
+
     /** Ein Abruf für {@code repo}, der seinen Fortschritt meldet und läuft, bis {@code release} fällt. */
     static Operation blocking(
             final File repo,

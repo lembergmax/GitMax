@@ -13,7 +13,6 @@ import static org.junit.Assert.assertTrue;
 import android.view.View;
 
 import androidx.appcompat.app.AlertDialog;
-import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.testing.TestNavHostController;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -134,7 +133,8 @@ public final class RepoDetailBannerTest {
 
         screen.open(repo, (fragment, root) -> {
             final TestNavHostController navigation = Screens.navigation(fragment, R.id.repoDetailFragment);
-            updateIntoConflict(fragment, root);
+            awaitHeader(root).findViewById(R.id.action_update).performClick();
+            awaitBanner(root);
 
             assertEquals(fragment.getString(R.string.conflicts_open), bannerAction(root));
             header(root).findViewById(R.id.failure_action).performClick();
@@ -150,7 +150,8 @@ public final class RepoDetailBannerTest {
         final File mergeHead = new File(repo, ".git/MERGE_HEAD");
 
         screen.open(repo, (fragment, root) -> {
-            updateIntoConflict(fragment, root);
+            awaitHeader(root).findViewById(R.id.action_update).performClick();
+            awaitBanner(root);
             Screens.await(() -> offers(root, R.id.action_abort_merge));
             assertTrue(offers(root, R.id.action_resolve_conflicts));
 
@@ -280,6 +281,54 @@ public final class RepoDetailBannerTest {
     }
 
     @Test
+    public void operationsOfOtherReposStayOutOfThisHeader() throws Exception {
+        final File repo = screen.localRepo();
+        final File other = folder.newFolder("anderes");
+
+        screen.open(repo, (fragment, root) -> {
+            awaitHeader(root);
+
+            fail(other, OperationKind.FETCH, GitFailureKind.AUTH, List.of());
+            screen.awaitEntry(OperationKind.FETCH, OperationState.FAILED);
+
+            assertEquals(View.GONE, header(root).findViewById(R.id.failure).getVisibility());
+            assertEquals(View.GONE, header(root).findViewById(R.id.operation).getVisibility());
+        });
+    }
+
+    @Test
+    public void aWaitingOperationAlreadyLocksTheActions() throws Exception {
+        final File repo = screen.localRepo();
+        final CountDownLatch release = new CountDownLatch(1);
+        final File first = folder.newFolder("eins");
+        final File second = folder.newFolder("zwei");
+
+        screen.open(repo, (fragment, root) -> {
+            awaitHeader(root);
+            // Zwei laufen zugleich; der dritte Vorgang, der für dieses Repo, muss warten.
+            for (final File busy : new File[] {first, second}) {
+                screen.services.operations().enqueue(RepoScreen.blocking(busy, OperationKind.FETCH, 0.5f, release));
+            }
+            Screens.await(() -> screen.entries().stream()
+                    .filter(entry -> entry.state() == OperationState.RUNNING).count() == 2);
+            screen.services.operations().enqueue(RepoScreen.blocking(repo, OperationKind.FETCH, 0.5f, release));
+
+            Screens.await(() -> screen.entries().size() == 3
+                    && header(root).findViewById(R.id.operation).getVisibility() == View.VISIBLE);
+            final OperationEntry waiting = screen.entries().get(2);
+            assertEquals(OperationState.QUEUED, waiting.state());
+            assertEquals(fragment.getString(R.string.repo_operation_running,
+                            OperationTexts.kind(fragment.requireContext(), waiting.kind()),
+                            OperationTexts.status(fragment.requireContext(), waiting)),
+                    Taps.text(header(root), R.id.operation_text));
+            assertFalse(header(root).findViewById(R.id.action_commit).isEnabled());
+
+            release.countDown();
+            awaitHeader(root);
+        });
+    }
+
+    @Test
     public void aRunningOperationShowsItsProgressAndBlocksTheActions() throws Exception {
         final File repo = screen.localRepo();
         final CountDownLatch release = new CountDownLatch(1);
@@ -377,20 +426,6 @@ public final class RepoDetailBannerTest {
             final List<String> paths
     ) {
         screen.services.operations().enqueue(RepoScreen.failing(repo, kind, failure, paths, runs));
-    }
-
-    /**
-     * Aktualisiert, bis der Konflikt im Repo steht. Ein lokaler Vorgang kann zu Ende sein, bevor der Hauptthread ihn überhaupt
-     * laufen sah; dann liest erst die Rückkehr auf den Bildschirm neu, hier nachgestellt.
-     */
-    private void updateIntoConflict(
-            final Fragment fragment,
-            final View root
-    ) {
-        awaitHeader(root).findViewById(R.id.action_update).performClick();
-        screen.awaitEntry(OperationKind.UPDATE, OperationState.FAILED);
-        RepoScreen.reload(fragment);
-        awaitBanner(root);
     }
 
     /** Ein Klon, in dem dieselbe Datei hier und auf dem Server geändert wurde. */

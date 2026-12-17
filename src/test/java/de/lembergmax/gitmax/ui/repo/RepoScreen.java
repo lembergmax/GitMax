@@ -12,7 +12,6 @@ import android.widget.TextView;
 
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.testing.FragmentScenario;
-import androidx.lifecycle.ViewModelProvider;
 import androidx.test.core.app.ApplicationProvider;
 
 import com.google.android.material.appbar.MaterialToolbar;
@@ -43,8 +42,10 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.List;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /** Gemeinsames der Tests zum Repo-Detail: Repos auf der Platte, der Bildschirm, seine Zeilen und die Warteschlange. */
@@ -147,13 +148,6 @@ final class RepoScreen {
             final String summary
     ) {
         Screens.await(() -> header(root) != null && Taps.text(header(root), R.id.summary).equals(summary));
-    }
-
-    /** Liest den Stand neu, wie beim Zurückkehren auf den Bildschirm. */
-    static void reload(
-            final Fragment fragment
-    ) {
-        new ViewModelProvider(fragment).get(RepoDetailViewModel.class).reload();
     }
 
     static void awaitBanner(
@@ -265,6 +259,31 @@ final class RepoScreen {
     void stopOperations() {
         services.operations().cancelAll();
         Screens.await(() -> entries().stream().allMatch(entry -> entry.state().isFinished()));
+    }
+
+    /**
+     * Führt einen Vorgang aus, der zu Ende ist, ehe der Hauptthread von ihm erfährt, wie ein sehr schneller Vorgang oder ein
+     * beschäftigter Hauptthread: Die Oberfläche sieht ihn nie laufen.
+     */
+    void runUnseen(
+            final File repo,
+            final Callable<?> change
+    ) throws InterruptedException {
+        final AtomicBoolean done = new AtomicBoolean();
+        services.operations().enqueue(operation(repo, OperationKind.FETCH, (engine, progress) -> {
+            try {
+                change.call();
+            } catch (final Exception failure) {
+                throw new GitFailureException(GitFailureKind.UNKNOWN, "Change failed", failure);
+            }
+            done.set(true);
+            return OperationOutcome.FETCHED;
+        }));
+        final long deadline = System.currentTimeMillis() + TimeUnit.SECONDS.toMillis(WAIT_SECONDS);
+        while (!done.get() || services.operations().hasActive(repo)) {
+            assertTrue("Der Vorgang lief nicht zu Ende", System.currentTimeMillis() < deadline);
+            Thread.sleep(5L);
+        }
     }
 
     /** Ein Vorgang dieser Art, der jedes Mal mit diesem Fehler scheitert; {@code runs} zählt die Versuche. */
