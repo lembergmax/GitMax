@@ -223,6 +223,8 @@ afterEvaluate {
         }
         // Jede Android-Fassung, die Robolectric lädt, braucht viel Speicher; mit den 512 MB von Gradle stürzt die JVM ab.
         maxHeapSize = "2g"
+        // BitmapFactory.decodeFile greift beim Schließen der Datei per Reflection in java.io; ohne das scheitert jedes Bild.
+        jvmArgs("--add-opens=java.base/java.io=ALL-UNNAMED")
         extensions.configure<JacocoTaskExtension> {
             // Robolectric lädt Klassen über eigene Klassenlader; ohne diese Angaben fehlen sie im Bericht.
             isIncludeNoLocationClasses = true
