@@ -744,7 +744,7 @@ public final class RepoDetailViewModel extends AndroidViewModel {
             final boolean thenPush
     ) {
         services.io().execute(() -> {
-            CommitResult result;
+            CommitResult result = null;
             try {
                 if (stageAll) {
                     final WorkingTree current = services.engine().status(directory);
@@ -760,10 +760,13 @@ public final class RepoDetailViewModel extends AndroidViewModel {
                 }
             } catch (final GitFailureException failed) {
                 result = new CommitResult(null, describe(failed));
+            } finally {
+                // Auch nach einem Error (zu wenig Speicher): Das Commit-Sheet wartet auf eine Antwort und bliebe sonst gesperrt.
+                final CommitResult outcome = result != null ? result
+                        : new CommitResult(null, getApplication().getString(R.string.op_failure_unknown));
+                main.post(() -> commitResults.setValue(new Event<>(outcome)));
+                reloadFromBackground();
             }
-            final CommitResult outcome = result;
-            main.post(() -> commitResults.setValue(new Event<>(outcome)));
-            reloadFromBackground();
         });
     }
 
