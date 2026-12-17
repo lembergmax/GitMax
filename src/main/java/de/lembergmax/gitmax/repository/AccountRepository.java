@@ -172,6 +172,33 @@ public final class AccountRepository {
         find(accountId).ifPresent(account -> replaceInList(account.withIdentity(identity)));
     }
 
+    /**
+     * Übernimmt Konten aus einer Sicherung der Einstellungen. Sie bringen keinen Token mit und gelten deshalb als
+     * {@code SECRET_LOST}, bis der Nutzer ihn neu eingibt. Ein schon verknüpftes Konto (gleicher Host, gleicher Nutzer)
+     * bleibt, wie es ist.
+     *
+     * @return wie viele Konten dazugekommen sind
+     */
+    public synchronized int addWithoutToken(
+            @NonNull final List<Account> restored
+    ) {
+        Objects.requireNonNull(restored, "restored");
+        final List<Account> accounts = new ArrayList<>(all());
+        final int before = accounts.size();
+        for (final Account account : restored) {
+            final boolean linked = accounts.stream().anyMatch(known ->
+                    known.endpoint().host().equals(account.endpoint().host()) && known.userId() == account.userId());
+            if (!linked) {
+                accounts.add(new Account(idGenerator.get(), account.endpoint(), account.login(), account.userId(),
+                        account.name(), account.identity(), account.scopes(), Account.Status.SECRET_LOST));
+            }
+        }
+        if (accounts.size() > before) {
+            save(accounts);
+        }
+        return accounts.size() - before;
+    }
+
     /** Entfernt das Konto und seinen Token. Geklonte Repos bleiben unberührt. */
     public synchronized void remove(
             @NonNull final String accountId

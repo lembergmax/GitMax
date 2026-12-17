@@ -20,6 +20,7 @@ import com.google.android.material.navigation.NavigationBarView;
 
 import de.lembergmax.gitmax.R;
 import de.lembergmax.gitmax.ServiceLocator;
+import de.lembergmax.gitmax.ui.backup.Backups;
 import de.lembergmax.gitmax.domain.RemoteUrl;
 import de.lembergmax.gitmax.domain.ShareTarget;
 import de.lembergmax.gitmax.ui.ci.CiLink;
@@ -118,6 +119,9 @@ public final class MainActivity extends AppCompatActivity {
     protected void onStop() {
         super.onStop();
         gate.leave();
+        if (!isChangingConfigurations()) {
+            Backups.saveInBackground(this);
+        }
     }
 
     @Override

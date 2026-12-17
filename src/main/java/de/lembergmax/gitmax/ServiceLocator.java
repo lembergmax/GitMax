@@ -2,6 +2,7 @@ package de.lembergmax.gitmax;
 
 import android.app.KeyguardManager;
 import android.content.Context;
+import android.os.Environment;
 import android.os.SystemClock;
 
 import androidx.annotation.NonNull;
@@ -11,6 +12,7 @@ import de.lembergmax.gitmax.crash.CrashRecorder;
 import de.lembergmax.gitmax.crash.CrashReportStore;
 import de.lembergmax.gitmax.domain.RemoteUrl;
 import de.lembergmax.gitmax.domain.model.AccountEndpoint;
+import de.lembergmax.gitmax.domain.model.LocalRepo;
 import de.lembergmax.gitmax.download.AssetDownload;
 import de.lembergmax.gitmax.download.MediaStoreDownloads;
 import de.lembergmax.gitmax.download.ReleaseDownloadService;
@@ -41,6 +43,7 @@ import de.lembergmax.gitmax.ops.OperationQueue;
 import de.lembergmax.gitmax.ops.OperationRepository;
 import de.lembergmax.gitmax.provider.ProviderClients;
 import de.lembergmax.gitmax.repository.AccountRepository;
+import de.lembergmax.gitmax.repository.AutoBackup;
 import de.lembergmax.gitmax.repository.CiRepository;
 import de.lembergmax.gitmax.repository.ForgeRepository;
 import de.lembergmax.gitmax.repository.IdentityResolver;
@@ -49,19 +52,24 @@ import de.lembergmax.gitmax.repository.ReleaseRepository;
 import de.lembergmax.gitmax.repository.RemoteRepoRepository;
 import de.lembergmax.gitmax.repository.RepoRemover;
 import de.lembergmax.gitmax.repository.RepoCreator;
+import de.lembergmax.gitmax.repository.SettingsTransfer;
 import de.lembergmax.gitmax.storage.JsonFileStore;
 import de.lembergmax.gitmax.storage.KeystoreSecretCipher;
 import de.lembergmax.gitmax.storage.PersistentCloneJournal;
+import de.lembergmax.gitmax.storage.RepoScanner;
 import de.lembergmax.gitmax.storage.RepoSettingsStore;
 import de.lembergmax.gitmax.storage.SecretVault;
+import de.lembergmax.gitmax.storage.SettingsBackupFile;
 import de.lembergmax.gitmax.storage.AppSettings;
 import de.lembergmax.gitmax.storage.SharedPreferencesKeyValueStore;
+import de.lembergmax.gitmax.storage.StoragePermission;
 import de.lembergmax.gitmax.storage.WorkspaceStore;
 import de.lembergmax.gitmax.ui.lock.AppLock;
 import de.lembergmax.gitmax.ui.lock.BiometricUnlockPrompts;
 import de.lembergmax.gitmax.widget.WidgetUpdater;
 
 import java.io.File;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
@@ -78,6 +86,8 @@ public final class ServiceLocator {
     private static final String CACHE_DIRECTORY = "cache";
     private static final String SSH_HOME = "ssh-home";
     private static final String UPDATE_DIRECTORY = "updates";
+    /** Unter diesem Punkt hängt Android auch Wechselspeicher ein. */
+    private static final String STORAGE_MOUNT = "/storage";
 
     private final ExecutorService io;
     private AccountRepository accounts;
@@ -97,6 +107,8 @@ public final class ServiceLocator {
     private ReleaseDownloads releaseDownloads;
     private final RepoSettingsStore repoSettings;
     private final AppSettings settings;
+    private final SettingsTransfer settingsTransfer;
+    private final AutoBackup autoBackup;
     private final RepoCreator repoCreator;
     private final RepoRemover repoRemover;
     private SshKeyStore sshKeys;
@@ -139,6 +151,13 @@ public final class ServiceLocator {
         this.appLock = new AppLock(settings, app.getSystemService(KeyguardManager.class)::isDeviceSecure,
                 SystemClock::elapsedRealtime, new BiometricUnlockPrompts());
         this.identities = new IdentityResolver(accounts, repoSettings);
+        this.settingsTransfer = new SettingsTransfer(settings, workspace, accounts, repoSettings,
+                roots -> RepoScanner.scan(roots, () -> false).stream().map(LocalRepo::directory).toList(),
+                List.of(StoragePermission.primaryStorageRoot(), new File(STORAGE_MOUNT)), System::currentTimeMillis);
+        this.autoBackup = new AutoBackup(
+                new SettingsBackupFile(new File(StoragePermission.primaryStorageRoot(), Environment.DIRECTORY_DOCUMENTS)),
+                settingsTransfer, settings, new SharedPreferencesKeyValueStore(app, STATE_FILE),
+                StoragePermission::isGranted, () -> UUID.randomUUID().toString(), System::currentTimeMillis);
         this.repoCreator = new RepoCreator(accounts, ProviderClients::forProvider);
         this.repoRemover = new RepoRemover(workspace, repoSettings);
         this.sshKeys = new SshKeyStore(new SharedPreferencesKeyValueStore(app, STATE_FILE), vault,
@@ -392,6 +411,16 @@ public final class ServiceLocator {
     @NonNull
     public AppSettings settings() {
         return settings;
+    }
+
+    @NonNull
+    public SettingsTransfer settingsTransfer() {
+        return settingsTransfer;
+    }
+
+    @NonNull
+    public AutoBackup autoBackup() {
+        return autoBackup;
     }
 
     /** Die App-Sperre per Fingerabdruck oder Bildschirmsperre. */

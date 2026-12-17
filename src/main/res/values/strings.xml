@@ -81,7 +81,7 @@
     <string name="accounts_empty_body">Link GitHub or GitLab so GitMax can find your repos.</string>
     <string name="accounts_connect">Connect account</string>
     <string name="accounts_status_rejected">Token rejected</string>
-    <string name="accounts_status_secret_lost">Token lost</string>
+    <string name="accounts_status_secret_lost">Token missing</string>
     <string name="accounts_row_description">%1$s, %2$s</string>
     <string name="accounts_row_description_insecure">%1$s, %2$s (unencrypted)</string>
 
@@ -140,7 +140,7 @@
     <string name="account_detail_error_email">That is not a valid email address.</string>
     <string name="account_detail_banner_rejected">The provider rejected the token. Renew it so GitMax can reach your repos again.</string>
     <string name="account_detail_banner_insecure">This account talks to the server over unencrypted HTTP. Token and code can be read by anyone on the network. Use it only in a network you trust.</string>
-    <string name="account_detail_banner_secret_lost">The stored token can no longer be read on this device. Renew it to keep using the account.</string>
+    <string name="account_detail_banner_secret_lost">No readable token is stored for this account on this device. Renew it to use the account.</string>
 
     <!-- Provider API errors -->
     <string name="error_unauthorized">The provider rejected the token. Check that it was copied completely, has not expired and has the required scopes.</string>
@@ -1364,4 +1364,27 @@
 
     <!-- Datei-Viewer: Obergrenze -->
     <string name="viewer_over_open_limit_body">This file is %1$s in size. GitMax opens files up to %2$s.</string>
+    <!-- Sicherung der Einstellungen -->
+    <string name="settings_backup_export">Export settings</string>
+    <string name="settings_backup_export_summary">Save them to a file, without tokens and SSH keys</string>
+    <string name="settings_backup_import">Import settings</string>
+    <string name="settings_backup_import_summary">From an exported or automatically saved file</string>
+    <string name="settings_backup_auto">Save settings automatically</string>
+    <string name="settings_backup_auto_hint">Keeps %1$s up to date, so a new installation can restore it. It holds server addresses, account names and commit e-mails, no tokens; other apps with file access can read it.</string>
+    <string name="settings_backup_auto_saved">Last saved %1$s.</string>
+    <string name="backup_export_done">Settings exported.</string>
+    <string name="backup_export_failed">The file could not be written.</string>
+    <string name="backup_import_unreadable">This is not a GitMax settings file.</string>
+    <string name="backup_import_newer">This file comes from a newer version of GitMax. Update the app first.</string>
+    <string name="backup_import_title">Import settings?</string>
+    <string name="backup_import_confirm">Import</string>
+    <string name="backup_imported">Settings imported.</string>
+    <string name="backup_restore_title">Restore your settings?</string>
+    <string name="backup_restore_intro">GitMax found saved settings in %1$s (saved %2$s).</string>
+    <string name="backup_restore_confirm">Restore</string>
+    <string name="backup_restore_decline">Don\'t restore</string>
+    <string name="backup_preview_accounts">Accounts (enter each token again):</string>
+    <string name="backup_preview_folders">Workspace folders:</string>
+    <string name="backup_preview_insecure">%1$s (unencrypted)</string>
+    <string name="backup_preview_more">Also: appearance, language, sync and repo settings.</string>
 </resources>

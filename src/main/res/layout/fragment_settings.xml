@@ -81,8 +81,10 @@
                 android:id="@+id/row_language"
                 layout="@layout/item_setting" />
 
+            <!-- saveEnabled=false auch hier und unten: Ein gemerkter Stand schriebe nach einem Import den alten Wert zurück. -->
             <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/switch_system_colors"
+                android:saveEnabled="false"
                 style="@style/Widget.GitMax.SettingSwitch"
                 android:drawableStart="@drawable/ic_palette"
                 android:text="@string/settings_system_colors" />
@@ -93,6 +95,7 @@
 
             <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/switch_wifi_only"
+                android:saveEnabled="false"
                 style="@style/Widget.GitMax.SettingSwitch"
                 android:drawableStart="@drawable/ic_wifi"
                 android:text="@string/settings_wifi_only" />
@@ -108,6 +111,7 @@
 
             <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/switch_background_mobile"
+                android:saveEnabled="false"
                 style="@style/Widget.GitMax.SettingSwitch"
                 android:drawableStart="@drawable/ic_cloud_download"
                 android:text="@string/settings_background_mobile" />
@@ -122,6 +126,7 @@
 
             <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/switch_update_check"
+                android:saveEnabled="false"
                 style="@style/Widget.GitMax.SettingSwitch"
                 android:drawableStart="@drawable/ic_sync"
                 android:text="@string/settings_update_auto" />
@@ -130,6 +135,25 @@
                 android:id="@+id/hint_update_check"
                 style="@style/Widget.GitMax.SettingHint"
                 android:text="@string/settings_update_auto_hint" />
+
+            <include
+                android:id="@+id/row_backup_export"
+                layout="@layout/item_setting" />
+
+            <include
+                android:id="@+id/row_backup_import"
+                layout="@layout/item_setting" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switch_auto_backup"
+                android:saveEnabled="false"
+                style="@style/Widget.GitMax.SettingSwitch"
+                android:drawableStart="@drawable/ic_save"
+                android:text="@string/settings_backup_auto" />
+
+            <TextView
+                android:id="@+id/hint_auto_backup"
+                style="@style/Widget.GitMax.SettingHint" />
 
             <include
                 android:id="@+id/row_crash"
