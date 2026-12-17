@@ -54,12 +54,14 @@ import org.robolectric.shadows.ShadowLooper;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.InetAddress;
+import java.net.ServerSocket;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Das Klon-Sheet: wohin jedes Repo kommt, was die Schalter bewirken und was danach in der Warteschlange und im Journal steht.
- * Die Adressen zeigen auf {@code example.invalid}; was nicht über ein lokales Bare-Repo läuft, wird am Ende abgebrochen.
+ * Was nicht über ein lokales Bare-Repo läuft, wird am Ende abgebrochen; {@code example.invalid} lässt sich nie auflösen.
  */
 @Category(RunsOnRobolectric.class)
 @RunWith(AndroidJUnit4.class)
@@ -106,32 +108,37 @@ public final class CloneSheetTest {
         final File workspace = workspace("arbeit");
         final File target = new File(workspace, "alpha");
 
-        open((fragment, root) -> {
-            final BottomNavigationView tabs = navigationBar(fragment);
-            final View sheet = show(fragment, 1, ALPHA);
-            assertEquals(text(R.string.clone_title_one), Taps.text(sheet, R.id.title));
-            assertEquals(workspace.getAbsolutePath(), Taps.text(sheet, R.id.target_path));
-            assertEquals(app.getString(R.string.clone_row_new, "alpha"), folderTexts(sheet).get(0));
-            assertEquals(View.GONE, sheet.findViewById(R.id.option_update_existing).getVisibility());
-            assertEquals(View.GONE, sheet.findViewById(R.id.target_change).getVisibility());
-            assertEquals(text(R.string.clone_confirm), Taps.text(sheet, R.id.confirm));
+        // Ein Server, der die Verbindung annimmt und schweigt: Der Klon läuft, bis er abgebrochen wird.
+        try (ServerSocket silent = new ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))) {
+            final String address = "https://127.0.0.1:" + silent.getLocalPort() + "/max/alpha.git";
+            open((fragment, root) -> {
+                final BottomNavigationView tabs = navigationBar(fragment);
+                final View sheet = show(fragment, 1, address);
+                assertEquals(text(R.string.clone_title_one), Taps.text(sheet, R.id.title));
+                assertEquals(workspace.getAbsolutePath(), Taps.text(sheet, R.id.target_path));
+                assertEquals(app.getString(R.string.clone_row_new, "alpha"), folderTexts(sheet).get(0));
+                assertEquals(View.GONE, sheet.findViewById(R.id.option_update_existing).getVisibility());
+                assertEquals(View.GONE, sheet.findViewById(R.id.target_change).getVisibility());
+                assertEquals(text(R.string.clone_confirm), Taps.text(sheet, R.id.confirm));
 
-            toggle(sheet, R.id.option_shallow);
-            toggle(sheet, R.id.option_submodules);
-            sheet.findViewById(R.id.confirm).performClick();
+                toggle(sheet, R.id.option_shallow);
+                toggle(sheet, R.id.option_submodules);
+                sheet.findViewById(R.id.confirm).performClick();
 
-            Screens.await(() -> journal(target) != null);
-            assertEquals(ALPHA, journal(target).optString("url"));
-            assertTrue(journal(target).optBoolean("shallow"));
-            assertTrue(journal(target).optBoolean("submodules"));
-            Screens.await(() -> entries().size() == 1);
-            assertEquals(OperationKind.CLONE, entries().get(0).kind());
-            assertEquals(target.getAbsolutePath(), entries().get(0).directory());
-            Screens.await(() -> fragment.getChildFragmentManager().findFragmentByTag("CloneSheet") == null);
+                Screens.await(() -> journal(target) != null);
+                assertEquals(address, journal(target).optString("url"));
+                assertTrue(journal(target).optBoolean("shallow"));
+                assertTrue(journal(target).optBoolean("submodules"));
+                Screens.await(() -> entries().size() == 1);
+                assertEquals(OperationKind.CLONE, entries().get(0).kind());
+                assertEquals(target.getAbsolutePath(), entries().get(0).directory());
+                Screens.await(() -> fragment.getChildFragmentManager().findFragmentByTag("CloneSheet") == null);
 
-            Taps.snackbarAction(fragment, app.getString(R.string.clone_started, 1));
-            assertEquals(R.id.activityFragment, tabs.getSelectedItemId());
-        });
+                Taps.snackbarAction(fragment, app.getString(R.string.clone_started, 1));
+                assertEquals(R.id.activityFragment, tabs.getSelectedItemId());
+            });
+            services.operations().cancelAll();
+        }
     }
 
     @Test

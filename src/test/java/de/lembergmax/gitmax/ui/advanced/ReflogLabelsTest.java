@@ -34,6 +34,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.annotation.Config;
 
 import java.io.File;
+import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -117,7 +118,7 @@ public final class ReflogLabelsTest {
     @Test
     public void goingBackIsRefusedWhileAnOperationRuns() throws Exception {
         // Ein Server, der die Verbindung annimmt und schweigt: Der Abruf läuft, bis er abgebrochen wird.
-        try (ServerSocket silent = new ServerSocket(0)) {
+        try (ServerSocket silent = new ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))) {
             try (Git git = Git.open(repo)) {
                 git.getRepository().getConfig().setString("remote", "origin", "url",
                         "git://127.0.0.1:" + silent.getLocalPort() + "/app.git");

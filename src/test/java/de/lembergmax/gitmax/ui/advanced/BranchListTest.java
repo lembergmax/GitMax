@@ -29,6 +29,7 @@ import de.lembergmax.gitmax.ui.Screens;
 import de.lembergmax.gitmax.ui.SyncRepos;
 import de.lembergmax.gitmax.ui.Taps;
 
+import org.eclipse.jgit.api.CreateBranchCommand;
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.lib.RepositoryState;
 import org.eclipse.jgit.transport.RefSpec;
@@ -107,6 +108,22 @@ public final class BranchListTest {
             Taps.awaitSnackbar(fragment, text(R.string.branches_checked_out));
             assertEquals("fern", current());
             Screens.await(() -> subtitle(root, "fern").contains(app.getString(R.string.branches_follows, "origin/fern")));
+        });
+    }
+
+    @Test
+    public void aBranchSaysHowFarItIsAheadOfAndBehindTheServer() throws Exception {
+        connectOrigin("fern");
+        try (Git git = Git.open(repo)) {
+            git.checkout().setCreateBranch(true).setName("fern").setStartPoint("origin/fern")
+                    .setUpstreamMode(CreateBranchCommand.SetupUpstreamMode.TRACK).call();
+        }
+        AdvancedRepo.commit(repo, "fern.txt", "f\n", "Noch nicht gepusht");
+        AdvancedRepo.checkout(repo, "main");
+
+        open((fragment, root) -> {
+            row(root, "fern");
+            Screens.await(() -> subtitle(root, "fern").startsWith("↑1 ↓0"));
         });
     }
 

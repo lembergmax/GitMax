@@ -22,6 +22,7 @@ import de.lembergmax.gitmax.ui.Screens;
 import de.lembergmax.gitmax.ui.SyncRepos;
 import de.lembergmax.gitmax.ui.Taps;
 
+import org.eclipse.jgit.api.Git;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -32,6 +33,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.List;
 
 /** Die Diff-Ansicht ohne Auswahl: nebeneinander oder untereinander, große Schrift und die Fälle ohne Zeilen. */
@@ -110,6 +112,24 @@ public final class DiffViewTest {
     }
 
     @Test
+    public void aStagedBinaryFileIsTakenOutAsAWhole() throws Exception {
+        SyncRepos.write(repo, "bild.bin", "a\0b");
+        try (Git git = Git.open(repo)) {
+            git.add().addFilepattern("bild.bin").call();
+        }
+
+        open("bild.bin", DiffViewModel.Mode.STAGED, (fragment, root) -> {
+            Screens.await(() -> root.findViewById(R.id.hint).getVisibility() == View.VISIBLE);
+            assertEquals(fragment.getString(R.string.diff_unstage_file), Taps.text(root, R.id.hint_action));
+
+            root.findViewById(R.id.hint_action).performClick();
+
+            Screens.await(() -> !staged("bild.bin"));
+            assertEquals("a\0b", AdvancedRepo.read(repo, "bild.bin"));
+        });
+    }
+
+    @Test
     public void aHugeFileIsNotCompared() throws Exception {
         SyncRepos.write(repo, AdvancedRepo.FILE, "x".repeat(1024 * 1024 + 1));
 
@@ -166,6 +186,16 @@ public final class DiffViewTest {
     ) {
         Screens.launch(DiffFragment.class, arguments)
                 .onFragment(fragment -> Taps.run(test, fragment, fragment.requireView()));
+    }
+
+    private boolean staged(
+            final String path
+    ) {
+        try (Git git = Git.open(repo)) {
+            return git.getRepository().readDirCache().findEntry(path) >= 0;
+        } catch (final IOException unreadable) {
+            throw new IllegalStateException(unreadable);
+        }
     }
 
     private static boolean shows(

@@ -230,6 +230,19 @@ public final class DiscoverScreenTest {
     }
 
     @Test
+    public void everyFailingAccountIsNamedOnItsOwnLine() throws Exception {
+        fixture.connect("max", ALPHA).on("/user/repos", FakeServer.Reply.status(500, "{}"));
+        fixture.connect("ada").on("/user/repos", FakeServer.Reply.status(403, "{}"));
+        final String expected = fixture.account("max").label() + ": " + text(R.string.error_server) + "\n"
+                + fixture.account("ada").label() + ": " + text(R.string.error_forbidden);
+
+        open((fragment, root) -> {
+            Screens.await(() -> Taps.text(root, R.id.empty_title).equals(text(R.string.discover_error_title)));
+            assertEquals(expected, Taps.text(root, R.id.empty_body));
+        });
+    }
+
+    @Test
     public void anOlderListStaysVisibleWithABannerWhenRefreshingFails() throws Exception {
         final FakeServer server = fixture.connect("max", ALPHA);
         open((fragment, root) -> awaitNames(root, "alpha"));
