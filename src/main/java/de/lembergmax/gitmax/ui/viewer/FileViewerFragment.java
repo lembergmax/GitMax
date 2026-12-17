@@ -1026,8 +1026,25 @@ public final class FileViewerFragment extends Fragment {
             return;
         }
         final int start = matches.get(currentMatch);
-        text.replace(start, start + query().length(), String.valueOf(binding.replaceInput.getText()));
-        runSearch(true);
+        final String replacement = String.valueOf(binding.replaceInput.getText());
+        text.replace(start, start + query().length(), replacement);
+        // Weiter hinter dem Ersetzten: Vom Cursor aus zu suchen träfe wieder dieselbe Stelle („foo“ → „foobar“ → „foobarbar“).
+        runSearch(false);
+        selectFrom(start + replacement.length());
+    }
+
+    /** Wählt den ersten Treffer ab dieser Stelle, hinter dem letzten wieder den ersten. */
+    private void selectFrom(
+            final int offset
+    ) {
+        if (matches.isEmpty()) {
+            return;
+        }
+        int next = 0;
+        while (next < matches.size() && matches.get(next) < offset) {
+            next += 1;
+        }
+        select(next % matches.size());
     }
 
     private void replaceAll() {

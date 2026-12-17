@@ -131,6 +131,42 @@ public final class FileViewerFindReplaceTest {
     }
 
     @Test
+    public void replacingOneByOneMovesOnToTheNextMatch() {
+        editing(binding -> {
+            search(binding, "foo");
+            binding.replaceInput.setText("foobar");
+
+            click(binding.replaceOne);
+            click(binding.replaceOne);
+
+            assertEquals("foobar eins\nfoobar zwei\nfoo drei\n", editorText(binding));
+        });
+    }
+
+    @Test
+    public void replacingAfterSteppingContinuesBehindThatPlaceAndThenAtTheTop() {
+        editing(binding -> {
+            search(binding, "foo");
+            click(binding.findNext);
+            click(binding.findNext);
+            assertEquals("3 of 3", count(binding));
+            binding.replaceInput.setText("x");
+
+            click(binding.replaceOne);
+            assertEquals("foo eins\nFoo zwei\nx drei\n", editorText(binding));
+            assertEquals("1 of 2", count(binding));
+
+            click(binding.replaceOne);
+            click(binding.replaceOne);
+            assertEquals("x eins\nx zwei\nx drei\n", editorText(binding));
+            assertEquals("No matches", count(binding));
+            // Ohne Treffer bleibt alles, wie es ist.
+            click(binding.replaceOne);
+            assertEquals("x eins\nx zwei\nx drei\n", editorText(binding));
+        });
+    }
+
+    @Test
     public void replaceAllIgnoresTheCaseIsOneStepToUndoAndReachesTheFile() {
         editing(binding -> {
             search(binding, "FOO");
