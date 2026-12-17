@@ -149,6 +149,8 @@ final class RepoDetailAdapter extends ListAdapter<RepoDetailAdapter.Item, Recycl
 
         void onPush();
 
+        void onSync();
+
         void onBranchClick();
 
         void onLfsDownload();
@@ -513,7 +515,7 @@ final class RepoDetailAdapter extends ListAdapter<RepoDetailAdapter.Item, Recycl
             binding.lfsDownload.setOnClickListener(button -> listener.onLfsDownload());
             bindPebble(state);
             bindOperation(context, state.active());
-            bindFailure(context, state.failure(), listener);
+            bindFailure(context, state.failure(), status != null && status.hasUpstream(), listener);
 
             final boolean stacked = AdaptiveRow.apply(binding.actions);
             final int iconGravity = stacked ? MaterialButton.ICON_GRAVITY_TEXT_START : MaterialButton.ICON_GRAVITY_TOP;
@@ -525,10 +527,12 @@ final class RepoDetailAdapter extends ListAdapter<RepoDetailAdapter.Item, Recycl
             binding.actionUpdate.setEnabled(idle);
             binding.actionCommit.setEnabled(idle);
             binding.actionPush.setEnabled(idle);
+            binding.actionSync.setEnabled(idle);
             emphasise(state);
             binding.actionUpdate.setOnClickListener(button -> listener.onUpdate());
             binding.actionCommit.setOnClickListener(button -> listener.onCommit());
             binding.actionPush.setOnClickListener(button -> listener.onPush());
+            binding.actionSync.setOnClickListener(button -> listener.onSync());
         }
 
         /**
@@ -617,6 +621,7 @@ final class RepoDetailAdapter extends ListAdapter<RepoDetailAdapter.Item, Recycl
         private void bindFailure(
                 final Context context,
                 final OperationEntry failure,
+                final boolean hasUpstream,
                 final Listener listener
         ) {
             if (failure == null || failure.failure() == null) {
@@ -628,13 +633,18 @@ final class RepoDetailAdapter extends ListAdapter<RepoDetailAdapter.Item, Recycl
             binding.failureDismiss.setOnClickListener(button -> listener.onFailureDismiss());
             final GitFailureKind kind = failure.failure().kind();
             final int actionText;
-            if (kind == GitFailureKind.NOT_FAST_FORWARD) {
+            if (failure.kind() == OperationKind.SYNC && kind == GitFailureKind.NOT_FAST_FORWARD) {
+                // Ohne Upstream holt der Sync nichts ab; ein neuer Versuch würde genauso abgelehnt.
+                actionText = hasUpstream ? R.string.repo_banner_sync_again : 0;
+            } else if (failure.kind() == OperationKind.SYNC && kind == GitFailureKind.DIRTY_TREE) {
+                actionText = R.string.repo_banner_sync_again;
+            } else if (kind == GitFailureKind.NOT_FAST_FORWARD) {
                 actionText = R.string.repo_banner_update;
             } else if (kind == GitFailureKind.REMOTE_CHANGED) {
                 actionText = R.string.repo_menu_fetch;
             } else if (kind == GitFailureKind.DIRTY_TREE && failure.kind() == OperationKind.UPDATE) {
                 actionText = R.string.repo_banner_stash_update;
-            } else if (kind == GitFailureKind.CONFLICT) {
+            } else if (kind == GitFailureKind.CONFLICT || kind == GitFailureKind.MERGE_IN_PROGRESS) {
                 actionText = R.string.conflicts_open;
             } else if (kind == GitFailureKind.HOST_KEY_UNKNOWN || kind == GitFailureKind.HOST_KEY_CHANGED) {
                 actionText = R.string.repo_banner_check_server;

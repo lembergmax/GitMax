@@ -94,7 +94,8 @@ Die meisten Git-Apps für Android verstecken deine Repos im privaten App-Speiche
 |---|---|
 | **Klonen** | Ein oder mehrere Repos aus *Entdecken* in einen Zielordner (`Ordner/Repo`, bei Namenskollision `Ordner/Repo-besitzer`). Auch per Adresse oder über *Teilen* aus einer anderen App. Läuft in einem Vordergrunddienst weiter, wenn die App im Hintergrund ist. Flach klonen, Submodule und SSH sind Optionen. Ein unterbrochener Klon bleibt liegen und lässt sich fortsetzen, auch nach dem Schließen der App. |
 | **Update** | `fetch --prune`, dann Fast-Forward, Merge oder Rebase (je Repo einstellbar). Stehen lokale Änderungen im Weg: *Zwischenspeichern und aktualisieren* oder Abbruch. *Alle aktualisieren* mit einem Tipp. Konflikte laufen nie still durch und halten einen Sammel-Update nie an. |
-| **Commit** | Dateien einzeln vormerken oder alles mitnehmen, Commit-Identität pro Repo oder Konto, Amend. *Committen und pushen* in einem Schritt. |
+| **Commit** | Dateien einzeln, im Diff auch einzelne Abschnitte oder Zeilen vormerken oder alles mitnehmen, Commit-Identität pro Repo oder Konto, Amend. *Committen und pushen* in einem Schritt. |
+| **Sync** | Ein Knopf: alles committen (die Nachricht siehst und änderst du vorher), aktualisieren, pushen. Auch aus dem Widget auf dem Startbildschirm, das die Repos mit Arbeit zeigt. |
 | **Push** | Aktueller Branch zum Upstream. Ist der Remote inzwischen weiter, heißt es „Erst aktualisieren“, nie ein stiller Force-Push. *Push erzwingen* (Repo-Menü, nach Eintippen des Repo-Namens) gibt es für geänderten oder neu aufgesetzten Verlauf; er überschreibt nur, wenn der Remote noch dem Stand entspricht, den du selbst zuletzt abgerufen hast. |
 
 **Erweitert** (Repo-Menü › Erweitert)
@@ -103,7 +104,7 @@ Verlauf mit Filtern und Diff · Branches (wechseln, anlegen, umbenennen, lösche
 
 **Abkürzungen:** Branch wechseln per Tipp auf den Branch im Repo-Kopf · alle Änderungen verwerfen, mit Rückgängig · mehrere Dateien auswählen · eine neue Datei *ignorieren* · das Repo im Browser öffnen oder den Link kopieren · *Alle aktualisieren*, *Entdecken* und *Aktivität* auf dem App-Symbol. *Frühere Stände* (Erweitert) nimmt Reset, Rebase oder Amend zurück.
 
-**Pull-Requests und Issues** (nur lesen): im Repo-Menü für dieses Repo, oder unter *Entdecken* für die offenen Requests all deiner Konten. Branches, Prüfergebnis, Beschreibung und Gespräch; zum Antworten im Browser öffnen. Bei geklonten Repos lässt sich der Branch eines Requests auschecken (aus einem Fork nur als losgelöster Commit).
+**Pull-Requests und Issues:** im Repo-Menü für dieses Repo, oder unter *Entdecken* für die offenen Requests all deiner Konten. Branches, Prüfergebnis, Beschreibung und Gespräch. Du kannst für deinen Branch einen Request anlegen, kommentieren und ihn mergen (Merge-Commit, Squash oder Rebase; der Branch auf dem Server lässt sich löschen). Anlegen, Kommentieren und Mergen brauchen Schreibrechte im Token. Bei geklonten Repos lässt sich der Branch eines Requests auschecken (aus einem Fork nur als losgelöster Commit).
 
 **Git LFS:** Dateien aus LFS kommen als kleine Zeigerdateien an. Die Repo-Seite nennt, wie viele fehlen und wie groß sie sind, und *Laden* holt sie, mit Fortschritt, Abbrechen und Fortsetzen. Geänderte LFS-Dateien werden als Zeiger committet, ihr Inhalt geht beim nächsten Push zum Server. GitMax behält eine Kopie unter `.git/lfs`, deshalb holen Verwerfen und Branch-Wechsel eine geladene Datei ohne neuen Download zurück.
 
@@ -111,7 +112,7 @@ Verlauf mit Filtern und Diff · Branches (wechseln, anlegen, umbenennen, lösche
 
 **Dateien:** Dateibaum mit Git-Markierungen, Viewer und einfacher Editor (Zeilennummern, Suchen und Ersetzen, Syntaxfärbung, Zeilenenden und BOM bleiben erhalten, Speichern atomar) und *Speichern und committen*. Markdown-Dateien öffnen als Vorschau (Bilder werden nicht geladen, HTML wird nicht ausgeführt), *In Dateien suchen* findet Text im ganzen Repo, und *Verlauf dieser Datei* zeigt die Commits, die sie geändert haben.
 
-**Einstellungen:** Arbeitsordner, Konten, SSH-Schlüssel, Design (System, Hell, Dunkel), Systemfarben, Sprache (System, English, Deutsch), *Nur im WLAN* für Übertragungen, Abruf im Hintergrund, Updates, Lizenzen. Ist die App abgestürzt, zeigt *Letzter Absturz* den Bericht.
+**Einstellungen:** Arbeitsordner, Konten, SSH-Schlüssel, Design (System, Hell, Dunkel), Systemfarben, Sprache (System, English, Deutsch), *Nur im WLAN* für Übertragungen, Abruf im Hintergrund, *App-Sperre* (Fingerabdruck oder Geräte-PIN, fragt standardmäßig nach 5 Minuten erneut), Updates, Lizenzen. Ist die App abgestürzt, zeigt *Letzter Absturz* den Bericht.
 
 ## Installieren
 
@@ -130,7 +131,7 @@ adb install -r build/outputs/apk/debug/GitMax-debug.apk
 
 Voraussetzungen: JDK 21 und das Android SDK (Plattform 36, Build-Tools 36.1.0); der SDK-Pfad steht in `local.properties` (`sdk.dir=…`). Unter Windows `gradlew.bat`. Ein signierter Release-Build braucht einen eigenen Keystore, siehe [Bauen und testen](#bauen-und-testen).
 
-> **Stand:** GitMax 0.6.0 ist eine frühe Fassung. Sie wurde auf einem Android-15-Emulator gegen lokale Testserver (HTTP und SSH) entwickelt und geprüft. Echte GitHub- und GitLab-Konten und echte Geräte werden noch getestet; rechne mit Ecken und Kanten und melde, was dir auffällt.
+> **Stand:** GitMax 0.7.0 ist eine frühe Fassung. Sie wurde auf einem Android-15-Emulator gegen lokale Testserver (HTTP und SSH) entwickelt und geprüft. Echte GitHub- und GitLab-Konten und echte Geräte werden noch getestet; rechne mit Ecken und Kanten und melde, was dir auffällt.
 
 ## Erste Schritte
 
@@ -170,6 +171,7 @@ flowchart TD
 - Cloud-Sicherung und Geräte-Übertragung sind ganz abgeschaltet (`allowBackup=false`, leere Extraktionsregeln). Die Eingabe einer SSH-Passphrase sperrt Bildschirmfotos.
 - Keine Analyse, keine Werbung. Stürzt GitMax ab, behält es einen Bericht auf dem Handy (Token und Schlüssel geschwärzt, soweit erkannt); er wird nie gesendet und verlässt die App nur, wenn du ihn kopierst. Netzwerkverkehr geht nur zu deinen Git-Servern, den Schnittstellen der Anbieter und, bei der Update-Suche einer veröffentlichten Version, zu GitHub (`api.github.com` und dessen Download-Server, ohne Konto und ohne Daten von dir; abschaltbar).
 - **HTTPS ist Standard und Regel.** Unverschlüsseltes `http://` gibt es nur für einen selbst gehosteten Server, der kein HTTPS anbietet: Du gibst ihn beim Verbinden als `http://adresse` ein, GitMax lässt dich die unverschlüsselte Verbindung bestätigen, und das Konto zeigt eine Warnung. Für github.com und gitlab.com geht es nie, und dein Token wird nie über HTTP an einen Server geschickt, den du nicht so verbunden hast.
+- Mit eingeschalteter *App-Sperre* zeigen die App und die Übersicht der letzten Apps vor dem Entsperren nichts, und das Widget nennt kein Repo.
 - Zerstörerische Aktionen fragen vorher und sagen, was verloren geht; die unumkehrbaren (Push erzwingen, vom Gerät löschen) verlangen das Eintippen des Repo-Namens.
 - *Nur im WLAN* (Einstellungen) hält Übertragungen bei mobilen Daten an, bis du *Trotzdem versuchen* wählst.
 

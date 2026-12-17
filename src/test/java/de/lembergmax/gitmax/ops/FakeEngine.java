@@ -201,6 +201,19 @@ final class FakeEngine implements GitEngine {
     }
 
     @Override
+    public void requireSyncable(
+            final File repo
+    ) {
+    }
+
+    @Override
+    public boolean hasUnpushedCommits(
+            final File repo
+    ) {
+        return false;
+    }
+
+    @Override
     public void pushRef(
             final File repo,
             final String remote,

@@ -145,4 +145,12 @@
     <fragment
         android:id="@+id/forgeDetailFragment"
         android:name="de.lembergmax.gitmax.ui.forge.ForgeDetailFragment" />
+
+    <fragment
+        android:id="@+id/forgeCreateFragment"
+        android:name="de.lembergmax.gitmax.ui.forge.ForgeCreateFragment">
+        <argument
+            android:name="directory"
+            app:argType="string" />
+    </fragment>
 </navigation>

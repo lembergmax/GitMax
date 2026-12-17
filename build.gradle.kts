@@ -1,3 +1,4 @@
+import java.time.Duration
 import java.util.Properties
 import java.util.zip.ZipFile
 
@@ -45,8 +46,8 @@ android {
         // Java-17-Klassenbibliothek ab Android 14 mitbringt (z. B. InputStream.readNBytes → API 33).
         minSdk = 34
         targetSdk = 36
-        versionCode = 6
-        versionName = "0.6.0"
+        versionCode = 7
+        versionName = "0.7.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -198,6 +199,10 @@ jacoco {
 // arbeiten, scheitern (siehe RunsOnRobolectric). Deshalb läuft testDebugUnitTest ohne die Robolectric-Tests und
 // testDebugUnitTestRobolectric nur mit ihnen, jedes in einer eigenen JVM.
 val robolectricCategory = "de.lembergmax.gitmax.RunsOnRobolectric"
+// Ein Test, der auf etwas wartet, das nie kommt, hängt sonst ohne Ende (unter Robolectric laufen manche Fristen nicht ab).
+tasks.withType<Test>().configureEach {
+    timeout.set(Duration.ofMinutes(20))
+}
 afterEvaluate {
     val unitTests = tasks.named<Test>("testDebugUnitTest")
     unitTests.configure {
@@ -256,6 +261,7 @@ val coverageFloors = mapOf(
     "de.lembergmax.gitmax.update" to (0.88 to 0.79),
     "de.lembergmax.gitmax.ui.update" to (0.86 to 0.70),
     "de.lembergmax.gitmax.ui.forge" to (0.84 to 0.63),
+    "de.lembergmax.gitmax.ui.lock" to (0.97 to 0.92),
     "de.lembergmax.gitmax.provider" to (0.92 to 0.83),
     "de.lembergmax.gitmax.repository" to (0.94 to 0.79),
     "de.lembergmax.gitmax.storage" to (0.86 to 0.83),
@@ -266,6 +272,8 @@ val coverageFloors = mapOf(
     "de.lembergmax.gitmax.ui.search" to (0.93 to 0.84),
     "de.lembergmax.gitmax.ui.settings" to (0.92 to 0.75),
     "de.lembergmax.gitmax.ui.workspace" to (0.89 to 0.77),
+    "de.lembergmax.gitmax.ui.sync" to (0.92 to 0.75),
+    "de.lembergmax.gitmax.widget" to (0.92 to 0.82),
     "org.eclipse.jgit.lib" to (0.90 to 0.91)
 )
 
@@ -419,6 +427,8 @@ dependencies {
     implementation(libs.androidx.core)
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.appcompat)
+    // App-Sperre: Fingerabdruck oder Bildschirmsperre über den Dialog des Systems.
+    implementation(libs.androidx.biometric)
     implementation(libs.material)
     implementation(libs.androidx.activity)
     implementation(libs.androidx.fragment)

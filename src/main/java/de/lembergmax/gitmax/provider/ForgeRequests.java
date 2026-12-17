@@ -45,6 +45,35 @@ final class ForgeRequests {
         return response.body();
     }
 
+    /**
+     * Ein schreibender Zugriff ({@code POST}, {@code PUT}, {@code DELETE}); die Antwort auch bei Fehlerstatus. Weiterleitungen
+     * werden dabei nie verfolgt und nichts wird von selbst wiederholt.
+     *
+     * @param json Rumpf als JSON, leer bei {@code DELETE}
+     */
+    @NonNull
+    static Http.Response write(
+            @NonNull final String method,
+            @NonNull final String url,
+            @NonNull final Map<String, String> headers,
+            @NonNull final String json,
+            @NonNull final String token,
+            @NonNull final String context
+    ) throws ProviderException {
+        try {
+            switch (method) {
+                case "POST":
+                    return Http.postJson(url, headers, json, TIMEOUT_MS);
+                case "PUT":
+                    return Http.putJson(url, headers, json, TIMEOUT_MS);
+                default:
+                    return Http.delete(url, headers, TIMEOUT_MS);
+            }
+        } catch (final IOException failure) {
+            throw ProviderErrors.network(context, failure, token);
+        }
+    }
+
     @NonNull
     static String encode(
             @NonNull final String value

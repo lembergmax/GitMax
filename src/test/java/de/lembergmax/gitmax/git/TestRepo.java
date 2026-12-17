@@ -30,6 +30,13 @@ final class TestRepo {
         return new TestRepo(directory);
     }
 
+    /** Ein schon vorhandenes Repo, etwa ein Klon. */
+    static TestRepo at(
+            final File directory
+    ) {
+        return new TestRepo(directory);
+    }
+
     File directory() {
         return directory;
     }

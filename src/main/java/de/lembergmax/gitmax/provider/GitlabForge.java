@@ -3,22 +3,34 @@ package de.lembergmax.gitmax.provider;
 import androidx.annotation.NonNull;
 
 import de.lembergmax.gitmax.domain.model.AccountEndpoint;
+import de.lembergmax.gitmax.domain.model.BranchCleanup;
 import de.lembergmax.gitmax.domain.model.CiState;
 import de.lembergmax.gitmax.domain.model.ForgeComment;
 import de.lembergmax.gitmax.domain.model.ForgeDetails;
 import de.lembergmax.gitmax.domain.model.ForgeItem;
 import de.lembergmax.gitmax.domain.model.ForgeProject;
+import de.lembergmax.gitmax.domain.model.ForgeSettings;
+import de.lembergmax.gitmax.domain.model.MergeBlocker;
+import de.lembergmax.gitmax.domain.model.MergeCommand;
+import de.lembergmax.gitmax.domain.model.MergeMethod;
+import de.lembergmax.gitmax.domain.model.NewChangeRequest;
+import de.lembergmax.gitmax.domain.model.RequestState;
 
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /** {@link ForgeClient} für GitLab, öffentlich und selbst gehostet. */
 final class GitlabForge implements ForgeClient {
+
+    /** So beginnt ein Titel, den GitLab als Entwurf führt. */
+    private static final String DRAFT_PREFIX = "Draft: ";
 
     @NonNull
     @Override
@@ -79,7 +91,56 @@ final class GitlabForge implements ForgeClient {
         final String context = "GitLab merge request";
         final JSONObject full = BaseProviderClient.parseObject(ForgeRequests.body(
                 project(endpoint, item) + "/merge_requests/" + item.number(), headers(token), token, context), context);
-        return new ForgeDetails(item(full, item.project(), true), ciState(full.optJSONObject("head_pipeline")));
+        final RequestState state;
+        switch (full.optString("state")) {
+            case "merged":
+                state = RequestState.MERGED;
+                break;
+            case "closed":
+                state = RequestState.CLOSED;
+                break;
+            default:
+                state = RequestState.OPEN;
+                break;
+        }
+        return new ForgeDetails(item(full, item.project(), true), ciState(full.optJSONObject("head_pipeline")), state,
+                blocker(full), full.optBoolean("force_remove_source_branch"));
+    }
+
+    private static MergeBlocker blocker(
+            final JSONObject request
+    ) {
+        switch (request.optString("detailed_merge_status")) {
+            case "":
+                // Ältere Server kennen nur diese beiden Angaben.
+                return request.optBoolean("has_conflicts") || "cannot_be_merged".equals(request.optString("merge_status"))
+                        ? MergeBlocker.CONFLICT : MergeBlocker.NONE;
+            case "mergeable":
+                return MergeBlocker.NONE;
+            case "conflict":
+                return MergeBlocker.CONFLICT;
+            case "ci_must_pass":
+            case "ci_still_running":
+            case "status_checks_must_pass":
+            case "security_policy_pipeline_check":
+            case "security_policy_violations":
+                return MergeBlocker.CHECKS;
+            case "not_approved":
+            case "requested_changes":
+            case "discussions_not_resolved":
+                return MergeBlocker.REVIEW;
+            case "need_rebase":
+                return MergeBlocker.BEHIND;
+            case "draft_status":
+                return MergeBlocker.DRAFT;
+            case "checking":
+            case "unchecked":
+            case "preparing":
+            case "approvals_syncing":
+                return MergeBlocker.PENDING;
+            default:
+                return MergeBlocker.BLOCKED;
+        }
     }
 
     @NonNull
@@ -104,6 +165,193 @@ final class GitlabForge implements ForgeClient {
                     position == null ? "" : Json.stringOr(position, "new_path", "")));
         }
         return result;
+    }
+
+    @NonNull
+    @Override
+    public ForgeSettings settings(
+            @NonNull final AccountEndpoint endpoint,
+            @NonNull final String token,
+            @NonNull final ForgeProject project
+    ) throws ProviderException {
+        final String context = "GitLab project";
+        final JSONObject answer = BaseProviderClient.parseObject(
+                ForgeRequests.body(project(endpoint, project), headers(token), token, context), context);
+        final String squash = answer.optString("squash_option");
+        final List<MergeMethod> methods = new ArrayList<>();
+        if ("always".equals(squash)) {
+            methods.add(MergeMethod.SQUASH);
+        } else {
+            // Wie gemergt wird, legt das Projekt fest; bei „ff“ gibt es keinen Merge-Commit.
+            methods.add("ff".equals(answer.optString("merge_method")) ? MergeMethod.REBASE : MergeMethod.MERGE);
+            if (!"never".equals(squash)) {
+                methods.add(MergeMethod.SQUASH);
+            }
+        }
+        return new ForgeSettings(Json.stringOr(answer, "default_branch", ""), methods, false);
+    }
+
+    @NonNull
+    @Override
+    public List<String> branches(
+            @NonNull final AccountEndpoint endpoint,
+            @NonNull final String token,
+            @NonNull final ForgeProject project
+    ) throws ProviderException {
+        return names(array(project(endpoint, project) + "/repository/branches?per_page=" + ForgeRequests.PAGE,
+                token, "GitLab branches"));
+    }
+
+    @NonNull
+    @Override
+    public Optional<String> branchHead(
+            @NonNull final AccountEndpoint endpoint,
+            @NonNull final String token,
+            @NonNull final ForgeProject project,
+            @NonNull final String branch
+    ) throws ProviderException {
+        // Gesucht statt im Pfad genannt: Proxys, die %2F entschlüsseln, fänden sonst keinen Branch mit Schrägstrich.
+        final JSONArray items = array(project(endpoint, project) + "/repository/branches?per_page=" + ForgeRequests.PAGE
+                + "&search=" + ForgeRequests.encode("^" + branch), token, "GitLab branch");
+        for (int index = 0; index < items.length(); index += 1) {
+            final JSONObject item = items.optJSONObject(index);
+            if (item != null && branch.equals(Json.string(item, "name"))) {
+                final JSONObject commit = item.optJSONObject("commit");
+                return Optional.ofNullable(commit == null ? null : Json.string(commit, "id"));
+            }
+        }
+        return Optional.empty();
+    }
+
+    @NonNull
+    @Override
+    public ForgeItem create(
+            @NonNull final AccountEndpoint endpoint,
+            @NonNull final String token,
+            @NonNull final ForgeProject project,
+            @NonNull final NewChangeRequest request
+    ) throws ProviderException, ForgeRefusedException {
+        final String context = "GitLab create merge request";
+        final boolean prefix = request.draft()
+                && !request.title().regionMatches(true, 0, DRAFT_PREFIX, 0, DRAFT_PREFIX.length() - 1);
+        final JSONObject body = new JSONObject();
+        try {
+            body.put("source_branch", request.sourceBranch());
+            body.put("target_branch", request.targetBranch());
+            body.put("title", prefix ? DRAFT_PREFIX + request.title() : request.title());
+            body.put("description", request.description());
+        } catch (final JSONException impossible) {
+            throw ProviderErrors.malformed(context, impossible);
+        }
+        final Http.Response response = ForgeRequests.write("POST", project(endpoint, project) + "/merge_requests",
+                headers(token), body.toString(), token, context);
+        if (!response.isSuccess()) {
+            throw ForgeRefusals.of(response, context, token, GitlabForge::createRefusal);
+        }
+        return item(BaseProviderClient.parseObject(response.body(), context), project.path(), true);
+    }
+
+    private static ForgeRefusedException.Reason createRefusal(
+            final int status,
+            final String message
+    ) {
+        if (message.contains("already exists")) {
+            return ForgeRefusedException.Reason.ALREADY_OPEN;
+        }
+        if (message.contains("branch") && (message.contains("not exist") || message.contains("is invalid")
+                || message.contains("not found"))) {
+            return ForgeRefusedException.Reason.BRANCH_UNKNOWN;
+        }
+        return ForgeRefusedException.Reason.REJECTED;
+    }
+
+    @Override
+    public void comment(
+            @NonNull final AccountEndpoint endpoint,
+            @NonNull final String token,
+            @NonNull final ForgeItem item,
+            @NonNull final String body
+    ) throws ProviderException, ForgeRefusedException {
+        final String context = "GitLab note";
+        final JSONObject payload = new JSONObject();
+        try {
+            payload.put("body", body);
+        } catch (final JSONException impossible) {
+            throw ProviderErrors.malformed(context, impossible);
+        }
+        final Http.Response response = ForgeRequests.write("POST",
+                project(endpoint, item) + (item.changeRequest() ? "/merge_requests/" : "/issues/") + item.number() + "/notes",
+                headers(token), payload.toString(), token, context);
+        if (!response.isSuccess()) {
+            throw ForgeRefusals.of(response, context, token, (status, message) -> ForgeRefusedException.Reason.REJECTED);
+        }
+    }
+
+    @NonNull
+    @Override
+    public BranchCleanup merge(
+            @NonNull final AccountEndpoint endpoint,
+            @NonNull final String token,
+            @NonNull final ForgeItem item,
+            @NonNull final MergeCommand command
+    ) throws ProviderException, ForgeRefusedException {
+        final String context = "GitLab merge";
+        // Der Branch eines fremden Projekts wird nie angerührt.
+        final boolean delete = command.deleteSourceBranch() && !item.fromFork();
+        final JSONObject payload = new JSONObject();
+        try {
+            payload.put("sha", command.expectedSha());
+            payload.put("squash", command.method() == MergeMethod.SQUASH);
+            payload.put("should_remove_source_branch", delete);
+        } catch (final JSONException impossible) {
+            throw ProviderErrors.malformed(context, impossible);
+        }
+        final Http.Response response = ForgeRequests.write("PUT",
+                project(endpoint, item) + "/merge_requests/" + item.number() + "/merge", headers(token), payload.toString(),
+                token, context);
+        if (response.status() == 401) {
+            // GitLab antwortet so auch, wenn nur das Recht zum Mergen fehlt. Lässt sich der Request noch lesen, ist das Token
+            // gültig; sonst wirft das Lesen die Ablehnung des Tokens.
+            details(endpoint, token, item);
+            throw new ForgeRefusedException(ForgeRefusedException.Reason.NO_PERMISSION, context,
+                    ForgeRefusals.detail(response.body(), token));
+        }
+        if (!response.isSuccess()) {
+            throw ForgeRefusals.of(response, context, token, GitlabForge::mergeRefusal);
+        }
+        if (!command.deleteSourceBranch()) {
+            return BranchCleanup.NONE;
+        }
+        return delete ? BranchCleanup.REQUESTED : BranchCleanup.FAILED;
+    }
+
+    private static ForgeRefusedException.Reason mergeRefusal(
+            final int status,
+            final String message
+    ) {
+        switch (status) {
+            case 405:
+            case 406:
+            case 422:
+                return ForgeRefusedException.Reason.NOT_MERGEABLE;
+            case 409:
+                return ForgeRefusedException.Reason.HEAD_CHANGED;
+            default:
+                return ForgeRefusedException.Reason.REJECTED;
+        }
+    }
+
+    private static List<String> names(
+            final JSONArray items
+    ) {
+        final List<String> names = new ArrayList<>();
+        for (int index = 0; index < items.length(); index += 1) {
+            final JSONObject item = items.optJSONObject(index);
+            if (item != null) {
+                names.add(Json.stringOr(item, "name", ""));
+            }
+        }
+        return names;
     }
 
     private static List<ForgeItem> requests(

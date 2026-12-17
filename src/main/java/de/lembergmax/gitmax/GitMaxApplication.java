@@ -3,6 +3,11 @@ package de.lembergmax.gitmax;
 import android.app.Application;
 import android.os.Build;
 
+import androidx.annotation.NonNull;
+import androidx.lifecycle.DefaultLifecycleObserver;
+import androidx.lifecycle.LifecycleOwner;
+import androidx.lifecycle.ProcessLifecycleOwner;
+
 import de.lembergmax.gitmax.crash.CrashEnvironment;
 import de.lembergmax.gitmax.crash.CrashRecorder;
 import de.lembergmax.gitmax.git.JgitEnvironment;
@@ -32,9 +37,21 @@ public final class GitMaxApplication extends Application {
         crashes.install();
         JgitEnvironment.install(this);
         services = new ServiceLocator(this, crashes);
+        // Vor der ersten Activity: Die Sperre muss mitzählen, wann die App zu sehen ist.
+        registerActivityLifecycleCallbacks(services.appLock());
         Appearance.applyNightMode(services.settings().themeMode());
         // Vor dem ersten neuen Vorgang aufräumen, damit kein halber Klon einem neuen im Weg steht.
         services.io().execute(services::cleanUpInterruptedClones);
+        // Was in der App passiert ist (auch ohne Vorgang, etwa ein Commit), zeigt das Widget beim Verlassen.
+        ProcessLifecycleOwner.get().getLifecycle().addObserver(new DefaultLifecycleObserver() {
+            @Override
+            public void onStop(
+                    @NonNull final LifecycleOwner owner
+            ) {
+                services.widgets().requestRefresh(() -> {
+                });
+            }
+        });
     }
 
     ServiceLocator services() {

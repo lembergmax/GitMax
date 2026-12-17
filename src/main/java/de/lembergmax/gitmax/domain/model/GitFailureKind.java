@@ -62,6 +62,12 @@ public enum GitFailureKind {
     LOCKED,
     /** Der Nutzer hat abgebrochen. */
     CANCELLED,
+    /** HEAD steht auf keinem Branch: Synchronisieren hätte nichts, worauf es committen und was es pushen könnte. */
+    DETACHED_HEAD,
+    /** Ein Merge, Rebase oder Cherry-pick ist offen: erst abschließen oder abbrechen. */
+    MERGE_IN_PROGRESS,
+    /** Beim Synchronisieren auseinandergelaufen, das Repo erlaubt aber nur Vorspulen: Ein neuer Versuch hilft nicht. */
+    DIVERGED_FAST_FORWARD_ONLY,
     /** Nicht zuordenbar; die technische Meldung steht in der Ausnahme. */
     UNKNOWN
 }

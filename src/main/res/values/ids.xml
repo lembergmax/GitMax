@@ -2,4 +2,6 @@
 <resources>
     <!-- Merkt sich den laufenden Unschärfe-Animator eines Icons (Motion.swapIcon). -->
     <item name="tag_icon_blur" type="id" />
+    <!-- Kennzeichnet das Fenster des Sperrbildschirms, das die Sperre nicht verbirgt. -->
+    <item name="tag_lock_window" type="id" />
 </resources>

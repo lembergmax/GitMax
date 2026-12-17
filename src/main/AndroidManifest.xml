@@ -66,6 +66,12 @@
             </intent-filter>
         </activity>
 
+        <!-- App-Sperre: liegt über MainActivity, solange nach Fingerabdruck oder Bildschirmsperre gefragt werden muss. -->
+        <activity
+            android:name=".ui.lock.LockActivity"
+            android:exported="false"
+            android:launchMode="singleTop" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"
@@ -75,6 +81,19 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <!-- Widget „Repos mit Arbeit“. Seine Tipps öffnen nur Bildschirme oder den Sync-Dialog (siehe ShortcutActions). -->
+        <receiver
+            android:name=".widget.RepoWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/repo_widget_info" />
+        </receiver>
 
         <service
             android:name=".ops.GitOperationService"

@@ -36,6 +36,8 @@ import org.eclipse.jgit.api.Status;
 import org.eclipse.jgit.api.TransportConfigCallback;
 import org.eclipse.jgit.api.errors.GitAPIException;
 import org.eclipse.jgit.api.errors.TransportException;
+import org.eclipse.jgit.dircache.DirCache;
+import org.eclipse.jgit.dircache.DirCacheEntry;
 import org.eclipse.jgit.lib.BranchConfig;
 import org.eclipse.jgit.lib.BranchTrackingStatus;
 import org.eclipse.jgit.lib.ConfigConstants;
@@ -48,6 +50,7 @@ import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.lib.RepositoryState;
 import org.eclipse.jgit.lib.StoredConfig;
 import org.eclipse.jgit.revwalk.RevCommit;
+import org.eclipse.jgit.revwalk.RevWalk;
 import org.eclipse.jgit.transport.CredentialItem;
 import org.eclipse.jgit.transport.CredentialsProvider;
 import org.eclipse.jgit.transport.FetchResult;
@@ -1330,6 +1333,82 @@ public final class JgitEngine implements GitEngine {
         config.setString(ConfigConstants.CONFIG_BRANCH_SECTION, branch, ConfigConstants.CONFIG_KEY_REMOTE, remote);
         config.setString(ConfigConstants.CONFIG_BRANCH_SECTION, branch, ConfigConstants.CONFIG_KEY_MERGE, Constants.R_HEADS + branch);
         config.save();
+    }
+
+    /* ------------------------------------------------------------------------------------------ */
+    /* Synchronisieren                                                                            */
+    /* ------------------------------------------------------------------------------------------ */
+
+    @Override
+    public void requireSyncable(
+            @NonNull final File repo
+    ) throws GitFailureException {
+        try (Git git = open(repo)) {
+            final Repository repository = git.getRepository();
+            if (repository.getRepositoryState() != RepositoryState.SAFE) {
+                throw new GitFailureException(GitFailureKind.MERGE_IN_PROGRESS,
+                        "A merge or rebase is still in progress in the repo", null);
+            }
+            // Ein Stash, der mit Konflikten zurückkam, lässt den Zustand „sicher“, aber Konfliktmarken in den Dateien.
+            final Set<String> unmerged = unmergedPaths(repository);
+            if (!unmerged.isEmpty()) {
+                throw new GitFailureException(GitFailureKind.CONFLICT,
+                        "There are unresolved conflicts", new ArrayList<>(unmerged), null);
+            }
+            final Ref head = repository.exactRef(Constants.HEAD);
+            if (head == null || !head.isSymbolic()) {
+                throw new GitFailureException(GitFailureKind.DETACHED_HEAD, "HEAD is detached", null);
+            }
+            if (repository.getRemoteNames().isEmpty()) {
+                throw new GitFailureException(GitFailureKind.NO_UPSTREAM, "The repo has no remote", null);
+            }
+        } catch (final GitFailureException failure) {
+            throw failure;
+        } catch (final Exception failure) {
+            throw GitErrorMapper.map(failure, false);
+        }
+    }
+
+    @Override
+    public boolean hasUnpushedCommits(
+            @NonNull final File repo
+    ) throws GitFailureException {
+        try (Git git = open(repo); RevWalk walk = new RevWalk(git.getRepository())) {
+            final Repository repository = git.getRepository();
+            final ObjectId head = repository.resolve(Constants.HEAD);
+            if (head == null) {
+                return false;
+            }
+            final BranchTrackingStatus tracking = BranchTrackingStatus.of(repository, repository.getBranch());
+            if (tracking != null) {
+                return tracking.getAheadCount() > 0;
+            }
+            // Ohne Upstream, oder sein Branch ist auf dem Server gelöscht: Nur eigene Commits legen ihn (wieder) an.
+            walk.markStart(walk.parseCommit(head));
+            for (final Ref remote : repository.getRefDatabase().getRefsByPrefix(Constants.R_REMOTES)) {
+                if (remote.getObjectId() != null) {
+                    walk.markUninteresting(walk.parseCommit(remote.getObjectId()));
+                }
+            }
+            return walk.next() != null;
+        } catch (final GitFailureException failure) {
+            throw failure;
+        } catch (final Exception failure) {
+            throw GitErrorMapper.map(failure, false);
+        }
+    }
+
+    private static Set<String> unmergedPaths(
+            final Repository repository
+    ) throws IOException {
+        final DirCache index = repository.readDirCache();
+        final Set<String> paths = new TreeSet<>();
+        for (int position = 0; position < index.getEntryCount(); position += 1) {
+            if (index.getEntry(position).getStage() != DirCacheEntry.STAGE_0) {
+                paths.add(index.getEntry(position).getPathString());
+            }
+        }
+        return paths;
     }
 
     /* ------------------------------------------------------------------------------------------ */

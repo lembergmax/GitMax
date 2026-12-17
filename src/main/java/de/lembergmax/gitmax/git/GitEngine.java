@@ -144,6 +144,22 @@ public interface GitEngine {
     ) throws GitFailureException;
 
     /**
+     * Wirft, wenn „Synchronisieren“ hier nicht beginnen darf: offener Merge oder Rebase, ungelöste Konflikte, losgelöster
+     * HEAD oder kein Remote. Verändert nichts.
+     */
+    void requireSyncable(
+            @NonNull File repo
+    ) throws GitFailureException;
+
+    /**
+     * Ob der aktuelle Branch Commits hat, die nach dem zuletzt abgerufenen Stand auf keinem Server liegen. Ohne Upstream
+     * zählt, was in keinem Remote-Branch steckt.
+     */
+    boolean hasUnpushedCommits(
+            @NonNull File repo
+    ) throws GitFailureException;
+
+    /**
      * Schickt eine einzelne Referenz an ein Remote, z. B. einen Tag ({@code refs/tags/v1:refs/tags/v1}) oder
      * das Löschen eines Branches auf dem Remote ({@code :refs/heads/alt}).
      */

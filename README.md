@@ -97,7 +97,8 @@ Most Git apps for Android either hide your repos inside private app storage or m
 |---|---|
 | **Clone** | One or many repos from *Discover* into one target folder (`Folder/Repo`; on a name clash `Folder/Repo-owner`). Also by URL, or via *Share* from another app. Continues in a foreground service when the app is in the background. Shallow clone, submodules and SSH are options. An interrupted clone is kept and can be resumed, even after the app was closed. |
 | **Update** | `fetch --prune`, then fast-forward, merge or rebase (set per repo). If local changes are in the way: *stash and update* or stop. *Update all* in one tap. Conflicts never pass silently and never stop a batch. |
-| **Commit** | Stage files one by one or take everything along, commit identity per repo or account, amend. *Commit and push* in one step. |
+| **Commit** | Stage files one by one, single hunks or lines from the diff, or take everything along, commit identity per repo or account, amend. *Commit and push* in one step. |
+| **Sync** | One button: commit everything (you see and can change the message first), update, push. Also from the home screen widget, which lists the repos with work. |
 | **Push** | Current branch to its upstream. If the remote moved on you are told to update first, never a silent force push. *Force push* (repo menu, after typing the repo name) exists for amended or rebased history and only overwrites if the remote still matches what you yourself last fetched. |
 
 **Advanced** (repo menu › Advanced)
@@ -106,7 +107,7 @@ History with filters and diff · branches (switch, create, rename, delete, merge
 
 **Shortcuts:** switch branches by tapping the branch in the repo header · discard all changes, with undo · select several files · *Ignore* a new file · open the repo in the browser or copy its link · *Update all*, *Discover* and *Activity* on the app icon. *Earlier states* (Advanced) takes back a reset, rebase or amend.
 
-**Pull requests and issues** (read-only): from the repo menu for that repo, or in *Discover* for the open requests of all your accounts. Branches, check results, description and the conversation; open in the browser to reply. For a cloned repo you can check out the branch of a request (from a fork only as a detached commit).
+**Pull requests and issues:** from the repo menu for that repo, or in *Discover* for the open requests of all your accounts. Branches, check results, description and the conversation. You can create a request for your branch, comment, and merge it (merge commit, squash or rebase; the server branch can be deleted). Creating, commenting and merging need write rights in the token. For a cloned repo you can check out the branch of a request (from a fork only as a detached commit).
 
 **Git LFS:** files stored with LFS arrive as small pointer files. The repo page says how many are missing and how large they are, and *Download* fetches them, with progress, cancel and resume. Changed LFS files are committed as pointers, and their content is uploaded with the next push. GitMax keeps a copy under `.git/lfs`, so discarding or switching branches brings a downloaded file back without another download.
 
@@ -114,7 +115,7 @@ History with filters and diff · branches (switch, create, rename, delete, merge
 
 **Files:** file tree with Git markers, viewer and a simple editor (line numbers, find and replace, syntax colouring, line endings and BOM are preserved, atomic saves) and *Save and commit*. Markdown files open as a preview (no images are loaded, no HTML runs), *Search in files* finds text across the whole repo, and *History of this file* lists the commits that touched it.
 
-**Settings:** workspace folders, accounts, SSH keys, theme (system, light, dark), system colours, language (system, English, Deutsch), *Wi-Fi only* for transfers, background fetch, updates, licences. If the app crashed, *Last crash* shows the report.
+**Settings:** workspace folders, accounts, SSH keys, theme (system, light, dark), system colours, language (system, English, Deutsch), *Wi-Fi only* for transfers, background fetch, *App lock* (fingerprint or device PIN, asks again after 5 minutes by default), updates, licences. If the app crashed, *Last crash* shows the report.
 
 ## Install
 
@@ -133,7 +134,7 @@ adb install -r build/outputs/apk/debug/GitMax-debug.apk
 
 Requirements: JDK 21 and the Android SDK (platform 36, build-tools 36.1.0); put the SDK path into `local.properties` (`sdk.dir=…`). On Windows use `gradlew.bat`. A signed release build needs your own keystore, see [Build and test](#build-and-test).
 
-> **Status:** GitMax 0.6.0 is an early release. It was developed and tested on an Android 15 emulator against local test servers (HTTP and SSH). Real GitHub and GitLab accounts and physical devices are still being tested, so expect rough edges and please report what you find.
+> **Status:** GitMax 0.7.0 is an early release. It was developed and tested on an Android 15 emulator against local test servers (HTTP and SSH). Real GitHub and GitLab accounts and physical devices are still being tested, so expect rough edges and please report what you find.
 
 ## First steps
 
@@ -173,6 +174,7 @@ flowchart TD
 - Cloud backup and device-to-device transfer are switched off completely (`allowBackup=false`, empty extraction rules). SSH passphrase prompts block screenshots.
 - No analytics, no ads. If GitMax crashes it keeps a report on the phone (tokens and keys blacked out where recognised); it is never sent and leaves the app only if you copy it. Network traffic goes only to your Git hosts, the providers' APIs and, for the update check of a released build, to GitHub (`api.github.com` and its download hosts, without any account or data of yours; it can be turned off).
 - **HTTPS is the default and the rule.** Plain `http://` exists only for a self-hosted server that offers no HTTPS: you enter it as `http://address` when connecting, GitMax asks you to confirm the unencrypted connection, and the account shows a warning. It is never possible for github.com or gitlab.com, and your token is never sent over HTTP to any server that you did not connect that way.
+- With the *app lock* on, the app and the recent apps overview show nothing before you unlock, and the widget names no repo.
 - Destructive actions ask first and say what is lost; the irreversible ones (force push, delete from device) ask you to type the repo name.
 - *Wi-Fi only* (Settings) stops transfers on mobile data until you choose *Try anyway*.
 

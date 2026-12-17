@@ -11,6 +11,7 @@ import de.lembergmax.gitmax.domain.model.CommitIdentity;
 import de.lembergmax.gitmax.domain.model.CommitInfo;
 import de.lembergmax.gitmax.domain.model.ConflictFile;
 import de.lembergmax.gitmax.domain.model.FileDiff;
+import de.lembergmax.gitmax.domain.model.LineStaging;
 import de.lembergmax.gitmax.domain.model.LogQuery;
 import de.lembergmax.gitmax.domain.model.RemoteInfo;
 import de.lembergmax.gitmax.domain.model.RepoStats;
@@ -25,6 +26,7 @@ import de.lembergmax.gitmax.domain.model.TagInfo;
 import java.io.File;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Die erweiterten Git-Funktionen: Verlauf, Diff, Branches, Stash, Tags und Remotes. Alle Methoden
@@ -78,6 +80,34 @@ public interface GitAdvanced {
             @NonNull String path,
             @NonNull DiffBase base,
             boolean ignoreWhitespace
+    ) throws GitFailureException;
+
+    /* Zeilenweise vormerken */
+
+    /**
+     * Die Zeilen einer Datei, die sich einzeln vormerken ({@link DiffBase#WORKTREE_VS_INDEX}) oder wieder herausnehmen
+     * ({@link DiffBase#INDEX_VS_HEAD}) lassen, oder der Grund, warum nur die ganze Datei geht.
+     */
+    @NonNull
+    LineStaging lineStaging(
+            @NonNull File repo,
+            @NonNull String path,
+            @NonNull DiffBase base
+    ) throws GitFailureException;
+
+    /**
+     * Merkt die gewählten Zeilen vor oder nimmt sie heraus; die Arbeitsdatei bleibt unberührt.
+     *
+     * @param version Kennung aus {@link LineStaging.Lines#version()}
+     * @param changes Nummern der gewählten Zeilen
+     * @return {@code false}, wenn sich Datei, Index oder letzter Commit seither geändert haben; dann wurde nichts geschrieben
+     */
+    boolean applyLines(
+            @NonNull File repo,
+            @NonNull String path,
+            @NonNull DiffBase base,
+            @NonNull String version,
+            @NonNull Set<Integer> changes
     ) throws GitFailureException;
 
     /**

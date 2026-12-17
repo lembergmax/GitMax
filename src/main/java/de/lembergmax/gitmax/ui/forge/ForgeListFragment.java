@@ -1,6 +1,7 @@
 package de.lembergmax.gitmax.ui.forge;
 
 import android.os.Bundle;
+import android.view.MenuItem;
 import android.view.View;
 
 import androidx.annotation.NonNull;
@@ -24,6 +25,9 @@ import java.io.File;
 public final class ForgeListFragment extends Fragment {
 
     public static final String ARG_DIRECTORY = "directory";
+
+    /** Ergebnis-Schlüssel: Ein Request wurde angelegt oder gemergt, die Liste ist veraltet. */
+    static final String RESULT_CHANGED = "forge_changed";
 
     private FragmentForgeListBinding binding;
     private ForgeListViewModel viewModel;
@@ -58,6 +62,17 @@ public final class ForgeListFragment extends Fragment {
 
         Toolbars.setupBack(this, binding.toolbar);
         binding.toolbar.setTitle(overview ? R.string.forge_overview_title : R.string.forge_title_github);
+        binding.toolbar.setOnMenuItemClickListener(item -> {
+            if (item.getItemId() != R.id.action_new_request) {
+                return false;
+            }
+            final Bundle arguments = new Bundle();
+            arguments.putString(ForgeCreateFragment.ARG_DIRECTORY, directory);
+            NavHostFragment.findNavController(this).navigate(R.id.forgeCreateFragment, arguments);
+            return true;
+        });
+        getParentFragmentManager().setFragmentResultListener(RESULT_CHANGED, getViewLifecycleOwner(),
+                (key, result) -> viewModel.load());
         adapter = new ForgeAdapter(new ForgeAdapter.Listener() {
             @Override
             public void onClick(
@@ -131,6 +146,9 @@ public final class ForgeListFragment extends Fragment {
             binding.tabs.getTabAt(0).setText(state.gitlab() ? R.string.forge_tab_requests_gitlab : R.string.forge_tab_requests_github);
         }
         binding.progress.setVisibility(state.loading() ? View.VISIBLE : View.INVISIBLE);
+        final MenuItem create = binding.toolbar.getMenu().findItem(R.id.action_new_request);
+        create.setVisible(!overview && state.canCreate() && !viewModel.showsIssues());
+        create.setTitle(state.gitlab() ? R.string.forge_new_request_gitlab : R.string.forge_new_request_github);
         adapter.submitList(state.rows());
         final boolean empty = !state.loading() && state.rows().isEmpty();
         binding.empty.setVisibility(empty ? View.VISIBLE : View.GONE);

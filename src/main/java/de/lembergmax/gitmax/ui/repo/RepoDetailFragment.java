@@ -32,6 +32,7 @@ import de.lembergmax.gitmax.domain.model.DiscardOutcome;
 import de.lembergmax.gitmax.domain.model.GitFailureKind;
 import de.lembergmax.gitmax.domain.model.ProviderType;
 import de.lembergmax.gitmax.ops.OperationEntry;
+import de.lembergmax.gitmax.ops.OperationKind;
 import de.lembergmax.gitmax.ui.common.Event;
 import de.lembergmax.gitmax.ui.common.HostKeyDialog;
 import de.lembergmax.gitmax.ui.common.Motion;
@@ -42,7 +43,9 @@ import de.lembergmax.gitmax.ui.advanced.ConflictsFragment;
 import de.lembergmax.gitmax.ui.advanced.DiffFragment;
 import de.lembergmax.gitmax.ui.advanced.DiffViewModel;
 import de.lembergmax.gitmax.ui.files.FilesFragment;
+import de.lembergmax.gitmax.ui.forge.ForgeCreateFragment;
 import de.lembergmax.gitmax.ui.forge.ForgeListFragment;
+import de.lembergmax.gitmax.ui.sync.SyncDialogFragment;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -224,6 +227,10 @@ public final class RepoDetailFragment extends Fragment {
         final MenuItem forge = menu.findItem(R.id.action_forge);
         forge.setVisible(!selecting && state.forge() != null);
         forge.setTitle(state.forge() == ProviderType.GITLAB ? R.string.forge_title_gitlab : R.string.forge_title_github);
+        final MenuItem newRequest = menu.findItem(R.id.action_new_request);
+        newRequest.setVisible(!selecting && viewModel.offersNewRequest());
+        newRequest.setTitle(state.forge() == ProviderType.GITLAB
+                ? R.string.repo_menu_new_request_gitlab : R.string.repo_menu_new_request_github);
         menu.findItem(R.id.action_open_web).setVisible(!selecting && state.webUrl() != null);
         menu.findItem(R.id.action_copy_link).setVisible(!selecting && state.webUrl() != null);
         menu.findItem(R.id.action_force_push).setVisible(!selecting);
@@ -246,6 +253,10 @@ public final class RepoDetailFragment extends Fragment {
             final Bundle arguments = new Bundle();
             arguments.putString(ForgeListFragment.ARG_DIRECTORY, viewModel.directory().getAbsolutePath());
             NavHostFragment.findNavController(this).navigate(R.id.forgeListFragment, arguments);
+        } else if (id == R.id.action_new_request) {
+            final Bundle arguments = new Bundle();
+            arguments.putString(ForgeCreateFragment.ARG_DIRECTORY, viewModel.directory().getAbsolutePath());
+            NavHostFragment.findNavController(this).navigate(R.id.forgeCreateFragment, arguments);
         } else if (id == R.id.action_advanced) {
             final Bundle arguments = new Bundle();
             arguments.putString(AdvancedFragment.ARG_DIRECTORY, viewModel.directory().getAbsolutePath());
@@ -308,6 +319,24 @@ public final class RepoDetailFragment extends Fragment {
         final ClipboardManager clipboard = requireContext().getSystemService(ClipboardManager.class);
         clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.repo_menu_copy_link), state.webUrl()));
         Snackbar.make(binding.getRoot(), R.string.repo_link_copied, Snackbar.LENGTH_SHORT).show();
+    }
+
+    private void startSync() {
+        SyncDialogFragment.show(getChildFragmentManager(), List.of(viewModel.directory()), false);
+    }
+
+    /**
+     * Wiederholt einen gescheiterten Vorgang. Einen Sync kennt die Warteschlange nach einem Neustart der App nicht mehr; dann
+     * fragt der Dialog neu nach, statt mit einer alten Nachricht zu committen.
+     */
+    private void retry(
+            @NonNull final OperationEntry failure
+    ) {
+        if (failure.kind() == OperationKind.SYNC && !viewModel.canRetry(failure)) {
+            startSync();
+        } else {
+            viewModel.retry(failure);
+        }
     }
 
     private void openConflicts() {
@@ -520,20 +549,20 @@ public final class RepoDetailFragment extends Fragment {
                 final String host = failure.failure().paths().isEmpty() ? "" : failure.failure().paths().get(0);
                 HostKeyDialog.show(requireContext(), viewModel.knownHosts(), host, binding.getRoot(), () -> {
                     viewModel.dismissFailure();
-                    viewModel.retry(failure);
+                    retry(failure);
                 });
                 return;
             }
             viewModel.dismissFailure();
             if (kind == GitFailureKind.METERED_NETWORK) {
-                viewModel.retry(failure);
+                retry(failure);
                 return;
             }
             if (kind == GitFailureKind.SSH_NO_KEY || kind == GitFailureKind.SSH_REJECTED) {
                 NavHostFragment.findNavController(RepoDetailFragment.this).navigate(R.id.sshKeysFragment);
                 return;
             }
-            if (kind == GitFailureKind.CONFLICT) {
+            if (kind == GitFailureKind.CONFLICT || kind == GitFailureKind.MERGE_IN_PROGRESS) {
                 openConflicts();
                 return;
             }
@@ -541,7 +570,16 @@ public final class RepoDetailFragment extends Fragment {
                 viewModel.fetch();
                 return;
             }
+            if (failure.kind() == OperationKind.SYNC) {
+                startSync();
+                return;
+            }
             viewModel.update(failure.failure().kind() == GitFailureKind.DIRTY_TREE);
+        }
+
+        @Override
+        public void onSync() {
+            startSync();
         }
 
         @Override

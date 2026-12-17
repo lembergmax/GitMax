@@ -2,6 +2,7 @@
 agp = "8.13.1"
 activity = "1.9.3"
 appcompat = "1.7.0"
+biometric = "1.4.0"
 commonmark = "0.33.0"
 constraintlayout = "2.2.1"
 coreKtx = "1.13.1"
@@ -28,6 +29,7 @@ espresso = "3.6.1"
 [libraries]
 androidx-activity = { group = "androidx.activity", name = "activity", version.ref = "activity" }
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
+androidx-biometric = { group = "androidx.biometric", name = "biometric", version.ref = "biometric" }
 commonmark = { group = "org.commonmark", name = "commonmark", version.ref = "commonmark" }
 commonmark-ext-gfm-strikethrough = { group = "org.commonmark", name = "commonmark-ext-gfm-strikethrough", version.ref = "commonmark" }
 commonmark-ext-gfm-tables = { group = "org.commonmark", name = "commonmark-ext-gfm-tables", version.ref = "commonmark" }
