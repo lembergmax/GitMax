@@ -32,6 +32,7 @@ import de.lembergmax.gitmax.ops.OperationEntry;
 import de.lembergmax.gitmax.ops.OperationRepository;
 import de.lembergmax.gitmax.ops.OperationState;
 import de.lembergmax.gitmax.ui.FreshViewModels;
+import de.lembergmax.gitmax.ui.Screens;
 
 import org.junit.Before;
 import org.junit.Rule;
