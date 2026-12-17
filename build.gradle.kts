@@ -1,3 +1,4 @@
+import java.time.Duration
 import java.util.Properties
 import java.util.zip.ZipFile
 
@@ -198,6 +199,10 @@ jacoco {
 // arbeiten, scheitern (siehe RunsOnRobolectric). Deshalb läuft testDebugUnitTest ohne die Robolectric-Tests und
 // testDebugUnitTestRobolectric nur mit ihnen, jedes in einer eigenen JVM.
 val robolectricCategory = "de.lembergmax.gitmax.RunsOnRobolectric"
+// Ein Test, der auf etwas wartet, das nie kommt, hängt sonst ohne Ende (unter Robolectric laufen manche Fristen nicht ab).
+tasks.withType<Test>().configureEach {
+    timeout.set(Duration.ofMinutes(20))
+}
 afterEvaluate {
     val unitTests = tasks.named<Test>("testDebugUnitTest")
     unitTests.configure {

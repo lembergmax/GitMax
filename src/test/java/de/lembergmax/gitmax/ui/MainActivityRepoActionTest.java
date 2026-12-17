@@ -13,6 +13,7 @@ import android.view.View;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.DialogFragment;
+import androidx.fragment.app.FragmentManager;
 import androidx.navigation.NavController;
 import androidx.navigation.Navigation;
 import androidx.test.core.app.ActivityScenario;
@@ -30,6 +31,8 @@ import org.junit.Test;
 import org.junit.experimental.categories.Category;
 import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.shadows.ShadowLooper;
@@ -119,16 +122,21 @@ public final class MainActivityRepoActionTest {
 
     @Test
     public void aSecondTapReplacesTheOpenDialog() {
-        try (ActivityScenario<MainActivity> scenario = launch(ShortcutActions.SYNC_REPO, repo.getAbsolutePath())) {
-            scenario.onActivity(activity -> {
-                Screens.await(() -> activity.getSupportFragmentManager().findFragmentByTag("SyncDialog") != null);
-                final Object first = activity.getSupportFragmentManager().findFragmentByTag("SyncDialog");
+        // Android liefert einen neuen Auftrag an eine pausierte Activity und setzt sie danach fort; erst dann wird er ausgeführt.
+        // ActivityScenario verliert nach setIntent die Activity aus den Augen, darum hier der ActivityController.
+        final ActivityController<MainActivity> main = Robolectric.buildActivity(
+                MainActivity.class, intent(ShortcutActions.SYNC_REPO, repo.getAbsolutePath())).setup();
+        try {
+            final FragmentManager fragments = main.get().getSupportFragmentManager();
+            Screens.await(() -> fragments.findFragmentByTag("SyncDialog") != null);
+            final Object first = fragments.findFragmentByTag("SyncDialog");
 
-                activity.onNewIntent(intent(ShortcutActions.SYNC_REPO, repo.getAbsolutePath()));
+            main.pause().newIntent(intent(ShortcutActions.SYNC_REPO, repo.getAbsolutePath())).resume().postResume();
 
-                Screens.await(() -> activity.getSupportFragmentManager().findFragmentByTag("SyncDialog") != first);
-                assertNotNull((DialogFragment) activity.getSupportFragmentManager().findFragmentByTag("SyncDialog"));
-            });
+            Screens.await(() -> fragments.findFragmentByTag("SyncDialog") != first);
+            assertNotNull((DialogFragment) fragments.findFragmentByTag("SyncDialog"));
+        } finally {
+            main.close();
         }
     }
 
