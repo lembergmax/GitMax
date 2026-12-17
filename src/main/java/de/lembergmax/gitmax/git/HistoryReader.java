@@ -13,6 +13,7 @@ import de.lembergmax.gitmax.domain.model.FileDiff;
 import de.lembergmax.gitmax.domain.model.GitFailureKind;
 import de.lembergmax.gitmax.domain.model.LogQuery;
 import de.lembergmax.gitmax.domain.model.RefLabel;
+import de.lembergmax.gitmax.domain.model.SignatureKind;
 
 import org.eclipse.jgit.diff.DiffEntry;
 import org.eclipse.jgit.diff.DiffFormatter;
@@ -116,7 +117,7 @@ final class HistoryReader {
                     files.add(changeOf(formatter, entry));
                 }
                 files.sort(Comparator.comparing(FileChange::path, String.CASE_INSENSITIVE_ORDER));
-                return new CommitDetail(infoOf(commit, labels), files);
+                return new CommitDetail(infoOf(commit, labels), files, signatureOf(commit));
             }
         } catch (final GitFailureException failure) {
             throw failure;
@@ -209,6 +210,13 @@ final class HistoryReader {
         }
         walk.markStart(walk.parseCommit(start));
         return true;
+    }
+
+    private static SignatureKind signatureOf(
+            final RevCommit commit
+    ) {
+        final byte[] signature = commit.getRawGpgSignature();
+        return SignatureKind.of(signature == null ? null : new String(signature, StandardCharsets.US_ASCII));
     }
 
     private static RevCommit parse(

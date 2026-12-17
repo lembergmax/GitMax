@@ -44,6 +44,7 @@ public final class SettingsFragment extends Fragment {
     private FragmentSettingsBinding binding;
     private AppSettings settings;
     private LockSettingsSection appLock;
+    private SigningSettingsSection signing;
 
     public SettingsFragment() {
         super(R.layout.fragment_settings);
@@ -64,6 +65,8 @@ public final class SettingsFragment extends Fragment {
             }
         });
         appLock = new LockSettingsSection(this, ServiceLocator.from(requireContext()).appLock(), savedInstanceState);
+        final ServiceLocator services = ServiceLocator.from(requireContext());
+        signing = new SigningSettingsSection(this, services.settings(), services.sshKeys(), () -> openDeeper(R.id.sshKeysFragment));
     }
 
     @Override
@@ -87,6 +90,7 @@ public final class SettingsFragment extends Fragment {
         binding.rowSsh.getRoot().setOnClickListener(row -> openDeeper(R.id.sshKeysFragment));
 
         appLock.bind(binding);
+        signing.bind(binding);
 
         settings = ServiceLocator.from(requireContext()).settings();
         binding.rowTheme.icon.setImageResource(R.drawable.ic_dark_mode);
@@ -153,6 +157,7 @@ public final class SettingsFragment extends Fragment {
         renderCrashRow();
         updateSummaries();
         appLock.render();
+        signing.render();
     }
 
     @Override
@@ -166,6 +171,7 @@ public final class SettingsFragment extends Fragment {
     @Override
     public void onDestroyView() {
         appLock.unbind();
+        signing.unbind();
         binding = null;
         super.onDestroyView();
     }

@@ -35,6 +35,11 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import de.lembergmax.gitmax.domain.SigningFailedException;
+import de.lembergmax.gitmax.git.signing.CommitSigning;
+import de.lembergmax.gitmax.git.signing.SigningKey;
+import de.lembergmax.gitmax.git.signing.SigningKeys;
+
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -173,6 +178,30 @@ public final class RepoCreatorTest {
 
         assertEquals(GitFailureKind.AUTH, failure.kind());
         assertTrue(client.created().isEmpty());
+    }
+
+    @Test
+    public void aMissingSigningKeyFailsBeforeTheProviderIsAsked() {
+        CommitSigning.install(new SigningKeys() {
+            @Override
+            public boolean enabled() {
+                return true;
+            }
+
+            @Override
+            public SigningKey load() throws SigningFailedException {
+                throw new SigningFailedException("The signing key no longer exists", null);
+            }
+        });
+        try {
+            final GitFailureException failure = assertThrows(GitFailureException.class, () ->
+                    creator.create(request("neu", "", true, true, new File(folder.getRoot(), "neu")), engine, GitProgress.NONE));
+
+            assertEquals(GitFailureKind.SIGNING_FAILED, failure.kind());
+            assertTrue(client.created().isEmpty());
+        } finally {
+            CommitSigning.uninstall();
+        }
     }
 
     @Test

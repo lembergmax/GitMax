@@ -285,6 +285,26 @@ public final class ForgeRepository {
             final Account account,
             final Request<T, R> request
     ) throws ProviderException, R {
+        return withToken(account, token -> request.send(clients.apply(account.endpoint().provider()), token));
+    }
+
+    /**
+     * Eine Anfrage, die nur den Token braucht, etwa an die CI ({@link CiRepository}).
+     *
+     * @param <R> womit sie außer einer {@link ProviderException} noch scheitern kann
+     */
+    interface TokenRequest<T, R extends Exception> {
+
+        T send(
+                String token
+        ) throws ProviderException, R;
+    }
+
+    /** Führt {@code request} mit dem Token des Kontos aus und hält fest, ob der Anbieter ihn noch annimmt. */
+    <T, R extends Exception> T withToken(
+            @NonNull final Account account,
+            @NonNull final TokenRequest<T, R> request
+    ) throws ProviderException, R {
         final Optional<String> token;
         try {
             token = accounts.token(account.id());
@@ -295,7 +315,7 @@ public final class ForgeRepository {
             throw new ProviderException(ProviderException.Kind.UNAUTHORIZED, "No token stored for the account", null);
         }
         try {
-            final T answer = request.send(clients.apply(account.endpoint().provider()), token.get());
+            final T answer = request.send(token.get());
             if (account.status() == Account.Status.TOKEN_REJECTED) {
                 accounts.markStatus(account.id(), Account.Status.ACTIVE);
             }
@@ -308,8 +328,8 @@ public final class ForgeRepository {
         }
     }
 
-    private Account account(
-            final String accountId
+    Account account(
+            @NonNull final String accountId
     ) throws ProviderException {
         return accounts.find(accountId).orElseThrow(() ->
                 new ProviderException(ProviderException.Kind.UNAUTHORIZED, "The account was removed", null));

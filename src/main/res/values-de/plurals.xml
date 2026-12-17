@@ -98,4 +98,14 @@
         <item quantity="one">%1$d weiteres Repo</item>
         <item quantity="other">%1$d weitere Repos</item>
     </plurals>
+
+    <!-- CI runs and alerts -->
+    <plurals name="notification_ci_many_title">
+        <item quantity="one">%1$d CI-Lauf fehlgeschlagen: %2$s</item>
+        <item quantity="other">%1$d CI-Läufe fehlgeschlagen: %2$s</item>
+    </plurals>
+    <plurals name="ci_log_copied">
+        <item quantity="one">%1$d Zeile kopiert</item>
+        <item quantity="other">%1$d Zeilen kopiert</item>
+    </plurals>
 </resources>

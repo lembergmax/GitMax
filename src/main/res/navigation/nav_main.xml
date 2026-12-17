@@ -132,6 +132,19 @@
         android:label="@string/account_detail_title" />
 
 
+    <!-- CI: Läufe, ein Lauf mit seinen Jobs, Protokoll eines Jobs. -->
+    <fragment
+        android:id="@+id/ciRunsFragment"
+        android:name="de.lembergmax.gitmax.ui.ci.CiRunsFragment" />
+
+    <fragment
+        android:id="@+id/ciRunFragment"
+        android:name="de.lembergmax.gitmax.ui.ci.CiRunFragment" />
+
+    <fragment
+        android:id="@+id/ciLogFragment"
+        android:name="de.lembergmax.gitmax.ui.ci.CiLogFragment" />
+
     <fragment
         android:id="@+id/forgeListFragment"
         android:name="de.lembergmax.gitmax.ui.forge.ForgeListFragment">
@@ -153,4 +166,10 @@
             android:name="directory"
             app:argType="string" />
     </fragment>
+
+    <!-- Releases eines Repos; die Argumente baut ReleaseArguments. -->
+    <fragment
+        android:id="@+id/releasesFragment"
+        android:name="de.lembergmax.gitmax.ui.releases.ReleasesFragment"
+        android:label="@string/releases_title" />
 </navigation>

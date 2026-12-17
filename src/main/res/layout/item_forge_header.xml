@@ -44,6 +44,16 @@
         app:drawableTint="?attr/colorOnSurfaceVariant" />
 
     <com.google.android.material.button.MaterialButton
+        android:id="@+id/ci_runs"
+        style="@style/Widget.GitMax.Button.Text"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/ci_request_runs"
+        android:visibility="gone"
+        app:icon="@drawable/ic_chevron_right"
+        app:iconGravity="end" />
+
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/checkout"
         style="@style/Widget.GitMax.Button.Tonal"
         android:layout_width="wrap_content"

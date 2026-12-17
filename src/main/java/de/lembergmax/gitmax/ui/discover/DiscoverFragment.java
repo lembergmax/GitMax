@@ -24,6 +24,8 @@ import de.lembergmax.gitmax.domain.RemoteUrl;
 import de.lembergmax.gitmax.ui.common.Motion;
 import de.lembergmax.gitmax.ui.common.RelativeTime;
 import de.lembergmax.gitmax.ui.common.Tabs;
+import de.lembergmax.gitmax.ui.releases.ReleaseAddressDialog;
+import de.lembergmax.gitmax.ui.releases.ReleaseArguments;
 
 import java.util.List;
 import java.util.Optional;
@@ -85,6 +87,15 @@ public final class DiscoverFragment extends Fragment {
                     @NonNull final DiscoverViewModel.Row row
             ) {
                 viewModel.toggleSelection(row.key());
+            }
+
+            @Override
+            public void onReleases(
+                    @NonNull final DiscoverViewModel.Row row
+            ) {
+                NavHostFragment.findNavController(DiscoverFragment.this).navigate(R.id.releasesFragment,
+                        ReleaseArguments.forAccountRepo(row.repo().accountId(), row.provider(), row.repo().fullPath(),
+                                row.repo().remoteId()));
             }
         });
         binding.list.setLayoutManager(new LinearLayoutManager(requireContext()));
@@ -207,6 +218,8 @@ public final class DiscoverFragment extends Fragment {
             NavHostFragment.findNavController(this).navigate(R.id.forgeListFragment);
         } else if (id == R.id.action_clone_url) {
             askForUrl();
+        } else if (id == R.id.action_releases_url) {
+            ReleaseAddressDialog.show(this);
         } else {
             return false;
         }
@@ -359,6 +372,7 @@ public final class DiscoverFragment extends Fragment {
         menu.findItem(R.id.action_search).setVisible(!selecting);
         menu.findItem(R.id.action_sort).setVisible(!selecting);
         menu.findItem(R.id.action_clone_url).setVisible(!selecting);
+        menu.findItem(R.id.action_releases_url).setVisible(!selecting);
         menu.findItem(state.sort() == DiscoverViewModel.Sort.NAME ? R.id.sort_name : R.id.sort_recent).setChecked(true);
     }
 

@@ -26,6 +26,16 @@ import java.util.List;
 public final class GitErrorMapperTest {
 
     @Test
+    public void aCommitThatCouldNotBeSignedIsReportedAsSuchEvenDeepInsideJgit() {
+        final GitFailureException failure = GitErrorMapper.map(new org.eclipse.jgit.api.errors.JGitInternalException(
+                "Exception caught during execution of commit command",
+                new de.lembergmax.gitmax.domain.SigningFailedException("The signing key no longer exists", null)), false);
+
+        assertEquals(GitFailureKind.SIGNING_FAILED, failure.kind());
+        assertEquals("The signing key no longer exists", failure.getMessage());
+    }
+
+    @Test
     public void rejectedCredentialsAreAnAuthProblem() {
         final GitFailureException failure = GitErrorMapper.map(
                 new TransportException("https://github.com/max/alpha.git: not authorized"), false);

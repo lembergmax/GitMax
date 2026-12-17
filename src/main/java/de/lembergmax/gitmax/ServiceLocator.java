@@ -10,6 +10,11 @@ import androidx.annotation.VisibleForTesting;
 import de.lembergmax.gitmax.crash.CrashRecorder;
 import de.lembergmax.gitmax.crash.CrashReportStore;
 import de.lembergmax.gitmax.domain.RemoteUrl;
+import de.lembergmax.gitmax.domain.model.AccountEndpoint;
+import de.lembergmax.gitmax.download.AssetDownload;
+import de.lembergmax.gitmax.download.MediaStoreDownloads;
+import de.lembergmax.gitmax.download.ReleaseDownloadService;
+import de.lembergmax.gitmax.download.ReleaseDownloads;
 import de.lembergmax.gitmax.git.AccountCredentials;
 import de.lembergmax.gitmax.git.GitAdvanced;
 import de.lembergmax.gitmax.git.GitEngine;
@@ -17,14 +22,18 @@ import de.lembergmax.gitmax.git.JgitAdvanced;
 import de.lembergmax.gitmax.git.JgitEngine;
 import de.lembergmax.gitmax.git.PartialClone;
 import de.lembergmax.gitmax.git.RepoStatusReader;
+import de.lembergmax.gitmax.git.signing.CommitSigning;
+import de.lembergmax.gitmax.git.signing.StoredSigningKeys;
 import de.lembergmax.gitmax.git.ssh.KnownHostsStore;
 import de.lembergmax.gitmax.git.ssh.SshKeyStore;
 import de.lembergmax.gitmax.git.ssh.SshTransports;
 import de.lembergmax.gitmax.ops.OperationHistory;
 import de.lembergmax.gitmax.ops.AndroidNetworkPolicy;
 import de.lembergmax.gitmax.ops.BackgroundFetch;
+import de.lembergmax.gitmax.ops.CiAlerts;
 import de.lembergmax.gitmax.provider.ForgeClient;
 import de.lembergmax.gitmax.provider.GithubReleases;
+import de.lembergmax.gitmax.provider.ReleaseClient;
 import de.lembergmax.gitmax.update.AndroidApkInspector;
 import de.lembergmax.gitmax.update.ApkDownload;
 import de.lembergmax.gitmax.update.UpdateService;
@@ -32,9 +41,11 @@ import de.lembergmax.gitmax.ops.OperationQueue;
 import de.lembergmax.gitmax.ops.OperationRepository;
 import de.lembergmax.gitmax.provider.ProviderClients;
 import de.lembergmax.gitmax.repository.AccountRepository;
+import de.lembergmax.gitmax.repository.CiRepository;
 import de.lembergmax.gitmax.repository.ForgeRepository;
 import de.lembergmax.gitmax.repository.IdentityResolver;
 import de.lembergmax.gitmax.repository.LocalRepoRepository;
+import de.lembergmax.gitmax.repository.ReleaseRepository;
 import de.lembergmax.gitmax.repository.RemoteRepoRepository;
 import de.lembergmax.gitmax.repository.RepoRemover;
 import de.lembergmax.gitmax.repository.RepoCreator;
@@ -79,8 +90,11 @@ public final class ServiceLocator {
     private final OperationRepository operations;
     private final BackgroundFetch backgroundFetch;
     private final WidgetUpdater widgets;
+    private final CiAlerts ciAlerts;
     private ForgeRepository forge;
     private UpdateService updates;
+    private ReleaseRepository releases;
+    private ReleaseDownloads releaseDownloads;
     private final RepoSettingsStore repoSettings;
     private final AppSettings settings;
     private final RepoCreator repoCreator;
@@ -129,6 +143,7 @@ public final class ServiceLocator {
         this.repoRemover = new RepoRemover(workspace, repoSettings);
         this.sshKeys = new SshKeyStore(new SharedPreferencesKeyValueStore(app, STATE_FILE), vault,
                 System::currentTimeMillis, () -> UUID.randomUUID().toString());
+        CommitSigning.install(new StoredSigningKeys(settings, sshKeys));
         this.knownHosts = new KnownHostsStore(new SharedPreferencesKeyValueStore(app, STATE_FILE), System::currentTimeMillis);
         final SshTransports transports = new SshTransports(new File(app.getFilesDir(), SSH_HOME), sshKeys, knownHosts);
         this.engine = new JgitEngine(new AccountCredentials(accounts), JgitEngine::isSharedStoragePath, cloneJournal,
@@ -153,9 +168,18 @@ public final class ServiceLocator {
         this.forge = new ForgeRepository(accounts, remoteRepos, localRepos, ForgeClient::forProvider);
         this.backgroundFetch = new BackgroundFetch(localRepos, repoSettings, engine, advanced, queue,
                 new SharedPreferencesKeyValueStore(app, STATE_FILE));
+        this.ciAlerts = new CiAlerts(localRepos, repoSettings, this::ci, System::currentTimeMillis);
         this.updates = new UpdateService(new GithubReleases(GithubReleases.LATEST), new ApkDownload(ApkDownload.GITHUB_ONLY),
                 new AndroidApkInspector(app), settings, BuildConfig.VERSION_NAME, UpdateService.RELEASE_CERTIFICATE,
                 new File(app.getCacheDir(), UPDATE_DIRECTORY), System::currentTimeMillis);
+        this.releases = new ReleaseRepository(accounts, ReleaseClient::forProvider,
+                type -> AccountEndpoint.fromHostInput(type, null).orElseThrow());
+        this.releaseDownloads = new ReleaseDownloads(new AssetDownload(),
+                new MediaStoreDownloads(app.getContentResolver(), new SharedPreferencesKeyValueStore(app, STATE_FILE)),
+                new AndroidNetworkPolicy(app, settings),
+                Executors.newSingleThreadExecutor(WorkerThreads.named("gitmax-download", crashes::recordBackground)),
+                Executors.newSingleThreadExecutor(WorkerThreads.named("gitmax-download-close", crashes::recordBackground)),
+                () -> ReleaseDownloadService.start(app));
     }
 
     /**
@@ -230,6 +254,46 @@ public final class ServiceLocator {
             @NonNull final ForgeRepository replacement
     ) {
         forge = Objects.requireNonNull(replacement, "replacement");
+    }
+
+    /** CI-Läufe, Jobs und Protokolle bei den Anbietern; nutzt dieselben Konten wie {@link #forge()}. */
+    @NonNull
+    public CiRepository ci() {
+        return new CiRepository(forge());
+    }
+
+    /** Die Meldungen über rote CI-Läufe. */
+    @NonNull
+    public CiAlerts ciAlerts() {
+        return ciAlerts;
+    }
+
+    /** Releases der Repos bei den Anbietern. */
+    @NonNull
+    public synchronized ReleaseRepository releases() {
+        return releases;
+    }
+
+    /** Ersetzt die Anbindung in Tests: Sie nutzt dann ein Test-Konto und einen Test-Server. */
+    @VisibleForTesting
+    public synchronized void replaceReleases(
+            @NonNull final ReleaseRepository replacement
+    ) {
+        releases = Objects.requireNonNull(replacement, "replacement");
+    }
+
+    /** Die laufenden Downloads aus Releases. */
+    @NonNull
+    public synchronized ReleaseDownloads releaseDownloads() {
+        return releaseDownloads;
+    }
+
+    /** Ersetzt die Downloads in Tests: Sie speichern dann in einen Ordner statt in den MediaStore. */
+    @VisibleForTesting
+    public synchronized void replaceReleaseDownloads(
+            @NonNull final ReleaseDownloads replacement
+    ) {
+        releaseDownloads = Objects.requireNonNull(replacement, "replacement");
     }
 
     /** Sucht, lädt und prüft neue Versionen der App. */

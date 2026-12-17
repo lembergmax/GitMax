@@ -3,6 +3,7 @@ package de.lembergmax.gitmax.git;
 import androidx.annotation.NonNull;
 
 import de.lembergmax.gitmax.git.lfs.LfsFilters;
+import de.lembergmax.gitmax.git.signing.CommitSigning;
 
 import org.eclipse.jgit.errors.ConfigInvalidException;
 import org.eclipse.jgit.lib.Config;
@@ -42,6 +43,7 @@ public final class AppSystemReader extends SystemReader.Delegate {
         super(delegate);
         this.home = Objects.requireNonNull(home, "home");
         LfsFilters.register();
+        CommitSigning.register();
     }
 
     @Override
@@ -65,6 +67,7 @@ public final class AppSystemReader extends SystemReader.Delegate {
                 disableAutomaticGc(this);
                 assumePhoneStorage(this);
                 LfsFilters.configure(this);
+                askTheAppSigner(this);
             }
         };
     }
@@ -110,6 +113,20 @@ public final class AppSystemReader extends SystemReader.Delegate {
     ) {
         config.setBoolean(SECTION_CORE, null, KEY_SYMLINKS, false);
         config.setBoolean(SECTION_CORE, null, KEY_FILE_MODE, false);
+    }
+
+    /**
+     * JGit legt Commits bei Merge, Rebase, Cherry-pick und Revert selbst an und fragt den Signierer nur, wenn
+     * {@code commit.gpgsign} gilt. Ob wirklich signiert wird, entscheidet deshalb allein der Signierer der App (siehe
+     * {@link CommitSigning}); was eine globale Datei sonst zum Signieren sagt, wird überschrieben.
+     */
+    private static void askTheAppSigner(
+            final Config config
+    ) {
+        config.setBoolean("commit", null, "gpgsign", true);
+        config.setString("gpg", null, "format", "ssh");
+        config.setBoolean("tag", null, "gpgsign", false);
+        config.setBoolean("tag", null, "forcesignannotated", false);
     }
 
     private static void disableAutomaticGc(

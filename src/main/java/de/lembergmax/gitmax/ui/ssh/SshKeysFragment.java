@@ -248,9 +248,10 @@ public final class SshKeysFragment extends Fragment {
                     .putExtra(Intent.EXTRA_TEXT, key.publicKey());
             startActivity(Intent.createChooser(send, getString(R.string.ssh_key_share)));
         } else if (action == MENU_DELETE) {
+            final String warning = viewModel.signsCommits(key) ? "\n\n" + getString(R.string.ssh_key_delete_signing) : "";
             new MaterialAlertDialogBuilder(requireContext())
                     .setTitle(R.string.ssh_key_delete_title)
-                    .setMessage(getString(R.string.ssh_key_delete_body, key.label()))
+                    .setMessage(getString(R.string.ssh_key_delete_body, key.label()) + warning)
                     .setPositiveButton(R.string.ssh_key_delete, (dialog, which) -> viewModel.remove(key))
                     .setNegativeButton(R.string.activity_cancel, null)
                     .show();

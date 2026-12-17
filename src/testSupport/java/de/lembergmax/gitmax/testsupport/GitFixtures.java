@@ -5,7 +5,13 @@ import androidx.annotation.NonNull;
 import de.lembergmax.gitmax.git.GitCredentials;
 
 import org.eclipse.jgit.api.Git;
+import org.eclipse.jgit.lib.Config;
+import org.eclipse.jgit.lib.GpgConfig;
 import org.eclipse.jgit.lib.PersonIdent;
+import org.eclipse.jgit.lib.SignatureVerifiers;
+import org.eclipse.jgit.revwalk.RevCommit;
+import org.eclipse.jgit.revwalk.RevWalk;
+import org.eclipse.jgit.signing.ssh.SshSignatureVerifierFactory;
 import org.eclipse.jgit.transport.UsernamePasswordCredentialsProvider;
 import org.eclipse.jgit.util.FileUtils;
 
@@ -25,6 +31,36 @@ public final class GitFixtures {
     private static final PersonIdent IDENT = new PersonIdent("Fixture", "fixture@example.invalid");
 
     private GitFixtures() {
+    }
+
+    /**
+     * Prüft die SSH-Signatur eines Commits mit JGits Prüfer, unabhängig vom Signierer der App.
+     *
+     * @param publicKey öffentlicher Schlüssel als Zeile im {@code authorized_keys}-Format
+     * @param email     Adresse, unter der der Schlüssel zugelassen ist (die des Committers)
+     * @return {@code false} auch dann, wenn der Commit gar nicht signiert ist
+     */
+    public static boolean signatureVerifies(
+            @NonNull final File repo,
+            @NonNull final String revision,
+            @NonNull final String publicKey,
+            @NonNull final String email
+    ) throws Exception {
+        // Ausdrücklich angemeldet: R8 behält den Prüfer so, auch ohne die Suche über Dienstdateien.
+        SignatureVerifiers.set(GpgConfig.GpgFormat.SSH, new SshSignatureVerifierFactory().create());
+        final File allowedSigners = File.createTempFile("allowed_signers", null);
+        try (Git git = Git.open(repo); RevWalk walk = new RevWalk(git.getRepository())) {
+            final RevCommit commit = walk.parseCommit(git.getRepository().resolve(revision));
+            if (commit.getRawGpgSignature() == null) {
+                return false;
+            }
+            write(allowedSigners, email + " namespaces=\"git\" " + publicKey + "\n");
+            final Config config = new Config();
+            config.setString("gpg", "ssh", "allowedSignersFile", allowedSigners.getAbsolutePath());
+            return SignatureVerifiers.verify(git.getRepository(), new GpgConfig(config), commit).verified();
+        } finally {
+            Files.delete(allowedSigners.toPath());
+        }
     }
 
     /** Legt ein leeres Bare-Repo mit dem Branch {@code main} an. */

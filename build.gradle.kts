@@ -46,8 +46,8 @@ android {
         // Java-17-Klassenbibliothek ab Android 14 mitbringt (z. B. InputStream.readNBytes → API 33).
         minSdk = 34
         targetSdk = 36
-        versionCode = 7
-        versionName = "0.7.0"
+        versionCode = 8
+        versionName = "0.8.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -219,6 +219,8 @@ afterEvaluate {
         useJUnit {
             includeCategories(robolectricCategory)
         }
+        // Jede Android-Fassung, die Robolectric lädt, braucht viel Speicher; mit den 512 MB von Gradle stürzt die JVM ab.
+        maxHeapSize = "2g"
         extensions.configure<JacocoTaskExtension> {
             // Robolectric lädt Klassen über eigene Klassenlader; ohne diese Angaben fehlen sie im Bericht.
             isIncludeNoLocationClasses = true
@@ -253,10 +255,14 @@ val coverageFloors = mapOf(
     "de.lembergmax.gitmax.domain.model" to (0.98 to 0.88),
     "de.lembergmax.gitmax.domain.syntax" to (0.99 to 0.94),
     "de.lembergmax.gitmax.crash" to (0.96 to 0.94),
+    "de.lembergmax.gitmax.ui.ci" to (0.95 to 0.80),
+    "de.lembergmax.gitmax.download" to (0.95 to 0.86),
+    "de.lembergmax.gitmax.ui.releases" to (0.93 to 0.82),
     "de.lembergmax.gitmax.ui.crash" to (0.98 to 1.00),
     "de.lembergmax.gitmax.git" to (0.87 to 0.76),
     "de.lembergmax.gitmax.git.lfs" to (0.88 to 0.69),
     "de.lembergmax.gitmax.git.ssh" to (0.92 to 0.79),
+    "de.lembergmax.gitmax.git.signing" to (0.90 to 0.75),
     "de.lembergmax.gitmax.ops" to (0.87 to 0.74),
     "de.lembergmax.gitmax.update" to (0.88 to 0.79),
     "de.lembergmax.gitmax.ui.update" to (0.86 to 0.70),

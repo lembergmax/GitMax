@@ -13,6 +13,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.navigation.fragment.NavHostFragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -23,6 +24,7 @@ import de.lembergmax.gitmax.R;
 import de.lembergmax.gitmax.databinding.FragmentForgeDetailBinding;
 import de.lembergmax.gitmax.domain.model.RequestCheckout;
 import de.lembergmax.gitmax.repository.ForgeRepository;
+import de.lembergmax.gitmax.ui.ci.CiArguments;
 import de.lembergmax.gitmax.ui.common.Event;
 import de.lembergmax.gitmax.ui.common.InsetsPadding;
 import de.lembergmax.gitmax.ui.common.Motion;
@@ -77,6 +79,11 @@ public final class ForgeDetailFragment extends Fragment {
             @Override
             public void onMerge() {
                 viewModel.prepareMerge();
+            }
+
+            @Override
+            public void onCiRuns() {
+                openCiRuns();
             }
         });
         binding.list.setLayoutManager(new LinearLayoutManager(requireContext()));
@@ -221,6 +228,11 @@ public final class ForgeDetailFragment extends Fragment {
         Snackbar.make(binding.getRoot(), R.string.forge_checkout_started, Snackbar.LENGTH_LONG)
                 .setAction(R.string.clone_open_activity, view -> Tabs.open(requireActivity(), R.id.activityFragment))
                 .show();
+    }
+
+    private void openCiRuns() {
+        NavHostFragment.findNavController(this).navigate(R.id.ciRunsFragment,
+                CiArguments.request(entry.accountId(), viewModel.state().getValue().item()));
     }
 
     private boolean onMenuItem(

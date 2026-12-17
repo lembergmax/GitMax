@@ -11,11 +11,14 @@ import androidx.annotation.NonNull;
 import androidx.core.app.NotificationCompat;
 
 import de.lembergmax.gitmax.R;
+import de.lembergmax.gitmax.domain.model.CiRun;
 import de.lembergmax.gitmax.ui.MainActivity;
 import de.lembergmax.gitmax.ui.ShortcutActions;
+import de.lembergmax.gitmax.ui.ci.CiLink;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 /** Baut die Benachrichtigungen des Git-Dienstes: laufender Fortschritt, Ergebnis, angehaltener Klon und Zeitüberschreitung. */
 final class NotificationFactory {
@@ -24,10 +27,13 @@ final class NotificationFactory {
     static final int ID_RESULT = 2;
     static final int ID_CLONE_PAUSED = 3;
     static final int ID_NEWS = 4;
+    /** Zusammen mit {@link #ciTag}: Jede CI-Meldung bleibt für sich stehen. */
+    static final int ID_CI = 5;
 
     private static final String CHANNEL_RUNNING = "git_running";
     private static final String CHANNEL_RESULTS = "git_results";
     private static final String CHANNEL_NEWS = "git_news";
+    private static final String CHANNEL_CI = "git_ci";
     private static final int PERCENT = 100;
 
     private final Context context;
@@ -53,6 +59,10 @@ final class NotificationFactory {
                 context.getString(R.string.notification_channel_news), NotificationManager.IMPORTANCE_DEFAULT);
         news.setDescription(context.getString(R.string.notification_channel_news_description));
         manager.createNotificationChannel(news);
+        final NotificationChannel ci = new NotificationChannel(CHANNEL_CI,
+                context.getString(R.string.notification_channel_ci), NotificationManager.IMPORTANCE_DEFAULT);
+        ci.setDescription(context.getString(R.string.notification_channel_ci_description));
+        manager.createNotificationChannel(ci);
     }
 
     /**
@@ -146,6 +156,45 @@ final class NotificationFactory {
                 .setAutoCancel(true)
                 .setCategory(NotificationCompat.CATEGORY_STATUS)
                 .build();
+    }
+
+    /** Neu gescheiterte CI-Läufe eines Repos: Ein Tipp öffnet den Lauf, bei mehreren die Liste. */
+    @NonNull
+    Notification ciFailure(
+            @NonNull final CiAlert alert
+    ) {
+        final String repo = alert.repo().getName();
+        final int count = alert.runs().size();
+        final String title = count == 1 ? context.getString(R.string.notification_ci_title, repo)
+                : context.getResources().getQuantityString(R.plurals.notification_ci_many_title, count, count, repo);
+        final String lines = alert.runs().stream().map(this::describe).collect(Collectors.joining("\n"));
+        // Ein eigener Anforderungscode je Meldung: Sonst überschriebe die letzte das Ziel aller früheren.
+        final PendingIntent open = PendingIntent.getActivity(context, ciTag(alert).hashCode(),
+                CiLink.intent(context, alert.repo(), count == 1 ? alert.runs().get(0).id() : 0L),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        return base(CHANNEL_CI)
+                .setContentTitle(title)
+                .setContentText(describe(alert.runs().get(0)))
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(lines))
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .setCategory(NotificationCompat.CATEGORY_ERROR)
+                .build();
+    }
+
+    /** Unterscheidet die Meldungen voneinander. */
+    @NonNull
+    static String ciTag(
+            @NonNull final CiAlert alert
+    ) {
+        return alert.repo().getAbsolutePath() + "#" + alert.runs().get(0).id();
+    }
+
+    private String describe(
+            final CiRun run
+    ) {
+        return run.branch().isEmpty() ? run.headline()
+                : context.getString(R.string.notification_ci_text, run.headline(), run.branch());
     }
 
     private NotificationCompat.Builder base(

@@ -10,6 +10,7 @@ import de.lembergmax.gitmax.domain.model.ConflictKind;
 import de.lembergmax.gitmax.domain.model.GitFailureKind;
 import de.lembergmax.gitmax.domain.model.Resolution;
 import de.lembergmax.gitmax.domain.model.RunningOperation;
+import de.lembergmax.gitmax.git.signing.CommitSigning;
 
 import org.eclipse.jgit.api.CheckoutCommand;
 import org.eclipse.jgit.api.Git;
@@ -42,6 +43,7 @@ final class ConflictOperations {
     private static final int STAGE_OURS = 2;
     private static final int STAGE_THEIRS = 3;
     private static final long MAX_SCAN_BYTES = 2L * 1024 * 1024;
+    private static final String REBASE_TODO = "rebase-merge/git-rebase-todo";
 
     private final IdentityConfigurer identity;
 
@@ -145,7 +147,10 @@ final class ConflictOperations {
             identity.ensure(repository);
             final RepositoryState state = repository.getRepositoryState();
             if (state.isRebasing()) {
-                final String rebased = continueRebase(git, RebaseCommand.Operation.CONTINUE);
+                final String rebased;
+                try (CommitSigning.Session ignored = CommitSigning.begin(repository)) {
+                    rebased = continueRebase(git, RebaseCommand.Operation.CONTINUE);
+                }
                 AutoStash.restoreIfDone(git);
                 return rebased;
             }
@@ -159,12 +164,15 @@ final class ConflictOperations {
             }
             final String message = withoutConflictList(repository.readMergeCommitMsg());
             final PersonIdent person = new PersonIdent(committer.name(), committer.email());
-            final RevCommit created = git.commit()
-                    .setMessage(message.isBlank() ? "Merge" : message.strip())
-                    .setCommitter(person)
-                    .setAuthor(isCherryPicking(state) ? cherryPickedAuthor(repository, person) : person)
-                    .setAllowEmpty(true)
-                    .call();
+            final RevCommit created;
+            try (CommitSigning.Session ignored = CommitSigning.begin(repository)) {
+                created = git.commit()
+                        .setMessage(message.isBlank() ? "Merge" : message.strip())
+                        .setCommitter(person)
+                        .setAuthor(isCherryPicking(state) ? cherryPickedAuthor(repository, person) : person)
+                        .setAllowEmpty(true)
+                        .call();
+            }
             AutoStash.restoreIfDone(git);
             return created.abbreviate(7).name();
         } catch (final GitFailureException failure) {
@@ -179,7 +187,11 @@ final class ConflictOperations {
             @NonNull final File repoDirectory
     ) throws GitFailureException {
         try (Git git = JgitEngine.open(repoDirectory)) {
-            continueRebase(git, RebaseCommand.Operation.SKIP);
+            // War es der letzte Schritt, entsteht nichts Neues, und ein fehlender Schlüssel darf das Überspringen nicht blockieren.
+            try (CommitSigning.Session ignored = remainingSteps(git.getRepository()) > 0
+                    ? CommitSigning.begin(git.getRepository()) : null) {
+                continueRebase(git, RebaseCommand.Operation.SKIP);
+            }
             AutoStash.restoreIfDone(git);
         } catch (final GitFailureException failure) {
             throw failure;
@@ -194,7 +206,14 @@ final class ConflictOperations {
             final Git git,
             final RebaseCommand.Operation operation
     ) throws Exception {
-        final RebaseResult result = git.rebase().setOperation(operation).call();
+        final int before = remainingSteps(git.getRepository());
+        // Scheitert das Signieren erst, nachdem JGit den nächsten Schritt aus der Liste genommen hat, ginge dieser Commit beim
+        // Weitermachen verloren: Dann bricht GitMax den Rebase ab. Vorher bleibt er stehen und lässt sich fortsetzen.
+        final RebaseResult result = JgitEngine.callSigned(git.rebase().setOperation(operation), () -> {
+            if (remainingSteps(git.getRepository()) < before) {
+                git.rebase().setOperation(RebaseCommand.Operation.ABORT).call();
+            }
+        });
         switch (result.getStatus()) {
             case OK:
             case UP_TO_DATE:
@@ -210,6 +229,15 @@ final class ConflictOperations {
             default:
                 throw new GitFailureException(GitFailureKind.UNKNOWN, "Rebase not possible: " + result.getStatus(), null);
         }
+    }
+
+    /** Wie viele Commits der laufende Rebase noch vor sich hat. */
+    private static int remainingSteps(
+            final Repository repository
+    ) throws IOException {
+        return new File(repository.getDirectory(), REBASE_TODO).isFile()
+                ? repository.readRebaseTodo(REBASE_TODO, false).size()
+                : 0;
     }
 
     /**
