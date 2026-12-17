@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
+import android.app.Dialog;
 import android.os.Bundle;
 import android.view.View;
 
@@ -42,6 +43,7 @@ import org.junit.Test;
 import org.junit.experimental.categories.Category;
 import org.junit.runner.RunWith;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.shadows.ShadowLooper;
 
 import java.util.ArrayList;
@@ -308,6 +310,27 @@ public final class AccountDetailFragmentTest {
 
             Widgets.awaitSnackbar(fragment.requireActivity(), fragment.getString(R.string.error_forbidden));
             assertEquals(View.INVISIBLE, binding.progress.getVisibility());
+        });
+    }
+
+    @Test
+    public void aDoubleTapOnRenewOpensOneDialogAndItStillWorks() {
+        final Account account = add(ProviderType.GITHUB, null, Account.Status.ACTIVE, List.of());
+
+        screen(account.id(), (fragment, binding) -> {
+            binding.renewToken.performClick();
+            binding.renewToken.performClick();
+            // Wer den oberen Dialog schließt, darf im darunter liegenden weiterarbeiten, ohne dass die App abstürzt.
+            Widgets.cancel(Widgets.dialog());
+            for (final Dialog other : ShadowDialog.getShownDialogs()) {
+                if (other.isShowing()) {
+                    Widgets.confirm((AlertDialog) other);
+                }
+            }
+
+            assertEquals(1, ShadowDialog.getShownDialogs().size());
+            openRenew(binding);
+            assertEquals("Nach dem Schließen öffnet er sich wieder", 2, ShadowDialog.getShownDialogs().size());
         });
     }
 
