@@ -174,7 +174,14 @@ final class HistoryReader {
                     older = new DirCacheIterator(cache);
                     newer = new FileTreeIterator(repository);
                 }
-                return diffOf(repository, formatter, out, formatter.scan(older, newer), path);
+                final List<DiffEntry> entries = formatter.scan(older, newer);
+                // Die Seite der Arbeitskopie liegt nicht in der Objektdatenbank, ihre Größe steht nur an der Datei. Ohne diese
+                // Prüfung nennt JGit eine zu groß gewordene Textdatei „binär“ (seine Schwelle ist dieselbe).
+                if (base == GitAdvanced.DiffBase.WORKTREE_VS_INDEX && !entries.isEmpty()
+                        && new File(repository.getWorkTree(), path).length() > MAX_DIFF_BYTES) {
+                    return new FileDiff(path, path, false, true, List.of());
+                }
+                return diffOf(repository, formatter, out, entries, path);
             }
         } catch (final GitFailureException failure) {
             throw failure;

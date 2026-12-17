@@ -213,6 +213,16 @@ public final class JgitAdvancedTest {
     }
 
     @Test
+    public void aTrackedTextFileThatGrewTooLargeIsNotCalledBinary() throws Exception {
+        write("datei.txt", "zeile\n".repeat(HistoryReader.MAX_DIFF_BYTES / 6 + 10));
+
+        final FileDiff diff = advanced.diffWorkingTree(repo, "datei.txt", GitAdvanced.DiffBase.WORKTREE_VS_INDEX, false);
+
+        assertTrue(diff.tooLarge());
+        assertFalse(diff.binary());
+    }
+
+    @Test
     public void workingTreeDiffShowsUnstagedChanges() throws Exception {
         write("datei.txt", "eins\nZWEI\ndrei\nvier\n");
 
