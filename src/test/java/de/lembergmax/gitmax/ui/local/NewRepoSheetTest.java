@@ -22,6 +22,7 @@ import de.lembergmax.gitmax.R;
 import de.lembergmax.gitmax.RunsOnRobolectric;
 import de.lembergmax.gitmax.domain.RepoNames;
 import de.lembergmax.gitmax.domain.model.Account;
+import de.lembergmax.gitmax.domain.model.GitFailureKind;
 import de.lembergmax.gitmax.domain.model.ProviderType;
 import de.lembergmax.gitmax.ops.OperationEntry;
 import de.lembergmax.gitmax.ops.OperationKind;
@@ -46,8 +47,8 @@ import java.io.File;
 import java.util.List;
 
 /**
- * Das Sheet für ein neues Repo: was es ablehnt und was es in die Warteschlange stellt. Das Anlegen selbst braucht den
- * Schlüsselspeicher des Geräts und scheitert hier sofort; geprüft wird der eingereihte Vorgang.
+ * Das Sheet für ein neues Repo: was es ablehnt und was es in die Warteschlange stellt. Das Anlegen selbst lässt sich hier
+ * nicht nachstellen (es nutzt die Konten mit dem Schlüsselspeicher des Geräts); geprüft wird der eingereihte Vorgang.
  */
 @Category(RunsOnRobolectric.class)
 @RunWith(AndroidJUnit4.class)
@@ -147,9 +148,11 @@ public final class NewRepoSheetTest {
             Screens.await(() -> fragment.getChildFragmentManager().findFragmentByTag("NewRepoSheet") == null);
             Snackbars.tapAction(fragment, fragment.getString(R.string.new_repo_started));
             assertEquals(R.id.activityFragment, tabs.getSelectedItemId());
-            // Ohne Schlüsselspeicher gibt es kein Token: Der Vorgang scheitert sichtbar, statt Erfolg zu melden.
+            // Das Anlegen arbeitet hier mit den Konten der App, die das Test-Konto nicht kennen: Der Vorgang scheitert sichtbar,
+            // statt Erfolg zu melden.
             screen.awaitAllFinished(1);
             assertEquals(OperationState.FAILED, screen.entries().get(0).state());
+            assertEquals(GitFailureKind.AUTH, screen.entries().get(0).failure().kind());
         });
     }
 
