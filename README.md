@@ -109,13 +109,19 @@ History with filters and diff · branches (switch, create, rename, delete, merge
 
 **Pull requests and issues:** from the repo menu for that repo, or in *Discover* for the open requests of all your accounts. Branches, check results, description and the conversation. You can create a request for your branch, comment, and merge it (merge commit, squash or rebase; the server branch can be deleted). Creating, commenting and merging need write rights in the token. For a cloned repo you can check out the branch of a request (from a fork only as a detached commit).
 
+**CI runs:** repo menu › *Workflow runs* (GitHub) or *Pipelines* (GitLab), also from a request: the last 30 runs, their jobs and each job's log as plain text, and *Restart failed jobs*. A notification for failed runs can be switched on per repo (off by default); it is checked together with the background fetch.
+
+**Releases and downloads:** repo menu › *Releases*, or in *Discover* for any repo (public github.com and gitlab.com repos also by address, without an account). Release notes and files; a file is saved to *Downloads*, never installed by GitMax, and a checksum from GitHub is verified.
+
+**Signed commits** (Settings, off by default): every commit GitMax makes is signed with one of your SSH keys. GitHub and GitLab show it as verified once you have added the public key there as a *signing* key.
+
 **Git LFS:** files stored with LFS arrive as small pointer files. The repo page says how many are missing and how large they are, and *Download* fetches them, with progress, cancel and resume. Changed LFS files are committed as pointers, and their content is uploaded with the next push. GitMax keeps a copy under `.git/lfs`, so discarding or switching branches brings a downloaded file back without another download.
 
 **Background fetch** (Settings, off by default): hourly, every six hours or daily, on unmetered networks unless you allow mobile data. A notification names the repos that got new commits; nothing is merged. Single repos can be left out.
 
 **Files:** file tree with Git markers, viewer and a simple editor (line numbers, find and replace, syntax colouring, line endings and BOM are preserved, atomic saves) and *Save and commit*. Markdown files open as a preview (no images are loaded, no HTML runs), *Search in files* finds text across the whole repo, and *History of this file* lists the commits that touched it.
 
-**Settings:** workspace folders, accounts, SSH keys, theme (system, light, dark), system colours, language (system, English, Deutsch), *Wi-Fi only* for transfers, background fetch, *App lock* (fingerprint or device PIN, asks again after 5 minutes by default), updates, licences. If the app crashed, *Last crash* shows the report.
+**Settings:** workspace folders, accounts, SSH keys, theme (system, light, dark), system colours, language (system, English, Deutsch), *Wi-Fi only* for transfers, background fetch, *App lock* (fingerprint or device PIN, asks again after 5 minutes by default), *Sign commits* and the signing key, updates, licences. If the app crashed, *Last crash* shows the report.
 
 ## Install
 
@@ -134,7 +140,7 @@ adb install -r build/outputs/apk/debug/GitMax-debug.apk
 
 Requirements: JDK 21 and the Android SDK (platform 36, build-tools 36.1.0); put the SDK path into `local.properties` (`sdk.dir=…`). On Windows use `gradlew.bat`. A signed release build needs your own keystore, see [Build and test](#build-and-test).
 
-> **Status:** GitMax 0.7.0 is an early release. It was developed and tested on an Android 15 emulator against local test servers (HTTP and SSH). Real GitHub and GitLab accounts and physical devices are still being tested, so expect rough edges and please report what you find.
+> **Status:** GitMax 0.8.0 is an early release. It was developed and tested on an Android 15 emulator against local test servers (HTTP and SSH). Real GitHub and GitLab accounts and physical devices are still being tested, so expect rough edges and please report what you find.
 
 ## First steps
 
@@ -181,7 +187,7 @@ flowchart TD
 ## Limitations
 
 - **Git LFS** files are only downloaded when you ask, over HTTP(S) (an SSH remote uses the account on the same server). They take twice their size on the phone, a `.lfsconfig` in the repo is ignored, and there is no file locking.
-- No Git hooks (JGit runs none), no GPG signing, no partial clone, no interactive rebase.
+- No Git hooks (JGit runs none), no GPG signing (commits can be signed with SSH keys), signatures of other commits are shown but not verified, no partial clone, no interactive rebase.
 - Phone storage forbids symlinks, hard links and some characters in file names; a repo containing such files cannot be cloned.
 - Files over 2 MiB open in the viewer only on request and slowly; the editor handles up to about 1 MiB.
 - Cloning is limited by phone and network; *shallow* (latest state only) saves time and space. A single huge file arrives in one HTTP response and Git cannot resume inside one object, so if the connection breaks while that file is in flight, it starts over. If a proxy in front of your server cuts long responses, raise its timeouts or clone over SSH.

@@ -106,13 +106,19 @@ Verlauf mit Filtern und Diff · Branches (wechseln, anlegen, umbenennen, lösche
 
 **Pull-Requests und Issues:** im Repo-Menü für dieses Repo, oder unter *Entdecken* für die offenen Requests all deiner Konten. Branches, Prüfergebnis, Beschreibung und Gespräch. Du kannst für deinen Branch einen Request anlegen, kommentieren und ihn mergen (Merge-Commit, Squash oder Rebase; der Branch auf dem Server lässt sich löschen). Anlegen, Kommentieren und Mergen brauchen Schreibrechte im Token. Bei geklonten Repos lässt sich der Branch eines Requests auschecken (aus einem Fork nur als losgelöster Commit).
 
+**CI-Läufe:** Repo-Menü › *Workflow-Läufe* (GitHub) oder *Pipelines* (GitLab), auch aus einem Request: die letzten 30 Läufe, ihre Jobs und das Protokoll je Job als reiner Text, und *Fehlgeschlagene Jobs neu starten*. Eine Meldung bei roten Läufen lässt sich je Repo einschalten (standardmäßig aus); geprüft wird zusammen mit dem Abruf im Hintergrund.
+
+**Releases und Downloads:** Repo-Menü › *Releases*, oder unter *Entdecken* für jedes Repo (öffentliche Repos auf github.com und gitlab.com auch per Adresse, ohne Konto). Notizen und Dateien eines Releases; eine Datei landet unter *Downloads*, GitMax installiert sie nie, und eine Prüfsumme von GitHub wird geprüft.
+
+**Signierte Commits** (Einstellungen, standardmäßig aus): Jeder Commit aus GitMax wird mit einem deiner SSH-Schlüssel signiert. GitHub und GitLab zeigen ihn als geprüft, sobald der öffentliche Schlüssel dort als *Signier*-Schlüssel eingetragen ist.
+
 **Git LFS:** Dateien aus LFS kommen als kleine Zeigerdateien an. Die Repo-Seite nennt, wie viele fehlen und wie groß sie sind, und *Laden* holt sie, mit Fortschritt, Abbrechen und Fortsetzen. Geänderte LFS-Dateien werden als Zeiger committet, ihr Inhalt geht beim nächsten Push zum Server. GitMax behält eine Kopie unter `.git/lfs`, deshalb holen Verwerfen und Branch-Wechsel eine geladene Datei ohne neuen Download zurück.
 
 **Abruf im Hintergrund** (Einstellungen, standardmäßig aus): stündlich, alle sechs Stunden oder täglich, nur in ungemessenen Netzen, sofern du mobile Daten nicht erlaubst. Eine Benachrichtigung nennt die Repos mit neuen Commits; zusammengeführt wird nichts. Einzelne Repos lassen sich ausnehmen.
 
 **Dateien:** Dateibaum mit Git-Markierungen, Viewer und einfacher Editor (Zeilennummern, Suchen und Ersetzen, Syntaxfärbung, Zeilenenden und BOM bleiben erhalten, Speichern atomar) und *Speichern und committen*. Markdown-Dateien öffnen als Vorschau (Bilder werden nicht geladen, HTML wird nicht ausgeführt), *In Dateien suchen* findet Text im ganzen Repo, und *Verlauf dieser Datei* zeigt die Commits, die sie geändert haben.
 
-**Einstellungen:** Arbeitsordner, Konten, SSH-Schlüssel, Design (System, Hell, Dunkel), Systemfarben, Sprache (System, English, Deutsch), *Nur im WLAN* für Übertragungen, Abruf im Hintergrund, *App-Sperre* (Fingerabdruck oder Geräte-PIN, fragt standardmäßig nach 5 Minuten erneut), Updates, Lizenzen. Ist die App abgestürzt, zeigt *Letzter Absturz* den Bericht.
+**Einstellungen:** Arbeitsordner, Konten, SSH-Schlüssel, Design (System, Hell, Dunkel), Systemfarben, Sprache (System, English, Deutsch), *Nur im WLAN* für Übertragungen, Abruf im Hintergrund, *App-Sperre* (Fingerabdruck oder Geräte-PIN, fragt standardmäßig nach 5 Minuten erneut), *Commits signieren* und der Signierschlüssel, Updates, Lizenzen. Ist die App abgestürzt, zeigt *Letzter Absturz* den Bericht.
 
 ## Installieren
 
@@ -131,7 +137,7 @@ adb install -r build/outputs/apk/debug/GitMax-debug.apk
 
 Voraussetzungen: JDK 21 und das Android SDK (Plattform 36, Build-Tools 36.1.0); der SDK-Pfad steht in `local.properties` (`sdk.dir=…`). Unter Windows `gradlew.bat`. Ein signierter Release-Build braucht einen eigenen Keystore, siehe [Bauen und testen](#bauen-und-testen).
 
-> **Stand:** GitMax 0.7.0 ist eine frühe Fassung. Sie wurde auf einem Android-15-Emulator gegen lokale Testserver (HTTP und SSH) entwickelt und geprüft. Echte GitHub- und GitLab-Konten und echte Geräte werden noch getestet; rechne mit Ecken und Kanten und melde, was dir auffällt.
+> **Stand:** GitMax 0.8.0 ist eine frühe Fassung. Sie wurde auf einem Android-15-Emulator gegen lokale Testserver (HTTP und SSH) entwickelt und geprüft. Echte GitHub- und GitLab-Konten und echte Geräte werden noch getestet; rechne mit Ecken und Kanten und melde, was dir auffällt.
 
 ## Erste Schritte
 
@@ -178,7 +184,7 @@ flowchart TD
 ## Grenzen
 
 - **Git LFS:** Geladen wird nur auf Knopfdruck und nur über HTTP(S) (ein SSH-Remote nutzt das Konto desselben Servers). Die Dateien belegen auf dem Handy den doppelten Platz, eine `.lfsconfig` im Repo wird ignoriert, und Dateisperren gibt es nicht.
-- Keine Git-Hooks (JGit führt keine aus), keine GPG-Signierung, kein Partial Clone, kein interaktives Rebase.
+- Keine Git-Hooks (JGit führt keine aus), keine GPG-Signierung (Commits lassen sich mit SSH-Schlüsseln signieren), Signaturen fremder Commits werden angezeigt, aber nicht geprüft, kein Partial Clone, kein interaktives Rebase.
 - Der Telefonspeicher verbietet Symlinks, Hardlinks und einige Zeichen in Dateinamen; ein Repo mit solchen Dateien lässt sich nicht klonen.
 - Dateien über 2 MiB öffnet der Viewer nur auf Nachfrage und langsam; der Editor bearbeitet bis etwa 1 MiB.
 - Lange Klone sind durch Telefon und Netz begrenzt; „flach“ (nur der letzte Stand) spart Zeit und Platz. Eine einzelne riesige Datei kommt in einer einzigen HTTP-Antwort, und Git kann nicht mitten in einem Objekt fortsetzen: Reißt die Verbindung, während diese Datei unterwegs ist, beginnt sie von vorn. Kappt ein Proxy vor deinem Server lange Antworten, erhöhe seine Zeitlimits oder klone über SSH.
