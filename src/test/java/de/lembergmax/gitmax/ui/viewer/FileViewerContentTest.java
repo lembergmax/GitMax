@@ -143,6 +143,17 @@ public final class FileViewerContentTest {
     }
 
     @Test
+    public void aFileTooLargeToOpenAtAllOffersNoButtonThatDoesNothing() throws Exception {
+        sized("riesig.dat", 11 * MEBIBYTE);
+
+        info("riesig.dat", binding -> {
+            assertEquals("Large file", title(binding));
+            assertEquals(View.GONE, binding.infoAction.getVisibility());
+            assertEquals("This file is 12 MB in size. GitMax opens files up to 10 MB.", binding.infoBody.getText().toString());
+        });
+    }
+
+    @Test
     public void anLfsPointerSaysThatTheContentIsMissing() throws Exception {
         write(repo, "video.txt", pointer(5_000_000));
 

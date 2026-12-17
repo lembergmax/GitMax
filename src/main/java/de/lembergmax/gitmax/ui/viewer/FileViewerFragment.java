@@ -254,9 +254,7 @@ public final class FileViewerFragment extends Fragment {
                 showInfo(R.drawable.ic_description, R.string.viewer_not_utf8_title, getString(R.string.viewer_not_utf8_body), 0, null);
                 break;
             case TOO_LARGE:
-                showInfo(R.drawable.ic_description, R.string.viewer_too_large_title,
-                        getString(R.string.viewer_too_large_body, Formatter.formatShortFileSize(requireContext(), state.size())),
-                        R.string.viewer_open_anyway, () -> viewModel.openAnyway());
+                showTooLarge(state.size());
                 break;
             case ERROR:
                 showInfo(R.drawable.ic_error, R.string.files_error_not_found, "", 0, null);
@@ -440,6 +438,21 @@ public final class FileViewerFragment extends Fragment {
     ) {
         return content == FileViewerViewModel.Content.BINARY || content == FileViewerViewModel.Content.NOT_UTF8
                 || content == FileViewerViewModel.Content.TOO_LARGE || content == FileViewerViewModel.Content.ERROR;
+    }
+
+    /** Zu große Dateien öffnen sich erst auf Nachfrage; über der harten Grenze gibt es den Knopf nicht, er täte nichts. */
+    private void showTooLarge(
+            final long bytes
+    ) {
+        final String size = Formatter.formatShortFileSize(requireContext(), bytes);
+        if (bytes <= FileViewerViewModel.OPEN_ANYWAY_LIMIT_BYTES) {
+            showInfo(R.drawable.ic_description, R.string.viewer_too_large_title, getString(R.string.viewer_too_large_body, size),
+                    R.string.viewer_open_anyway, () -> viewModel.openAnyway());
+        } else {
+            final String limit = Formatter.formatShortFileSize(requireContext(), FileViewerViewModel.OPEN_ANYWAY_LIMIT_BYTES);
+            showInfo(R.drawable.ic_description, R.string.viewer_too_large_title,
+                    getString(R.string.viewer_over_open_limit_body, size, limit), 0, null);
+        }
     }
 
     private void showInfo(

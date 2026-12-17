@@ -92,7 +92,7 @@ public final class FileViewerViewModel extends AndroidViewModel {
     }
 
     /** Größte Datei, die nach der Rückfrage „Trotzdem öffnen“ noch gelesen wird. */
-    private static final long OPEN_ANYWAY_LIMIT_BYTES = 10L * 1024 * 1024;
+    static final long OPEN_ANYWAY_LIMIT_BYTES = 10L * 1024 * 1024;
     private static final int MAX_IMAGE_EDGE_PX = 2048;
     private static final Set<String> IMAGE_EXTENSIONS = Set.of("png", "jpg", "jpeg", "gif", "webp", "bmp");
 

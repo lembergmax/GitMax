@@ -1361,4 +1361,7 @@
     <string name="release_notification_done">Saved in Downloads</string>
     <string name="release_notification_failed">Download failed</string>
     <string name="discover_row_more">More actions for %1$s</string>
+
+    <!-- Datei-Viewer: Obergrenze -->
+    <string name="viewer_over_open_limit_body">This file is %1$s in size. GitMax opens files up to %2$s.</string>
 </resources>
