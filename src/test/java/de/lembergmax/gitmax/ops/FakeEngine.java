@@ -77,6 +77,11 @@ final class FakeEngine implements GitEngine {
         return startOrder;
     }
 
+    /** Wie viele Vorgänge gerade in der Engine stecken; der Zustand „läuft“ der Warteschlange kommt schon etwas früher. */
+    int running() {
+        return running.get();
+    }
+
     int maxRunning() {
         return maxRunning.get();
     }

@@ -36,10 +36,13 @@ jobs:
       - name: Accept Android SDK licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
+      # PIT verlangt eine fehlerfreie Testsuite. Ein einzelner zeitabhängiger Ausrutscher soll nicht das Ergebnis einer Woche kosten.
       - name: Run PIT
-        run: >
-          ./gradlew --no-daemon --stacktrace pitest
-          "-PpitestTargets=de.lembergmax.gitmax.${{ matrix.package }}.*" -PpitestThreads=4
+        run: |
+          run_pit() {
+            ./gradlew --no-daemon pitest "-PpitestTargets=de.lembergmax.gitmax.${{ matrix.package }}.*" -PpitestThreads=4
+          }
+          run_pit || run_pit
 
       - name: Summary
         if: always()

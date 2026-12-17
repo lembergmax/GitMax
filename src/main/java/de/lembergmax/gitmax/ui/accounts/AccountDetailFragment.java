@@ -208,7 +208,9 @@ public final class AccountDetailFragment extends Fragment {
     }
 
     private void showRenewDialog() {
-        if (shown == null) {
+        // Ein Doppeltipp öffnete sonst zwei Dialoge: Beide teilen sich die Felder dieses Fragments, und nach dem Schließen des oberen
+        // stürzte die App beim Bestätigen im unteren ab.
+        if (shown == null || renewDialog != null) {
             return;
         }
         renewBinding = DialogTokenBinding.inflate(LayoutInflater.from(requireContext()));

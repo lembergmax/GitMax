@@ -46,8 +46,8 @@ android {
         // Java-17-Klassenbibliothek ab Android 14 mitbringt (z. B. InputStream.readNBytes → API 33).
         minSdk = 34
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.8.0"
+        versionCode = 9
+        versionName = "0.8.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -202,6 +202,8 @@ val robolectricCategory = "de.lembergmax.gitmax.RunsOnRobolectric"
 // Ein Test, der auf etwas wartet, das nie kommt, hängt sonst ohne Ende (unter Robolectric laufen manche Fristen nicht ab).
 tasks.withType<Test>().configureEach {
     timeout.set(Duration.ofMinutes(20))
+    // Aus dem Protokoll soll hervorgehen, warum ein Test fiel, nicht nur in welcher Zeile (auf CI ist oft nur das Protokoll da).
+    testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
 }
 afterEvaluate {
     val unitTests = tasks.named<Test>("testDebugUnitTest")
@@ -267,16 +269,19 @@ val coverageFloors = mapOf(
     "de.lembergmax.gitmax.update" to (0.88 to 0.79),
     "de.lembergmax.gitmax.ui.update" to (0.86 to 0.70),
     "de.lembergmax.gitmax.ui.forge" to (0.84 to 0.63),
+    "de.lembergmax.gitmax.ui.advanced" to (0.94 to 0.83),
+    "de.lembergmax.gitmax.ui.discover" to (0.95 to 0.86),
     "de.lembergmax.gitmax.ui.lock" to (0.97 to 0.92),
     "de.lembergmax.gitmax.provider" to (0.92 to 0.83),
     "de.lembergmax.gitmax.repository" to (0.94 to 0.79),
     "de.lembergmax.gitmax.storage" to (0.86 to 0.83),
-    "de.lembergmax.gitmax.ui.accounts" to (0.09 to 0.01),
+    "de.lembergmax.gitmax.ui.accounts" to (0.95 to 0.90),
     "de.lembergmax.gitmax.ui.activity" to (0.85 to 0.73),
     "de.lembergmax.gitmax.ui.common" to (0.44 to 0.23),
     "de.lembergmax.gitmax.ui.picker" to (0.83 to 0.62),
     "de.lembergmax.gitmax.ui.search" to (0.93 to 0.84),
     "de.lembergmax.gitmax.ui.settings" to (0.92 to 0.75),
+    "de.lembergmax.gitmax.ui.ssh" to (0.93 to 0.85),
     "de.lembergmax.gitmax.ui.workspace" to (0.89 to 0.77),
     "de.lembergmax.gitmax.ui.sync" to (0.92 to 0.75),
     "de.lembergmax.gitmax.widget" to (0.92 to 0.82),
