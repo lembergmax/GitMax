@@ -28,6 +28,7 @@ import de.lembergmax.gitmax.RunsOnRobolectric;
 import de.lembergmax.gitmax.ui.FileUriShadow;
 import de.lembergmax.gitmax.ui.FreshViewModels;
 import de.lembergmax.gitmax.ui.Screens;
+import de.lembergmax.gitmax.ui.Snackbars;
 import de.lembergmax.gitmax.ui.Taps;
 
 import org.eclipse.jgit.api.Git;
@@ -260,9 +261,9 @@ public final class FilesChangesTest {
 
     @Test
     public void theGitDirectoryCannotBeListed() {
-        // Nur die Liste: Als allererster Test eines frisch gestarteten Laufs blieb die flüchtige Meldung selten aus (Ursache
-        // offen). Die Meldung selbst prüft aFolderOutsideTheRepoCannotBeListed auf demselben Weg.
         in(".git", (fragment, root) -> {
+            // Als erster Test eines Laufs ist er langsam: Snackbars sieht die Meldung auch, wenn sie gleich wieder verschwindet.
+            Snackbars.await(fragment, fragment.getString(R.string.files_error_protected));
             assertEquals(View.VISIBLE, root.findViewById(R.id.empty).getVisibility());
             assertTrue(FilesScreens.names(root).isEmpty());
         });

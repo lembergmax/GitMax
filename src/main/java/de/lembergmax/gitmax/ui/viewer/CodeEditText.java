@@ -39,7 +39,6 @@ public final class CodeEditText extends AppCompatEditText {
     private final float gutterPadding;
     private int gutterWidth;
     private int shownDigits;
-    private boolean lineNumbers = true;
 
     public CodeEditText(
             @NonNull final Context context
@@ -98,15 +97,6 @@ public final class CodeEditText extends AppCompatEditText {
         }
     }
 
-    /** Schaltet die Zeilennummern ein oder aus. */
-    public void setLineNumbers(
-            final boolean enabled
-    ) {
-        lineNumbers = enabled;
-        updateGutter();
-        invalidate();
-    }
-
     @Override
     protected void onTextChanged(
             final CharSequence text,
@@ -126,7 +116,7 @@ public final class CodeEditText extends AppCompatEditText {
     ) {
         super.onDraw(canvas);
         final Layout layout = getLayout();
-        if (!lineNumbers || layout == null || !canvas.getClipBounds(clip)) {
+        if (layout == null || !canvas.getClipBounds(clip)) {
             return;
         }
         final CharSequence text = getText();
@@ -151,7 +141,7 @@ public final class CodeEditText extends AppCompatEditText {
     }
 
     private void updateGutter() {
-        final int digits = lineNumbers ? Math.max(MIN_DIGITS, String.valueOf(Math.max(1, countLines())).length()) : 0;
+        final int digits = Math.max(MIN_DIGITS, String.valueOf(countLines()).length());
         if (digits == shownDigits && gutterWidth == computeWidth(digits)) {
             return;
         }
@@ -163,9 +153,6 @@ public final class CodeEditText extends AppCompatEditText {
     private int computeWidth(
             final int digits
     ) {
-        if (digits == 0) {
-            return 0;
-        }
         return Math.round(numberPaint.measureText("0") * digits + gutterPadding * 2);
     }
 
